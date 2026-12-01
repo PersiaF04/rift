@@ -1,4 +1,7 @@
-# RIFT
+<h1 align="center">RIFT</h1>
+
+<p align="center"><b>Your real life is the dungeon.</b><br>
+The Keeper sees your rooms through your phone, opens Rifts where work is waiting, proves you really did it, and ranks you from E to S.</p>
 
 <p align="center">
   <a href="https://github.com/PersiaF04/rift/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/PersiaF04/rift/actions/workflows/ci.yml/badge.svg"></a>
@@ -7,43 +10,92 @@
   <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white">
   <img alt="React Native with Expo" src="https://img.shields.io/badge/React%20Native-Expo-000020?logo=expo&logoColor=white">
   <img alt="Postgres" src="https://img.shields.io/badge/Postgres-managed-4169e1?logo=postgresql&logoColor=white">
+  <img alt="status: building the first playable" src="https://img.shields.io/badge/status-first%20playable-f59e0b">
 </p>
-
-**A real-life progression game.** The Keeper, an AI game master, looks through your phone camera, opens quests (Rifts) where it sees neglect in your real rooms, proves the work is really done, and ranks you from E to S. Your household shares a fair chore rota the game runs for you, and your grind (coding practice, system design, books) levels you up the same way.
 
 ## At a glance
 
-![RIFT at a glance: the player and housemates use the mobile app; the game API awards rewards with the shared rules; proof workers judge redacted proofs; the outbox feeds leaderboards and the realtime gateway](docs/architecture/overview.svg)
+![RIFT architecture: clients (mobile app with camera and on-device redaction, web Domain, the Keeper in the house group chat) reach an API gateway and a realtime gateway; one modular game core holds quests and rota, proof, progression, households, learning and social, with an outbox feeding an event bus; proof, media and notifier workers call the AI providers; Postgres, read replicas, encrypted object storage and per-purpose keys hold the data](docs/architecture/overview.svg)
 
-Hand-drawn overview generated from [`docs/architecture/architecture.yaml`](docs/architecture/architecture.yaml). Open [`overview.excalidraw`](docs/architecture/overview.excalidraw) at [excalidraw.com](https://excalidraw.com) to edit it.
+Hand-drawn from the team's book notes (Clean Architecture, DDIA, SRE, Real-World Cryptography). Open [`overview.excalidraw`](docs/architecture/overview.excalidraw) at [excalidraw.com](https://excalidraw.com) to edit it.
 
-## The idea
+## What it feels like
 
-- **The Keeper and the Lens.** Point your phone at a room; the Keeper opens a Rift over what needs doing. Clear it, prove it, earn rank XP.
-- **Proof you can trust.** Layered proof: before and after capture with on-device redaction, linked services, housemate confirmation and spoken Recall checks for learning. Camera proof pays full XP only for task types that pass a measured accuracy and cost gate; an appeal is always one tap away.
-- **Ranks E to S** with Rank Trials, system windows and level-up ceremonies (manhwa-style system UI as the lead art direction, original world and look).
-- **Households.** A weekly rota that rotates fairly by effort, with anti-cheat and spot-checks, so nobody carries the house alone.
-- **The grind, gamified.** Coding practice, system design mocks and books, proven through Recall.
-- **The weekly Ledger.** Your real week drawn as a vertical-scroll webtoon, narrated by the Keeper.
+> You point your phone at your desk. A system window snaps in: **"A Rift has opened. Clear the desk. Rank D. 40 XP."**
+> You clear it. Before and after seal together with a hit of impact lettering and a sound. The XP rolls up.
+> Sunday night, your week comes back as a webtoon: your real chores and wins, drawn as panels, narrated by the Keeper.
 
-The full concept, the tech stack and the judge panel's verdict: the RIFT concept doc (private Claude Doc). The build brief for agents: [`BRIEF.md`](BRIEF.md). Decisions: [`docs/decisions.md`](docs/decisions.md). Design: [`DESIGN.md`](DESIGN.md).
+## The loop
+
+| | | |
+| --- | --- | --- |
+| **1. See** | The Lens reads the room on the phone; faces, screens and documents are redacted before anything leaves it. | The Keeper opens a Rift over what needs doing. |
+| **2. Do** | You do the real thing: the dishes, a LeetCode problem, a chapter, a system design mock. | Energy-aware: rest days still pay. |
+| **3. Prove** | Before and after capture, linked services, a housemate's tap, or a spoken Recall check. | Camera proof pays full XP only for task types that pass a measured accuracy gate; an appeal is one tap away. |
+| **4. Rise** | The server awards XP with the shared rules; the rank-up plays. | E, D, C, B, A, S, each gated by a Rank Trial. |
+
+## Why it's different
+
+| Most habit and chore apps | RIFT |
+| --- | --- |
+| Trust a checkbox | Prove the work, with layers that are hard to fake |
+| Points on a dashboard | A game: Rifts, ranks, Rank Trials, system windows and Echoes that grow from your history |
+| One person, one list | Households: a fair weekly rota by effort, spot-checks, co-op |
+| Chores *or* learning | One rank for the whole grind: chores, coding, system design, books |
+
+## How a proof becomes XP
+
+![The proof flow: the player clears the Rift; the capture is attested with a server nonce; the redacted proof is sent with an idempotency key; the API records it and enqueues judging in one transaction; a proof worker asks a cloud model only when the on-device check is unsure; the verdict and XP are recorded; the outbox streams the award; the phone plays the system window and rank-up](docs/architecture/img/flow-proof.png)
+
+The rules behind it (from the judge panel, all in [`AGENTS.md`](AGENTS.md)): the server decides every reward; one reward per proof (client idempotency key plus a unique constraint); AI calls never run inside a transaction; a vendor outage holds a proof as pending, never rejects it.
+
+## Status: building the first playable
+
+One complete loop, all real: a Rift from the camera, proof, judging, rank XP, the household rota and subscriptions. Built in this order:
+
+- [ ] #2 Workspaces, TypeScript, lint and tests
+- [ ] #3 Shared API contracts and fixtures
+- [ ] #4 Game rules: XP, ranks E to S, proof scoring, fair rota
+- [ ] #5 Game API, Postgres schema and outbox
+- [ ] #6 Households and the weekly rota
+- [ ] #7 Proof submission, judging queue, model router and fallbacks
+- [ ] #8 Verification gate and evaluation harness
+- [ ] #9 AI cost ceiling and rate limits
+- [ ] #10 Outbox relay, leaderboards and realtime gateway
+- [ ] #11 Three art directions, Persia picks (manhwa system UI leads)
+- [ ] #12 Mobile shell and system windows
+- [ ] #13 The Lens: on-device redaction and before/after proof
+- [ ] #14 Signature moments: Rift opening, proof seal, rank-up
+- [ ] #15 Web landing, waitlist, legal pages and subscriptions
+- [ ] #16 10-second test and first-playable checklist
 
 ## Demo
 
-The first playable is one complete loop: the Keeper opens a Rift from what the camera sees, the player clears it, the proof is judged, the rank XP lands with a system window, the household rota runs itself, and a player can subscribe. Screenshots and the walkthrough video land here as it is built.
+Screenshots, the walkthrough video and the live link land here as the first playable comes together.
 
 ## Architecture
-
-The detailed C4 views (context, containers, the game API's components and the proof flow) are in [`docs/architecture/README.md`](docs/architecture/README.md), generated from the same model.
 
 | Part | Stack |
 | --- | --- |
 | Mobile app | React Native, Expo, TypeScript, native modules for camera, AR, sound, NFC and health data |
 | Web | Next.js, React Three Fiber |
 | Game API | TypeScript modular monolith; game rules as a shared pure package |
-| Workers | Proof workers (model router with circuit breakers), media workers (ffmpeg) |
+| Workers | Proof workers (model router, circuit breakers), media workers (ffmpeg) |
 | Realtime | WebSocket gateway fed by the outbox |
 | Data | Managed Postgres, Redis, encrypted object storage |
+
+<details>
+<summary><b>C4 views</b>: context, containers and the game API's components</summary>
+
+![RIFT in context](docs/architecture/img/context.png)
+
+![RIFT containers](docs/architecture/img/containers.png)
+
+![Game API components](docs/architecture/img/api-components.png)
+
+Generated from [`docs/architecture/architecture.yaml`](docs/architecture/architecture.yaml); the Mermaid versions and every element's description are in [`docs/architecture/README.md`](docs/architecture/README.md).
+
+</details>
 
 ## Develop
 
@@ -52,4 +104,4 @@ npm install
 npm test
 ```
 
-Working agreement for agents and people: [`AGENTS.md`](AGENTS.md).
+[`BRIEF.md`](BRIEF.md) is the build brief, [`AGENTS.md`](AGENTS.md) the working agreement, [`DESIGN.md`](DESIGN.md) the design source and [`docs/decisions.md`](docs/decisions.md) the decision log.
