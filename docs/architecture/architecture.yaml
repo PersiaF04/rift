@@ -1,0 +1,165 @@
+# Architecture model of RIFT: the single source for docs/architecture/README.md, the hand-drawn
+# overview (overview.excalidraw + overview.svg) and the pictures in docs/architecture/img/.
+# Edit this file, then regenerate with harmony's diagram tooling (see the README "Diagrams" section)
+# in the same PR as any new box or arrow.
+
+title: RIFT architecture
+description: RIFT is a real-life progression game. The Keeper, an AI game master, opens quests (Rifts) in the player's real rooms through the phone camera, proves the work with layered proof, and ranks players E to S. Households share a fair chore rota; learning (coding, system design, books) is proven through Recall.
+update: When you add or remove a box or an arrow, edit `docs/architecture/architecture.yaml` and regenerate the diagrams in the same PR.
+
+elements:
+  # People
+  - id: player
+    kind: person
+    name: Player
+    description: Clears Rifts, proves real tasks, learns, and climbs from rank E to S.
+  - id: housemate
+    kind: person
+    name: Housemate
+    description: Shares a household rota; confirms or spot-checks others' chores and can appeal.
+
+  # RIFT
+  - id: rift
+    kind: system
+    name: RIFT
+    technology: TypeScript, React Native, Next.js, Postgres
+    description: The game, its verification pipeline and its household rota.
+
+  # External systems
+  - id: vision-ai
+    kind: external
+    name: Vision and judging models
+    description: Vision-language models (zero-retention tiers) that judge redacted proofs on doubt or appeal, and Claude for the Keeper, Rank Trials and the council.
+  - id: realtime-ai
+    kind: external
+    name: Real-time voice and vision API
+    description: Live Keeper conversations; the phone connects with short-lived tokens the server issues.
+  - id: voice-ai
+    kind: external
+    name: Voice and image generation
+    description: The Keeper's voices, Ledger narration and Echo portraits.
+  - id: payments
+    kind: external
+    name: Payments
+    description: Stripe on the web and App Store / Google Play billing on mobile, through one subscription layer.
+  - id: identity
+    kind: external
+    name: Sign-in and device integrity
+    description: Passkeys, Sign in with Apple and Google, and App Attest / Play Integrity for proof captures.
+
+  # Containers
+  - id: mobile
+    kind: container
+    parent: rift
+    name: Mobile app
+    technology: React Native, Expo, TypeScript, native modules
+    description: The Lens (camera), on-device scene check and redaction, Rifts, proofs, the rota, ranks and the system windows.
+  - id: web
+    kind: container
+    parent: rift
+    name: Web
+    technology: Next.js, React Three Fiber
+    description: Sign-up, the Domain viewer, shared Ledger webtoons and web payments.
+  - id: rules
+    kind: component
+    parent: api
+    name: Game rules package
+    technology: TypeScript (pure, no I/O)
+    description: XP, ranks, proof scoring and fair rotation; shared by the app (previews) and the server (the authority).
+  - id: api
+    kind: container
+    parent: rift
+    name: Game API
+    technology: TypeScript modular monolith
+    description: Quests and rota, proof, progression, households, learning and social modules; awards every reward.
+  - id: proof-workers
+    kind: container
+    parent: rift
+    name: Proof workers
+    technology: TypeScript, model router with circuit breakers
+    description: Judge proofs outside transactions, cheapest confident model first; hold a proof as pending when a vendor fails.
+  - id: realtime
+    kind: container
+    parent: rift
+    name: Realtime gateway
+    technology: TypeScript, WebSocket (wss)
+    description: Household and raid presence, live system windows and leaderboard updates.
+  - id: media-workers
+    kind: container
+    parent: rift
+    name: Media workers
+    technology: ffmpeg, TypeScript
+    description: Weekly Ledger webtoons and highlight reels; first work to shed under load.
+  - id: db
+    kind: database
+    parent: rift
+    name: Game database
+    technology: Postgres (managed)
+    description: Players, households, quests, proofs, XP ledger and the outbox; idempotency keys enforced by unique constraints.
+  - id: cache
+    kind: database
+    parent: rift
+    name: Cache
+    technology: Redis
+    description: Leaderboards fed from the outbox, rate limits and session presence; rebuildable from Postgres.
+  - id: media-store
+    kind: database
+    parent: rift
+    name: Media store
+    technology: Encrypted object storage
+    description: Only media a player chose to keep, purged on schedule; live frames are never stored.
+
+relationships:
+  - { from: player, to: mobile, verb: plays with, technology: iOS and Android }
+  - { from: player, to: web, verb: views the Domain and the Ledger on, technology: browser }
+  - { from: housemate, to: mobile, verb: confirms and appeals chores in, technology: iOS and Android }
+  - { from: mobile, to: api, verb: sends redacted proofs and actions with client idempotency keys, technology: HTTPS JSON }
+  - { from: mobile, to: realtime, verb: joins household and raid channels, technology: wss }
+  - { from: mobile, to: realtime-ai, verb: talks to the Keeper live with a short-lived token, technology: wss }
+  - { from: mobile, to: identity, verb: signs in and attests each proof capture, technology: "passkeys, App Attest, Play Integrity" }
+  - { from: web, to: api, verb: reads the Domain and Ledger, technology: HTTPS JSON }
+  - { from: api, to: db, verb: reads and writes state and the outbox, technology: SQL }
+  - { from: api, to: cache, verb: checks rate limits and reads leaderboards, technology: RESP }
+  - { from: api, to: payments, verb: starts checkouts and verifies purchases, technology: HTTPS }
+  - { from: payments, to: api, verb: sends subscription webhooks, technology: HTTPS, async: true }
+  - { from: api, to: realtime-ai, verb: issues short-lived session tokens for, technology: HTTPS }
+  - { from: api, to: proof-workers, verb: enqueues proof jobs after commit, technology: Postgres queue, async: true }
+  - { from: proof-workers, to: vision-ai, verb: judges redacted frames on doubt or appeal, technology: HTTPS }
+  - { from: proof-workers, to: db, verb: records verdicts idempotently, technology: SQL }
+  - { from: db, to: cache, verb: feeds leaderboards from the outbox relay, technology: outbox relay, async: true }
+  - { from: db, to: realtime, verb: streams committed events to, technology: outbox relay, async: true }
+  - { from: api, to: media-workers, verb: enqueues Ledger and reel jobs, technology: Postgres queue, async: true }
+  - { from: media-workers, to: voice-ai, verb: generates narration and portraits, technology: HTTPS }
+  - { from: media-workers, to: media-store, verb: writes kept media, technology: HTTPS }
+
+views:
+  - id: context
+    type: context
+    title: RIFT in context
+    scope: rift
+    description: The game, its players and the services it depends on.
+  - id: containers
+    type: container
+    title: RIFT containers
+    scope: rift
+    description: The app, web, API, workers, gateway and stores, and how they talk.
+  - id: api-components
+    type: component
+    title: Game API components
+    scope: api
+  - id: flow-proof
+    type: dynamic
+    direction: LR
+    title: "Flow: a chore is proven and rewarded"
+    scope: rift
+    description: The Keeper opens a Rift, the player does the task, the proof is judged and the rank XP lands.
+    steps:
+      - { from: player, to: mobile, verb: points the Lens at the room and clears the Rift, technology: camera }
+      - { from: mobile, to: identity, verb: attests the capture with a server nonce, technology: App Attest / Play Integrity }
+      - { from: mobile, to: api, verb: sends the redacted proof with an idempotency key, technology: HTTPS JSON }
+      - { from: api, to: db, verb: records the proof and enqueues judging in one transaction, technology: SQL }
+      - { from: api, to: proof-workers, verb: delivers the job after commit, technology: Postgres queue, async: true }
+      - { from: proof-workers, to: vision-ai, verb: asks only when the on-device check is unsure, technology: HTTPS }
+      - { from: proof-workers, to: db, verb: records the verdict and the XP award, technology: SQL }
+      - { from: db, to: realtime, verb: streams the award, technology: outbox relay, async: true }
+      - { from: realtime, to: mobile, verb: plays the system window and rank-up, technology: wss }
