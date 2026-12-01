@@ -5,6 +5,6 @@
   "engines": { "node": ">=22" },
   "workspaces": ["apps/*", "packages/*", "services/*"],
   "scripts": {
-    "test": "node --test --test-concurrency=1 test/ && npm test --workspaces --if-present"
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.mjs\" && npm test --workspaces --if-present"
   }
 }
