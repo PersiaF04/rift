@@ -45,9 +45,11 @@ Three agents build in parallel. **Nobody edits another lane's paths.** A change 
 
 | Lane | Owns | Also does |
 | --- | --- | --- |
-| **Devin** | `apps/mobile`, `apps/web`, design tokens and components, signature moments, accessibility in the apps, usability testing | Reviews and merges PRs on green CI (Persia's call); runs usability passes on real flows and files what it finds |
-| **Claude** | `packages/rules`, `packages/contracts`, `services/api` (modules: quests, proof intake, progression, households, learning, social, billing), seed and fixtures, docs and architecture model | Runs the web-design skill for direction and critique passes; writes the PRD and issues |
-| **Codex** | `services/workers` (proof, media, notifier), `services/realtime`, rate limits and cost ceiling, observability, CI/CD, infra and load tests | Adversarial review of security and data PRs (attestation, redaction, payments, idempotency, isolation) |
+| **Devin** | `apps/mobile`, `apps/web`, design tokens and components, signature moments, accessibility in the apps, usability testing; the notifier worker (push, house chat), redaction audit, observability, performance, and the build and release pipeline (EAS previews, TestFlight, Play) | Reviews and merges PRs on green CI (Persia's call); runs usability passes on real flows and files what it finds |
+| **Claude** | `packages/rules`, `packages/contracts`, `services/api` (all modules), the proof, media and Ledger workers, `services/realtime`, rate limits and the AI cost ceiling, seed and fixtures, specs, docs and the architecture model | Runs the web-design skill for direction and critique passes; writes the PRD and issues |
+| **Codex** | Small (`size:S`) issues only | Adversarial review of security and data PRs (attestation, redaction, payments, idempotency, isolation, deletion) |
+
+Claude and Devin are the builders and split the work evenly (Persia: "both you and devin are just as strong"); Codex takes only small issues and reviews.
 
 Labels: `owner:devin`, `owner:claude`, `owner:codex`, plus `epic:<id>` and a milestone. Every issue names its lane; the owner's swarm builds it.
 
