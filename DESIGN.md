@@ -35,6 +35,8 @@ One primary action per screen; first run teaches by playing; designed empty, loa
 
 To be derived from the chosen direction (type roles and scale, OKLCH colour roles with contrast checked, 4px spacing, radii, motion durations and easings).
 
+Until the pick, `apps/mobile/src/theme/tokens.ts` holds neutral placeholder values (greys, system type) under the final role names, so the real tokens replace values without touching components.
+
 ## Requirements implemented
 
 Filled in at the end of each design pass, each line ticked against the running app.
