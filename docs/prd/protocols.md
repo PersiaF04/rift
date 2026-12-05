@@ -14,20 +14,20 @@ Each owner writes the integration test at every boundary and is accountable for 
 
 | Journey | E2E owner | Lanes it crosses |
 | --- | --- | --- |
-| Proof integrity (nonce, attestation, redaction evidence, state transitions, failure semantics) | Codex | Devin capture, Claude intake, Codex judging |
-| Transactional outbox (event in the same transaction, ids, ordering, acks, retries, dead letters, rebuild) | Claude | Claude writes, Codex relays and consumes |
-| Rate limits and AI cost (enforcement point, atomic budget reservation, 429 + Retry-After, app copy, reconciliation) | Codex | Codex limits, Claude routes, Devin errors |
-| Billing (store events, entitlement propagation, restore, support intervention) | Claude | Claude entitlements, Devin purchase UI, Codex webhooks infra |
+| Proof integrity (nonce, attestation, redaction evidence, state transitions, failure semantics) | Claude (Codex reviews) | Devin capture, Claude intake and judging |
+| Transactional outbox (event in the same transaction, ids, ordering, acks, retries, dead letters, rebuild) | Claude | Claude writes and relays; Devin's notifier consumes |
+| Rate limits and AI cost (enforcement point, atomic budget reservation, 429 + Retry-After, app copy, reconciliation) | Claude | Claude limits and routes, Devin errors |
+| Billing (store events, entitlement propagation, restore, support intervention) | Claude | Claude entitlements and webhooks, Devin purchase UI |
 | Account deletion (derived artefacts, Ledgers, leaderboards, backups policy) | Claude | all three |
 
 ## Review and merge gates
 | Change | Reviewer | Merge |
 | --- | --- | --- |
 | Claude or Codex PR | Devin (Persia's call) | Devin, on green CI |
-| Devin PR | Claude (apps) or Codex (security paths) | the reviewer, on green CI |
+| Devin PR | Claude, or Codex on security paths | the reviewer, on green CI |
 | Security and data paths (attestation, redaction, payments, idempotency, isolation, deletion) | Codex adversarial review, required | after Codex's clean review |
 | Contracts PR | both consumer lanes | Claude, after both oks |
-| Migrations | Codex + the owning lane | CI runs migrate up and down |
+| Migrations | the other builder, plus Codex review | CI runs migrate up and down |
 
 ## Architecture and docs handoff
 A PR that adds a box or arrow updates `docs/architecture/architecture.yaml` and regenerates the views in the same PR. Claude reviews the model change; the lane that adds the box writes the YAML.
