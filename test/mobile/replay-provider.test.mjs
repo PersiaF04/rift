@@ -1,0 +1,45 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+
+import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
+import { selectProvider } from "../../apps/mobile/src/providers/select.ts";
+
+const instant = () => Promise.resolve();
+const replay = (scenario) => createReplayProvider({ scenario, sleep: instant });
+
+test("replay serves the recorded board and status with no backend", async () => {
+  const board = await replay().getQuestBoard();
+  assert.ok(board.ok && board.value.rifts.length > 0);
+  const status = await replay().getStatus();
+  assert.ok(status.ok && status.value.rank === "E");
+});
+
+test("a retried proof with the same key returns the first receipt, a new key a new one", async () => {
+  const provider = replay();
+  const proof = { riftId: "rift-desk", kind: "camera" };
+  const key = randomUUID();
+  const first = await provider.submitProof(proof, key);
+  const retry = await provider.submitProof(proof, key);
+  assert.deepEqual(retry, first);
+  const other = await provider.submitProof(proof, randomUUID());
+  assert.notEqual(other.value.proofId, first.value.proofId);
+});
+
+test("scenarios reach the empty, error and offline states", async () => {
+  const empty = await replay("empty").getQuestBoard();
+  assert.deepEqual(empty.ok && empty.value.rifts, []);
+  assert.deepEqual(await replay("error").getQuestBoard(), { ok: false, error: { kind: "unavailable" } });
+  assert.deepEqual(await replay("offline").getStatus(), { ok: false, error: { kind: "offline" } });
+});
+
+test("an unknown Rift is not_found", async () => {
+  assert.deepEqual(await replay().getRift("nope"), { ok: false, error: { kind: "not_found" } });
+});
+
+test("RIFT_PROVIDERS defaults to replay and rejects unknown providers or scenarios", () => {
+  assert.equal(typeof selectProvider(undefined, undefined).getQuestBoard, "function");
+  assert.equal(typeof selectProvider("replay", "slow").getQuestBoard, "function");
+  assert.throws(() => selectProvider("http", undefined), /available: replay/);
+  assert.throws(() => selectProvider("replay", "chaos"), /RIFT_REPLAY_SCENARIO/);
+});
