@@ -1,10 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 export default function App() {
+  const dark = useColorScheme() === 'dark';
   return (
-    <View style={styles.root}>
-      <Text accessibilityRole="header">RIFT</Text>
+    <View style={[styles.root, { backgroundColor: dark ? '#121212' : '#f5f5f5' }]}>
+      <Text accessibilityRole="header" style={{ color: dark ? '#f0f0f0' : '#141414' }}>
+        RIFT
+      </Text>
       <StatusBar style="auto" />
     </View>
   );
