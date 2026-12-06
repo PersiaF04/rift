@@ -17,7 +17,7 @@ export function RankBadge({ rank }: { rank: Rank }) {
         borderWidth: tier === 'plain' ? border.thin : border.thick,
         backgroundColor: filled ? color.action : color.surface,
       }]}>
-      <Text variant="title" style={{ color: filled ? color.onAction : color.text }}>{rank}</Text>
+      <Text variant="title" accessibilityRole="text" style={{ color: filled ? color.onAction : color.text }}>{rank}</Text>
     </View>
   );
 }
