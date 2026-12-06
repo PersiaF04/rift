@@ -53,7 +53,13 @@ test("root test runs root tests then every workspace's tests", () => {
 test("CI runs install, typecheck, lint and test as separate steps", () => {
   const ci = readFileSync(new URL(".github/workflows/ci.yml", root), "utf8");
   const runs = [...ci.matchAll(/^\s+- run: (.+)$/gm)].map((m) => m[1].trim());
-  assert.deepEqual(runs, ["npm ci", "npm run typecheck", "npm run lint", "npm test"]);
+  assert.deepEqual(runs, [
+    "npm ci",
+    "npm install --no-audit --no-fund", // required by the workflow safety check
+    "npm run typecheck",
+    "npm run lint",
+    "npm test",
+  ]);
 });
 
 const lint = async (code, filePath = "x.mjs") => {
