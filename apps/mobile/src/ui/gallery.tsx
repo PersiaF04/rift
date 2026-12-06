@@ -39,7 +39,7 @@ export function GalleryScreen() {
           <StatBar name="Vitality" max={20} status="loading" /><StatBar name="Knowledge" max={20} status="error" />
         </Section>
         <Section title="System window (follows the OS reduced-motion setting)">
-          <SystemWindow visible title="A Rift has opened" kicker="You have been assigned"><Text>Clear the desk.</Text></SystemWindow>
+          <SystemWindow visible modal={false} title="A Rift has opened" kicker="You have been assigned"><Text>Clear the desk.</Text></SystemWindow>
         </Section>
         <Section title="States">{states.map((state) => <StateView key={state.kind} state={state} copy={copy} onAction={none} />)}</Section>
       </ScrollView>
