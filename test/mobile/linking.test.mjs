@@ -7,7 +7,7 @@ import { routes } from "../../apps/mobile/src/navigation/routes.ts";
 test("every screen has a unique kebab-case deep link", () => {
   assert.equal(pathFor("CameraPriming"), "camera-priming");
   assert.equal(pathFor("Welcome"), "welcome");
-  const paths = Object.values(linking.config.screens);
+  const paths = Object.values(linking.config.screens).map((s) => s.path);
   assert.equal(paths.length, routes.length);
   assert.equal(new Set(paths).size, paths.length);
 });
@@ -31,4 +31,10 @@ test("the first playable loop runs from Lens to Home and back to a Rift", () => 
 
 test("Rank Trial has no destination until its issue lands", () => {
   assert.equal(destination("Status", undefined), undefined);
+});
+
+test("a /welcome?page=2 link parses page as a number so onboarding resumes there", () => {
+  const page = linking.config.screens.Welcome.parse.page("2");
+  assert.equal(page, 2);
+  assert.deepEqual(destination("Welcome", { page }), { name: "CameraPriming", params: undefined });
 });

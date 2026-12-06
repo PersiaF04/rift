@@ -7,10 +7,11 @@ export type ParamList = Record<RouteName, Params>;
 
 export const pathFor = (name: RouteName) => name.replace(/(?<!^)([A-Z])/g, '-$1').toLowerCase();
 
-// Deep links (and Expo web URLs): /welcome, /camera-priming, … /status.
+// Deep links (and Expo web URLs): /welcome?page=2, /camera-priming, … /status.
+// URL params arrive as strings; `page` is parsed so onboarding steps match.
 export const linking = {
   prefixes: ['rift://'],
-  config: { screens: Object.fromEntries(routes.map((r) => [r.name, pathFor(r.name)])) },
+  config: { screens: Object.fromEntries(routes.map((r) => [r.name, { path: pathFor(r.name), parse: { page: Number } }])) },
 };
 
 // The primary action's destination: the next onboarding step while onboarding, else the route table.
