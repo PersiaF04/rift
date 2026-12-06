@@ -44,15 +44,16 @@ export function scoreProof(p: ProofInput): ProofResult {
   if (p.kind === 'housemate') return confirmation(p.witness, 'housemate_proof');
   // camera
   if (p.model === 'error') return result('pending', 0, 'model_unavailable');
+  if (!p.gate.passed(p.taskType)) return confirmation(p.witness, 'gate_not_passed'); // closed gate: never reject, never full XP
   if (p.model === 'reject') {
     return p.onDevice < PROOF_CONFIG.failing && !p.witness
       ? result('rejected', 0, 'model_rejected', 'on_device_failed')
       : confirmation(p.witness, 'model_rejected');
   }
   if (p.onDevice < PROOF_CONFIG.confident && p.model !== 'approve') return confirmation(p.witness, 'on_device_unsure');
-  if (!p.gate.passed(p.taskType)) return confirmation(p.witness, 'gate_not_passed');
   return result('approved', PROOF_CONFIG.fullMultiplier, 'camera_verified');
 }
 
-/** XP actually paid: rounded down, so a multiplier never mints XP. */
-export const payXp = (base: number, r: ProofResult): number => Math.floor(base * r.multiplier);
+/** XP actually paid: only approved results pay, rounded down so a multiplier never mints XP. */
+export const payXp = (base: number, r: ProofResult): number =>
+  r.verdict === 'approved' ? Math.floor(base * r.multiplier) : 0;

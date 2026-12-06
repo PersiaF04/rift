@@ -56,7 +56,19 @@ test('camera pays full XP only when the gate passed for the task type', () => {
 
 test('payXp rounds down', () => {
   assert.equal(payXp(25, run({})), 25);
-  assert.equal(payXp(25, run({ gate: closed })), 15);
-  assert.equal(payXp(11, run({ gate: closed })), 6);
+  assert.equal(payXp(25, run({ gate: closed, witness: true })), 15);
+  assert.equal(payXp(11, run({ gate: closed, witness: true })), 6);
   assert.equal(payXp(50, run({ model: 'error' })), 0);
+});
+
+test('no XP before housemate confirmation', () => {
+  assert.equal(payXp(25, run({ gate: closed })), 0);
+  assert.equal(payXp(25, run({ kind: 'housemate' })), 0);
+  assert.equal(payXp(25, run({ kind: 'housemate', witness: true })), 15);
+});
+
+test('closed gate: model rejection goes to confirmation, never rejected', () => {
+  check({ gate: closed, model: 'reject', onDevice: 0.1 }, 'needs_confirmation', C);
+  check({ gate: closed, model: 'reject', onDevice: 0.1, witness: true }, 'approved', C);
+  check({ gate: closed, model: 'error' }, 'pending', 0);
 });
