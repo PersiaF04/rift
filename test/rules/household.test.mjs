@@ -50,3 +50,18 @@ test("pickConfirmer never picks the doer and returns null when alone", () => {
   for (const r of [0, 0.4, 0.99]) assert.notEqual(pickConfirmer(["a", "b", "c"], "b", () => r), "b");
   assert.equal(pickConfirmer(["a", "b", "c"], "b", () => 0.99), "c");
 });
+
+test("planConfirmation: ungated always confirms, gated is sampled, doer excluded", async () => {
+  const { planConfirmation } = await import("../../packages/rules/src/index.ts");
+  const base = { proofId: "p", salt: "s", members: ["a", "b"], doerId: "a", rand: () => 0 };
+  assert.deepEqual(planConfirmation({ ...base, gated: false }), { kind: "housemate_confirm", confirmerId: "b" });
+  assert.deepEqual(planConfirmation({ ...base, gated: true, rate: 1 }), { kind: "spot_check", confirmerId: "b" });
+  assert.equal(planConfirmation({ ...base, gated: true, rate: 0 }), null);
+  assert.equal(planConfirmation({ ...base, members: ["a"], gated: false }), null);
+});
+
+test("weekIndexOf matches the epoch week count", () => {
+  assert.equal(weekIndexOf("1970-01-01"), 0);
+  assert.equal(weekIndexOf("2026-01-05"), Math.floor(Date.UTC(2026, 0, 5) / (7 * 864e5)));
+  assert.equal(weekIndexOf("2024-02-29"), Math.floor(Date.UTC(2024, 1, 29) / (7 * 864e5)));
+});
