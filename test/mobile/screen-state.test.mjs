@@ -33,7 +33,8 @@ test("errors offer a retry only when retrying can help", () => {
 });
 
 test("empty falls back to words when a screen has no empty copy", () => {
-  const { empty, ...rest } = copy;
+  const rest = { ...copy };
+  delete rest.empty;
   assert.equal(describeState({ kind: "empty" }, rest).title, "Nothing here yet");
   assert.equal(describeState({ kind: "empty" }, copy).action, "Open a sample");
 });

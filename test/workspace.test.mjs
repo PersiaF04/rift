@@ -42,3 +42,38 @@ test("mobile resolves to Expo's bundler settings plus the strict base", () => {
   assert.equal(o.module, ts.ModuleKind.Preserve);
   assert.equal(o.moduleResolution, ts.ModuleResolutionKind.Bundler);
 });
+
+test("root test runs root tests then every workspace's tests", () => {
+  const { scripts } = readJson("package.json");
+  assert.match(scripts.test, /^npm run test:root && npm test --workspaces --if-present$/);
+  assert.match(scripts["test:root"], /^node --test /);
+  assert.equal(scripts.lint, "eslint .");
+});
+
+test("CI runs install, typecheck, lint and test as separate steps", () => {
+  const ci = readFileSync(new URL(".github/workflows/ci.yml", root), "utf8");
+  const runs = [...ci.matchAll(/^\s+- run: (.+)$/gm)].map((m) => m[1].trim());
+  assert.deepEqual(runs, ["npm ci", "npm run typecheck", "npm run lint", "npm test"]);
+});
+
+const lint = async (code, filePath = "x.mjs") => {
+  const { ESLint } = await import("eslint");
+  const eslint = new ESLint({ cwd: fileURLToPath(root) });
+  const [res] = await eslint.lintText(code, { filePath });
+  return res.messages.map((m) => m.ruleId);
+};
+
+test("lint limits are 10 complexity and 400 lines, counting every line", async () => {
+  const { ESLint } = await import("eslint");
+  const cfg = await new ESLint({ cwd: fileURLToPath(root) }).calculateConfigForFile("x.mjs");
+  assert.deepEqual(cfg.rules.complexity, [2, 10]);
+  assert.deepEqual(cfg.rules["max-lines"], [2, { max: 400 }]);
+});
+
+test("lint flags complexity 11, a 401-line file and explicit any; clean code passes", async () => {
+  const branches = Array.from({ length: 10 }, (_, i) => `if (a === ${i}) return ${i};`).join("\n");
+  assert.deepEqual(await lint(`export function f(a) {\n${branches}\nreturn -1;\n}\n`), ["complexity"]);
+  assert.deepEqual(await lint("\n// c\n".repeat(200) + "\n"), ["max-lines"]);
+  assert.deepEqual(await lint("export const x: any = 1;\n", "x.ts"), ["@typescript-eslint/no-explicit-any"]);
+  assert.deepEqual(await lint("export const x = 1;\n"), []);
+});
