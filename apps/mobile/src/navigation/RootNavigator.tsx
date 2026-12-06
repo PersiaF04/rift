@@ -7,7 +7,8 @@ import { StubScreen } from '../screens/StubScreen.tsx';
 import { TutorialScreen } from '../screens/TutorialScreen.tsx';
 import { WelcomeScreen } from '../screens/WelcomeScreen.tsx';
 import { useTheme } from '../theme/useTheme.ts';
-import { initialParams, linking, type ParamList } from './linking.ts';
+import { GalleryScreen } from '../ui/gallery.tsx';
+import { devScreens, initialParams, linking, type ParamList } from './linking.ts';
 import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
@@ -24,6 +25,7 @@ export function RootNavigator() {
           <Stack.Screen key={r.name} name={r.name} component={screens[r.name] ?? StubScreen} options={{ title: r.title }}
             initialParams={r.name === initialRoute ? initialParams : undefined} />
         ))}
+        {devScreens.map((r) => <Stack.Screen key={r.name} name={r.name} component={GalleryScreen} options={{ title: r.title }} />)}
       </Stack.Navigator>
     </NavigationContainer>
   );
