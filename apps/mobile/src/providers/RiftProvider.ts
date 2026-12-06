@@ -2,6 +2,7 @@ import type {
   ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, PlayerStatus, ProofReceipt, ProofSubmission,
   QuestBoard, Rift, Verdict,
 } from '../api/types.ts';
+import type { AuditQueue } from '../audit/sample.ts';
 
 // Everything the app asks of the backend goes through this port. Implementations:
 // `replay` (recorded responses, no backend; RIFT_PROVIDERS=replay) and, later, `http`.
@@ -15,4 +16,6 @@ export interface RiftProvider {
   getVerdict(proofId: string): Promise<ApiResult<Verdict>>;
   appeal(proofId: string, key: IdempotencyKey): Promise<ApiResult<AppealReceipt>>;
   getStatus(): Promise<ApiResult<PlayerStatus>>;
+  // Sampled redaction audit rows (metadata only). Held locally until an audit worker exists.
+  auditQueue(): Promise<ApiResult<AuditQueue>>;
 }

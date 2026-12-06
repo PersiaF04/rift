@@ -1,4 +1,5 @@
 import type { ApiError, ApiResult, IdempotencyKey } from '../../api/types.ts';
+import { buildAuditQueue } from '../../audit/sample.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
 import { recordings as defaults, type Recordings } from './recordings.ts';
 
@@ -9,12 +10,13 @@ export type ReplayScenario = 'normal' | 'empty' | 'error' | 'offline' | 'slow';
 type Options = {
   scenario?: ReplayScenario;
   recordings?: Recordings;
+  auditRate?: number;
   sleep?: (ms: number) => Promise<void>;
 };
 
 const failures: Partial<Record<ReplayScenario, ApiError>> = { error: { kind: 'unavailable' }, offline: { kind: 'offline' } };
 
-export function createReplayProvider({ scenario = 'normal', recordings = defaults, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }: Options = {}): RiftProvider {
+export function createReplayProvider({ scenario = 'normal', recordings = defaults, auditRate, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }: Options = {}): RiftProvider {
   const applied = new Map<IdempotencyKey, ApiResult<unknown>>();
   let sequence = 0;
 
@@ -46,5 +48,6 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     getVerdict: (proofId) => reply(() => ({ proofId, ...recordings.verdict })),
     appeal: (proofId, key) => once(key, () => ({ appealId: `appeal-${++sequence}`, proofId })),
     getStatus: () => reply(() => recordings.status),
+    auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
   };
 }
