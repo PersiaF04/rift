@@ -1,18 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { RootNavigator } from './src/navigation/RootNavigator.tsx';
 
 export default function App() {
-  const dark = useColorScheme() === 'dark';
   return (
-    <View style={[styles.root, { backgroundColor: dark ? '#121212' : '#f5f5f5' }]}>
-      <Text accessibilityRole="header" style={{ color: dark ? '#f0f0f0' : '#141414' }}>
-        RIFT
-      </Text>
+    <SafeAreaProvider>
+      <RootNavigator />
       <StatusBar style="auto" />
-    </View>
+    </SafeAreaProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  root: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-});

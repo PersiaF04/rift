@@ -1,0 +1,40 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { destination, linking, pathFor } from "../../apps/mobile/src/navigation/linking.ts";
+import { routes } from "../../apps/mobile/src/navigation/routes.ts";
+
+test("every screen has a unique kebab-case deep link", () => {
+  assert.equal(pathFor("CameraPriming"), "camera-priming");
+  assert.equal(pathFor("Welcome"), "welcome");
+  const paths = Object.values(linking.config.screens).map((s) => s.path);
+  assert.equal(paths.length, routes.length);
+  assert.equal(new Set(paths).size, paths.length);
+});
+
+test("onboarding walks welcome pages before camera priming", () => {
+  assert.deepEqual(destination("Welcome", { page: 1 }), { name: "Welcome", params: { page: 2 } });
+  assert.deepEqual(destination("Welcome", { page: 2 }), { name: "CameraPriming", params: undefined });
+  assert.deepEqual(destination("CameraPriming", undefined), { name: "Lens", params: undefined });
+});
+
+test("the first playable loop runs from Lens to Home and back to a Rift", () => {
+  const seen = [];
+  let at = "Lens";
+  while (!seen.includes(at)) {
+    seen.push(at);
+    at = destination(at, undefined).name;
+  }
+  assert.deepEqual(seen, ["Lens", "RiftWindow", "ActiveRift", "ProofCapture", "Judging", "Result", "RankUp", "Home"]);
+  assert.equal(at, "RiftWindow");
+});
+
+test("Rank Trial has no destination until its issue lands", () => {
+  assert.equal(destination("Status", undefined), undefined);
+});
+
+test("a /welcome?page=2 link parses page as a number so onboarding resumes there", () => {
+  const page = linking.config.screens.Welcome.parse.page("2");
+  assert.equal(page, 2);
+  assert.deepEqual(destination("Welcome", { page }), { name: "CameraPriming", params: undefined });
+});
