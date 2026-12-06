@@ -1,6 +1,6 @@
 import type {
   ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, PlayerStatus, ProofReceipt, ProofSubmission,
-  QuestBoard, Rift, Verdict,
+  ProofNonce, QuestBoard, Rift, Verdict,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
 
@@ -12,6 +12,7 @@ export interface RiftProvider {
   getQuestBoard(): Promise<ApiResult<QuestBoard>>;
   getRift(riftId: string): Promise<ApiResult<Rift>>;
   acceptRift(riftId: string, key: IdempotencyKey): Promise<ApiResult<ActiveRift>>;
+  getProofNonce(riftId: string): Promise<ApiResult<ProofNonce>>;
   submitProof(proof: ProofSubmission, key: IdempotencyKey): Promise<ApiResult<ProofReceipt>>;
   getVerdict(proofId: string): Promise<ApiResult<Verdict>>;
   appeal(proofId: string, key: IdempotencyKey): Promise<ApiResult<AppealReceipt>>;

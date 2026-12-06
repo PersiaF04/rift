@@ -2,11 +2,13 @@ import type { ApiError, ApiResult } from '../api/types.ts';
 import { tutorialRiftId } from '../flow/onboardingSteps.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
+import { gate } from '../lens/gates.ts';
+import { redact, type LensDevice } from '../lens/redact.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
 import type { ScreenState } from '../states/screenState.ts';
 
 type Loaded = { lines: string[] };
-type Loader = (p: RiftProvider) => Promise<ApiResult<Loaded | null>>;
+type Loader = (p: RiftProvider, lens: LensDevice) => Promise<ApiResult<Loaded | null>>;
 
 const map = <T>(r: ApiResult<T>, f: (v: T) => Loaded | null): ApiResult<Loaded | null> =>
   r.ok ? { ok: true, value: f(r.value) } : r;
@@ -22,6 +24,14 @@ export async function readTutorialRift(online: RiftProvider, phone: RiftProvider
 // What each stub screen reads from the provider; `null` means a designed empty state.
 // Screens without a loader are ready at once (their flows land in later issues).
 export const loaders: Partial<Record<RouteName, Loader>> = {
+  Lens: async (_p, lens) => {
+    const [device, scan] = await Promise.all([lens.readDevice(), lens.capture().then((f) => redact(f, lens.detect))]).catch(() => []);
+    if (!device || !scan) return { ok: false, error: { kind: 'unavailable' } };
+    const { mode, reasons } = gate(device);
+    return { ok: true, value: scan.surface ? { lines: [`A ${scan.surface} is in view`,
+      scan.redacted.length ? `Hidden on this phone: ${scan.redacted.map((r) => r.kind).join(', ')}` : 'Nothing private in view',
+      mode === 'ar' ? 'Lens view' : `Flat view: ${reasons.join(', ')}`] } : null };
+  },
   Home: async (p) => map(await p.getQuestBoard(), (b) =>
     b.rifts.length ? { lines: b.rifts.map((r) => `${r.title}, about ${r.xpPreview} XP${r.sample ? ', sample' : ''}`) } : null),
   RiftWindow: async (p) => map(await p.getQuestBoard(), (b) =>
@@ -42,9 +52,9 @@ export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {
 const errorState = (e: ApiError): ScreenState<Loaded> =>
   e.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: e.kind === 'unavailable' || e.kind === 'rate_limited' };
 
-export async function loadScreen(name: RouteName, provider: RiftProvider): Promise<ScreenState<Loaded>> {
+export async function loadScreen(name: RouteName, provider: RiftProvider, lens: LensDevice): Promise<ScreenState<Loaded>> {
   const loader = loaders[name];
-  return loader ? toState(await loader(provider)) : { kind: 'ready', data: { lines: [] } };
+  return loader ? toState(await loader(provider, lens)) : { kind: 'ready', data: { lines: [] } };
 }
 
 const previews: Record<string, ScreenState<Loaded>> = {

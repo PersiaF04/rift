@@ -44,6 +44,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
       return rift ? reply(() => rift) : { ok: false, error: { kind: 'not_found' } };
     },
     acceptRift: (riftId, key) => once(key, () => ({ riftId, startedAt: new Date().toISOString() })),
+    getProofNonce: (riftId) => reply(() => ({ value: `replay-${riftId}-${++sequence}`, expiresAt: new Date(Date.now() + 300_000).toISOString() })),
     submitProof: (_proof, key) => once(key, () => ({ proofId: `proof-${++sequence}`, status: 'pending_verification' as const })),
     getVerdict: (proofId) => reply(() => ({ proofId, ...recordings.verdict })),
     appeal: (proofId, key) => once(key, () => ({ appealId: `appeal-${++sequence}`, proofId })),

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { loadScreen, previewState, toState } from "../../apps/mobile/src/screens/load.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
 import { routes } from "../../apps/mobile/src/navigation/routes.ts";
+import { createReplayLens } from "../../apps/mobile/src/providers/replay/ReplayLens.ts";
 
 const replay = (scenario) => createReplayProvider({ scenario, sleep: async () => {} });
 
@@ -37,9 +38,16 @@ test("status spells out rank, XP and every stat", async () => {
 });
 
 test("screens without a loader are ready, and any designed state can be previewed", async () => {
-  for (const r of routes) assert.notEqual((await loadScreen(r.name, replay("normal"))).kind, "loading", r.id);
+  for (const r of routes) assert.notEqual((await loadScreen(r.name, replay("normal"), createReplayLens())).kind, "loading", r.id);
   for (const kind of ["empty", "loading", "error", "offline"]) assert.equal(previewState(kind).kind, kind);
   assert.equal(previewState(undefined), undefined);
   assert.equal(previewState("ready"), undefined);
   assert.equal(previewState("constructor"), undefined);
+});
+
+test("the Lens shows the scene, what was hidden and the AR or flat view; a failed scan is the error state", async () => {
+  const lens = (o) => loadScreen("Lens", replay("normal"), createReplayLens(o));
+  assert.deepEqual((await lens()).data.lines, ["A desk is in view", "Hidden on this phone: face", "Lens view"]);
+  assert.deepEqual(await lens({ detect: async () => ({ regions: [] }) }), { kind: "empty" });
+  assert.deepEqual(await lens({ detect: async () => { throw new Error("model"); } }), { kind: "error", retryable: true });
 });

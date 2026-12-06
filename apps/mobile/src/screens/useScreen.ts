@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { RouteName } from '../navigation/routes.ts';
-import { provider } from '../providers/index.ts';
+import { lens, provider } from '../providers/index.ts';
 import type { ScreenState } from '../states/screenState.ts';
 import { loadScreen, previewState } from './load.ts';
 
@@ -12,7 +12,7 @@ export function useScreen(name: RouteName, preview?: string) {
     const forced = previewState(preview);
     if (forced) return setState(forced);
     setState({ kind: 'loading' });
-    loadScreen(name, provider).then((s) => live && setState(s));
+    loadScreen(name, provider, lens).then((s) => live && setState(s));
     return () => { live = false; };
   }, [name, preview]);
   useEffect(load, [load]);
