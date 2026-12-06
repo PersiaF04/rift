@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScrollView, StyleSheet } from 'react-native';
 
@@ -11,10 +12,10 @@ import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
 import { useScreen } from './useScreen.ts';
 
-type Props = NativeStackScreenProps<ParamList, RouteName>;
+type Props = NativeStackScreenProps<ParamList, RouteName> & { children?: ReactNode };
 
 // A designed stub for S1–S11: the real flows replace the body in later issues.
-export function StubScreen({ navigation, route: nav }: Props) {
+export function StubScreen({ navigation, route: nav, children }: Props) {
   const { color } = useTheme();
   const screen = route(nav.name);
   const step = onboardingStep(nav.name, nav.params?.page);
@@ -28,6 +29,7 @@ export function StubScreen({ navigation, route: nav }: Props) {
       {state.kind === 'ready'
         ? state.data.lines.map((line) => <Text key={line}>{line}</Text>)
         : <StateView state={state} copy={copyFor(nav.name)} onAction={retry} />}
+      {state.kind === 'ready' ? children : null}
       {screen.primary && state.kind === 'ready' ? (
         <Button label={screen.primary.label} disabled={!next}
           onPress={() => next && navigation.push(next.name, next.params)} />

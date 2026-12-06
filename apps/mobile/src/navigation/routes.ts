@@ -8,7 +8,8 @@ import type { StateCopy } from '../states/screenState.ts';
 
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
-  | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial';
+  | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck';
 
 export type Route = {
   id: `S${number}`;
@@ -53,6 +54,15 @@ export const routes: readonly Route[] = [
   { id: 'S11', name: 'Status', title: 'Status', primary: { label: 'Start Rank Trial' },
     copy: { empty: { title: 'New player', body: 'Discipline, Focus, Order, Knowledge and Vitality grow from the Rifts you clear.' },
       loading: 'Loading your status', offline: { title: "You're offline", body: 'Showing your last saved status.' } } },
+  { id: 'S13', name: 'Household', title: 'Your house', primary: { label: 'Claim my turn', next: 'RotaWeek' },
+    copy: { empty: { title: 'Invite your house', body: 'Share your link or QR code. The rota starts when someone joins.' }, loading: 'Loading your house',
+      offline: { title: "You're offline", body: 'Showing the rota saved on this phone.' } } },
+  { id: 'S14', name: 'RotaWeek', title: 'This week', primary: { label: 'Swap or claim', next: 'SpotCheck' },
+    copy: { empty: { title: 'No rota yet', body: 'Create one: add your housemates and the week fills itself.' }, loading: 'Loading the rota' } },
+  { id: 'S15', name: 'Invite', title: 'Join the house', primary: { label: 'Join house', next: 'Household' },
+    copy: { empty: { title: 'No invite yet', body: 'Ask a housemate to send you their link.' }, loading: 'Checking the invite' } },
+  { id: 'S16', name: 'SpotCheck', title: 'Spot-check', primary: { label: 'Confirm', next: 'Household' },
+    copy: { empty: { title: 'Nothing to check', body: 'When a housemate clears a Rift, it shows here for you to confirm.' }, loading: 'Loading spot-checks' } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';

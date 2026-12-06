@@ -35,6 +35,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     return result;
   }
 
+  let household = recordings.household;
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
 
   return {
@@ -50,5 +51,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     appeal: (proofId, key) => once(key, () => ({ appealId: `appeal-${++sequence}`, proofId })),
     getStatus: () => reply(() => recordings.status),
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
+    getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
+    setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
   };
 }
