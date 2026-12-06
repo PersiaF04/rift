@@ -64,3 +64,11 @@ test("the house screens read the household, and no house yet is a designed empty
     assert.deepEqual(await loadScreen(name, replay("offline")), { kind: "offline" }, name);
   }
 });
+
+test("the result reads the verdict; a rejection is ready content, never an error", async () => {
+  assert.deepEqual((await loadScreen("Result", replay("normal"))).data.lines, ["Approved, 40 XP"]);
+  const rejected = await loadScreen("Result", replay("rejected"));
+  assert.equal(rejected.kind, "ready");
+  assert.match(rejected.data.lines[0], /^Rejected: /);
+  assert.notEqual((await loadScreen("Result", replay("empty"))).kind, "empty");
+});

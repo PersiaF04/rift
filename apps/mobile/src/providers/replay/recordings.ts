@@ -4,6 +4,7 @@ import type { ProofRedaction } from '../../audit/sample.ts';
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
 // (BRIEF.md: sample data instead of blank states) until seeds and fixtures land (Claude's lane).
 export type Recordings = { board: QuestBoard; household: Household; status: PlayerStatus; verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
+  rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
   redactions: ProofRedaction[];
 };
 
@@ -21,6 +22,7 @@ export const recordings: Recordings = {
     stats: { discipline: 3, focus: 2, order: 4, knowledge: 1, vitality: 2 },
   },
   verdict: { status: 'approved', xpAwarded: 40 },
+  rejection: { status: 'rejected', reason: 'The after photo shows a different desk.', appealable: true },
   redactions: [
     { id: 'proof-r1', redactionVerdict: 'passed', ts: '2026-12-05T09:10:00Z', regions: [{ kind: 'face', x: 12, y: 40, width: 64, height: 64 }] },
     { id: 'proof-r2', redactionVerdict: 'passed', ts: '2026-12-05T09:20:00Z', regions: [{ kind: 'text', x: 200, y: 310, width: 120, height: 30 }, { kind: 'screen', x: 0, y: 0, width: 300, height: 180 }] },
