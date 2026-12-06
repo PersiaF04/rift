@@ -8,12 +8,13 @@ type Props = Omit<TextProps, 'role'> & { variant?: TypeRole; muted?: boolean; ch
 
 // Dynamic Type: font scaling stays on with no cap, so text grows to the largest OS size.
 export function Text({ variant = 'body', muted = false, style, ...rest }: Props) {
-  const { color } = useTheme();
+  const { color, textScale } = useTheme();
+  const type = typeScale[variant];
   return (
     <RNText
       allowFontScaling
       accessibilityRole={variant === 'display' || variant === 'title' ? 'header' : undefined}
-      style={[typeScale[variant], { color: muted ? color.textMuted : color.text }, style]}
+      style={[{ ...type, fontSize: type.fontSize * textScale, lineHeight: type.lineHeight * textScale }, { color: muted ? color.textMuted : color.text }, style]}
       {...rest}
     />
   );

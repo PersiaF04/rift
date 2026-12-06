@@ -1,0 +1,58 @@
+import { useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+
+import type { Rank } from '../api/types.ts';
+import { copyFor } from '../navigation/routes.ts';
+import { StateView } from '../states/StateView.tsx';
+import { SystemWindow } from '../system-window/SystemWindow.tsx';
+import { colors, space, type Scheme } from '../theme/tokens.ts';
+import { ThemeOverride, useTheme } from '../theme/useTheme.ts';
+import { Button } from './Button.tsx';
+import { RankBadge } from './RankBadge.tsx';
+import { StatBar } from './StatBar.tsx';
+import { Text } from './Text.tsx';
+
+const ranks: Rank[] = ['E', 'D', 'C', 'B', 'A', 'S'];
+const none = () => {};
+const states = [{ kind: 'empty' }, { kind: 'loading', progress: 0.4 }, { kind: 'error', retryable: true }, { kind: 'offline' }] as const;
+
+// Dev-only (rift://gallery): every kit component in every state, for screenshots and review.
+export function GalleryScreen() {
+  const [scheme, setScheme] = useState<Scheme>(useTheme().scheme);
+  const [large, setLarge] = useState(false);
+  const copy = copyFor('Home');
+  return (
+    <ThemeOverride value={{ scheme, textScale: large ? 1.5 : 1 }}>
+      <ScrollView style={{ backgroundColor: colors[scheme].ground }} contentContainerStyle={styles.content}>
+        <View style={styles.row}>
+          <Button variant="secondary" label={scheme === 'dark' ? 'Light theme' : 'Dark theme'} onPress={() => setScheme(scheme === 'dark' ? 'light' : 'dark')} />
+          <Button variant="secondary" label={large ? 'Default type' : 'Large type'} onPress={() => setLarge(!large)} />
+        </View>
+        <Section title="Text">{(['display', 'title', 'body', 'label', 'caption'] as const).map((v) => <Text key={v} variant={v}>{v}</Text>)}</Section>
+        <Section title="Button">
+          <Button label="Primary" onPress={none} /><Button label="Secondary" variant="secondary" onPress={none} />
+          <Button label="Disabled" disabled onPress={none} />
+        </Section>
+        <Section title="Rank badge"><View style={styles.row}>{ranks.map((r) => <RankBadge key={r} rank={r} />)}</View></Section>
+        <Section title="Stat bar">
+          <StatBar name="Order" value={12} max={20} /><StatBar name="Focus" max={20} />
+          <StatBar name="Vitality" max={20} status="loading" /><StatBar name="Knowledge" max={20} status="error" />
+        </Section>
+        <Section title="System window (follows the OS reduced-motion setting)">
+          <SystemWindow visible title="A Rift has opened" kicker="You have been assigned"><Text>Clear the desk.</Text></SystemWindow>
+        </Section>
+        <Section title="States">{states.map((state) => <StateView key={state.kind} state={state} copy={copy} onAction={none} />)}</Section>
+      </ScrollView>
+    </ThemeOverride>
+  );
+}
+
+const Section = ({ title, children }: { title: string; children: ReactNode }) => (
+  <View style={styles.section}><Text variant="caption" muted>{title}</Text>{children}</View>
+);
+
+const styles = StyleSheet.create({
+  content: { gap: space[6], padding: space[4] },
+  section: { gap: space[3] },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+});

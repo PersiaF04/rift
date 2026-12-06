@@ -77,3 +77,7 @@ export function copyFor(name: RouteName): StateCopy {
   const { copy } = route(name);
   return { ...defaults, ...copy };
 }
+
+// Developer screens: linked and registered only in dev builds, never part of the player flow.
+export type DevRouteName = 'Gallery';
+export const devRoutes: readonly { name: DevRouteName; title: string }[] = [{ name: 'Gallery', title: 'Component gallery' }];
