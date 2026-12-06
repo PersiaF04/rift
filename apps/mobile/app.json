@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "RIFT",
+    "slug": "rift",
+    "scheme": "rift",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": { "bundleIdentifier": "app.rift.mobile", "supportsTablet": false },
+    "android": { "package": "app.rift.mobile" },
+    "web": { "bundler": "metro", "output": "single" }
+  }
+}
