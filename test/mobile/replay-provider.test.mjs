@@ -66,5 +66,8 @@ test("a retried appeal with the same key returns the first receipt", async () =>
   const key = randomUUID();
   const first = await provider.appeal("proof-replay", key);
   assert.deepEqual(await provider.appeal("proof-replay", key), first);
-  assert.equal((await provider.getVerdict("proof-replay")).value.status, "rejected");
+  const verdict = (await provider.getVerdict("proof-replay")).value;
+  assert.equal(verdict.status, "rejected");
+  assert.equal(verdict.appealId, first.value.appealId, "reopening Result shows the open appeal");
+  assert.equal((await provider.appeal("proof-replay", randomUUID())).value.appealId, first.value.appealId);
 });

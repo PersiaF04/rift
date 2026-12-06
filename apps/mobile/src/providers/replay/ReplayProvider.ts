@@ -36,6 +36,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   let household = recordings.household;
+  const appeals = new Map<string, string>(); // proof id → its open appeal
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
 
   return {
@@ -47,8 +48,13 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     acceptRift: (riftId, key) => once(key, () => ({ riftId, startedAt: new Date().toISOString() })),
     getProofNonce: (riftId) => reply(() => ({ value: `replay-${riftId}-${++sequence}`, expiresAt: new Date(Date.now() + 300_000).toISOString() })),
     submitProof: (_proof, key) => once(key, () => ({ proofId: `proof-${++sequence}`, status: 'pending_verification' as const })),
-    getVerdict: (proofId) => reply(() => ({ proofId, ...(scenario === 'rejected' ? recordings.rejection : recordings.verdict) })),
-    appeal: (proofId, key) => once(key, () => ({ appealId: `appeal-${++sequence}`, proofId })),
+    getVerdict: (proofId) => reply(() => (scenario === 'rejected'
+      ? { proofId, ...recordings.rejection, appealId: appeals.get(proofId) } : { proofId, ...recordings.verdict })),
+    appeal: (proofId, key) => once(key, () => {
+      const appealId = appeals.get(proofId) ?? `appeal-${++sequence}`;
+      appeals.set(proofId, appealId);
+      return { appealId, proofId };
+    }),
     getStatus: () => reply(() => recordings.status),
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
