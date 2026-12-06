@@ -56,7 +56,7 @@ export const routes: readonly Route[] = [
       loading: 'Loading your status', offline: { title: "You're offline", body: 'Showing your last saved status.' } } },
   { id: 'S13', name: 'Household', title: 'Your house', primary: { label: 'Claim my turn', next: 'RotaWeek' },
     copy: { empty: { title: 'Invite your house', body: 'Share your link or QR code. The rota starts when someone joins.' }, loading: 'Loading your house',
-      offline: { title: "You're offline", body: 'Showing the rota saved on this phone.' } } },
+      offline: { title: "You're offline", body: 'Your house and rota load when you are back online.' } } },
   { id: 'S14', name: 'RotaWeek', title: 'This week', primary: { label: 'Swap or claim', next: 'SpotCheck' },
     copy: { empty: { title: 'No rota yet', body: 'Create one: add your housemates and the week fills itself.' }, loading: 'Loading the rota' } },
   { id: 'S15', name: 'Invite', title: 'Join the house', primary: { label: 'Join house', next: 'Household' },

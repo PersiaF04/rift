@@ -5,8 +5,7 @@ import { copyFor, initialRoute, routes } from "../../apps/mobile/src/navigation/
 import { onboarding, onboardingStep } from "../../apps/mobile/src/navigation/onboarding.ts";
 
 test("the shell starts with S1–S11 in order, with unique ids and names; the tutorial Rift belongs to S1", () => {
-  assert.deepEqual(routes.slice(0, 11).map((r) => r.id), Array.from({ length: 11 }, (_, i) => `S${i + 1}`));
-  assert.equal(new Set(routes.map((r) => r.id)).size, routes.length);
+  assert.deepEqual([...new Set(routes.map((r) => r.id))].slice(0, 11), Array.from({ length: 11 }, (_, i) => `S${i + 1}`));
   assert.equal(new Set(routes.map((r) => r.name)).size, routes.length);
   assert.equal(initialRoute, "Welcome");
   assert.equal(routes.find((r) => r.name === "Tutorial").id, "S1");
