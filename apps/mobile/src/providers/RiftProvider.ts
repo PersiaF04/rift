@@ -1,0 +1,18 @@
+import type {
+  ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, PlayerStatus, ProofReceipt, ProofSubmission,
+  QuestBoard, Rift, Verdict,
+} from '../api/types.ts';
+
+// Everything the app asks of the backend goes through this port. Implementations:
+// `replay` (recorded responses, no backend; RIFT_PROVIDERS=replay) and, later, `http`.
+// Every action that changes state takes the idempotency key made where the action started,
+// so a retry of the same tap can never double-apply (AGENTS.md, DDIA 13).
+export interface RiftProvider {
+  getQuestBoard(): Promise<ApiResult<QuestBoard>>;
+  getRift(riftId: string): Promise<ApiResult<Rift>>;
+  acceptRift(riftId: string, key: IdempotencyKey): Promise<ApiResult<ActiveRift>>;
+  submitProof(proof: ProofSubmission, key: IdempotencyKey): Promise<ApiResult<ProofReceipt>>;
+  getVerdict(proofId: string): Promise<ApiResult<Verdict>>;
+  appeal(proofId: string, key: IdempotencyKey): Promise<ApiResult<AppealReceipt>>;
+  getStatus(): Promise<ApiResult<PlayerStatus>>;
+}

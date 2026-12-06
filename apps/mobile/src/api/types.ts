@@ -1,0 +1,57 @@
+// Client view of the RIFT API, named after the PRD (epics E2–E4, screens S1–S11).
+// `packages/contracts` (Claude's lane) is the source of truth once it lands on main;
+// this file then becomes re-exports from it, and the app keeps importing from here.
+
+export type Rank = 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
+export type Stat = 'discipline' | 'focus' | 'order' | 'knowledge' | 'vitality';
+export type Surface = 'desk' | 'sink' | 'floor' | 'bed' | 'shelf';
+export type ProofKind = 'camera' | 'linked_service' | 'housemate' | 'recall';
+
+export type IdempotencyKey = string & { readonly __brand: 'IdempotencyKey' };
+
+export type Rift = {
+  id: string;
+  title: string;
+  surface?: Surface;
+  effort: 1 | 2 | 3;
+  xpPreview: number; // the server decides the award; this is only a preview
+  proofKind: ProofKind;
+  sample: boolean;
+};
+
+export type QuestBoard = { rifts: Rift[]; asOf: string };
+
+export type ActiveRift = { riftId: string; startedAt: string };
+
+export type ProofSubmission = {
+  riftId: string;
+  kind: ProofKind;
+  beforeRef?: string; // redacted on the phone; nothing uploads if redaction failed
+  afterRef?: string;
+};
+
+export type ProofReceipt = { proofId: string; status: 'pending_verification' };
+
+export type Verdict =
+  | { proofId: string; status: 'pending_verification'; estimateSeconds?: number }
+  | { proofId: string; status: 'approved'; xpAwarded: number; rankUp?: Rank }
+  | { proofId: string; status: 'rejected'; reason: string; appealable: true };
+
+export type PlayerStatus = {
+  rank: Rank;
+  xp: number;
+  xpToNextRank: number;
+  stats: Record<Stat, number>;
+  trialEligible: boolean;
+};
+
+export type AppealReceipt = { appealId: string; proofId: string };
+
+export type ApiError =
+  | { kind: 'offline' }
+  | { kind: 'unavailable' }
+  | { kind: 'rate_limited'; retryAfterSeconds: number }
+  | { kind: 'not_found' }
+  | { kind: 'invalid'; message: string };
+
+export type ApiResult<T> = { ok: true; value: T } | { ok: false; error: ApiError };
