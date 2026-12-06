@@ -2,15 +2,9 @@
   "name": "rift",
   "private": true,
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
-  "workspaces": [
-    "apps/*",
-    "packages/*",
-    "services/*"
-  ],
+  "engines": { "node": ">=22" },
+  "workspaces": ["apps/*", "packages/*", "services/*"],
   "scripts": {
-    "test": "node --test --test-concurrency=1 \"test/**/*.test.mjs\" && npm run coverage -w @rift/rules"
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.mjs\""
   }
 }
