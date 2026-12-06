@@ -53,7 +53,7 @@ test("a first run creates the comment on the PR", async () => {
 });
 
 test("a later run updates the marked comment instead of adding another", async () => {
-  const github = fakeGithub({ comments: [{ id: 1, body: "hi" }, { id: 9, body: `${MARKER}\nold` }] });
+  const github = fakeGithub({ comments: [{ id: 1, body: "hi" }, { id: 9, body: `${MARKER}\nold`, user: { login: "github-actions[bot]" } }] });
   await upsertPreviewComment({ github, context });
   assert.deepEqual(github.calls.map(([kind, args]) => [kind, args.comment_id]), [["update", 9]]);
 });
@@ -69,4 +69,10 @@ test("other Pages errors fail loudly instead of posting a wrong label", async ()
   const github = fakeGithub({ pages: 500 });
   await assert.rejects(upsertPreviewComment({ github, context }));
   assert.equal(github.calls.length, 0);
+});
+
+test("a marker in someone else's comment is ignored, so the bot posts its own", async () => {
+  const github = fakeGithub({ comments: [{ id: 3, body: `${MARKER} quoted`, user: { login: "someone" } }] });
+  await upsertPreviewComment({ github, context });
+  assert.equal(github.calls[0][0], "create");
 });

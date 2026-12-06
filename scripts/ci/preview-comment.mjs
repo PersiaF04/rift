@@ -1,5 +1,6 @@
 // Posts or updates the one preview comment on a PR (run by actions/github-script in preview.yml).
 export const MARKER = '<!-- rift-preview -->';
+const AUTHOR = 'github-actions[bot]';
 
 export const pagesUrl = ({ owner, repo, number }) => `https://${owner.toLowerCase()}.github.io/${repo}/pr-${number}/`;
 
@@ -35,7 +36,7 @@ export async function upsertPreviewComment({ github, context }) {
   const pagesEnabled = await isPagesEnabled(github, owner, repo);
   const body = previewBody({ url: pagesUrl({ owner, repo, number }), pagesEnabled, runUrl, sha: head.sha });
   const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: number, per_page: 100 });
-  const existing = comments.find((c) => c.body?.includes(MARKER));
+  const existing = comments.find((c) => c.user?.login === AUTHOR && c.body?.includes(MARKER));
   if (existing) await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
   else await github.rest.issues.createComment({ owner, repo, issue_number: number, body });
   return body;
