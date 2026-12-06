@@ -5,6 +5,9 @@ import { route, routes, type RouteName } from './routes.ts';
 export type Params = { page?: number; state?: string } | undefined;
 export type ParamList = Record<RouteName, Params>;
 
+// The first screen opens on onboarding page 1.
+export const initialParams: Params = { page: 1 };
+
 export const pathFor = (name: RouteName) => name.replace(/(?<!^)([A-Z])/g, '-$1').toLowerCase();
 
 // Deep links (and Expo web URLs): /welcome?page=2, /camera-priming, … /status.

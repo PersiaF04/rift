@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+
+import { firstScreen, welcomeContent } from "../../apps/mobile/src/screens/content.ts";
+import { initialRoute } from "../../apps/mobile/src/navigation/routes.ts";
+
+// The automated half of the 10-second test (docs/first-playable.md): the first screen
+// must answer what it is, who it is for and what to tap first, as BRIEF.md puts it.
+// RootNavigator renders `initialRoute` with WelcomeScreen, which draws welcomeContent.
+
+test("the first screen opens on step 1 of onboarding, not a blank or a login", () => {
+  assert.equal(initialRoute, "Welcome");
+  const first = firstScreen();
+  assert.equal(first.header, "Welcome");
+  assert.match(first.step, /^Step 1 of \d$/);
+});
+
+test("what is it: real chores with real proof, opened by the Keeper as Rifts", () => {
+  const { title, body } = firstScreen();
+  assert.match(title, /chores/i);
+  assert.match(title, /proof/i);
+  assert.match(body, /\bKeeper\b/);
+  assert.match(body, /\bRifts?\b/);
+});
+
+test("who is it for: a player with work waiting in their own rooms", () => {
+  assert.match(firstScreen().body, /\byour rooms\b/);
+});
+
+test("what to tap first: one primary action, Start, that leads into onboarding", () => {
+  const { primary, next } = firstScreen();
+  assert.equal(primary, "Start");
+  assert.deepEqual(next, { name: "Welcome", params: { page: 2 } });
+});
+
+test("the only other action skips straight into the tutorial Rift", () => {
+  const { secondary, skip } = firstScreen();
+  assert.match(secondary, /tutorial Rift/);
+  assert.equal(skip.name, "Tutorial");
+});
+
+test("one tap on names the E to S progression", () => {
+  const second = welcomeContent("Welcome", 2);
+  assert.match(second.title, /rank up/i);
+  assert.match(second.body, /E to S/);
+});
