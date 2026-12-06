@@ -119,6 +119,8 @@ relationships:
   - { from: mobile, to: identity, verb: signs in and attests each proof capture, technology: "passkeys, App Attest, Play Integrity" }
   - { from: web, to: api, verb: reads the Domain and Ledger, technology: HTTPS JSON }
   - { from: api, to: db, verb: reads and writes state and the outbox, technology: SQL }
+  - { from: api, to: rules, verb: decides rewards with, technology: TypeScript import }
+  - { from: mobile, to: rules, verb: previews rewards with, technology: TypeScript import }
   - { from: api, to: cache, verb: checks rate limits and reads leaderboards, technology: RESP }
   - { from: api, to: payments, verb: starts checkouts and verifies purchases, technology: HTTPS }
   - { from: payments, to: api, verb: sends subscription webhooks, technology: HTTPS, async: true }
