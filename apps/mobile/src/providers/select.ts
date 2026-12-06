@@ -1,7 +1,7 @@
 import type { RiftProvider } from './RiftProvider.ts';
 import { createReplayProvider, type ReplayScenario } from './replay/ReplayProvider.ts';
 
-const scenarios: readonly ReplayScenario[] = ['normal', 'empty', 'error', 'offline', 'slow'];
+const scenarios: readonly ReplayScenario[] = ['normal', 'empty', 'error', 'offline', 'slow', 'rejected'];
 
 // RIFT_PROVIDERS picks the backend. Only `replay` exists until the API and contracts land,
 // so it is also the default; an http provider joins this table then.

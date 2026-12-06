@@ -54,3 +54,17 @@ test("the house-chat opt-in starts off, persists, and a retried tap applies once
   assert.equal((await provider.getHousehold()).value.chatOptIn, false);
   assert.equal((await replay("empty").getHousehold()).value, null);
 });
+
+test("getRift honours the offline and error scenarios before looking the Rift up", async () => {
+  assert.deepEqual(await replay("offline").getRift("no-such-rift"), { ok: false, error: { kind: "offline" } });
+  assert.deepEqual(await replay("error").getRift("rift-desk"), { ok: false, error: { kind: "unavailable" } });
+  assert.deepEqual(await replay().getRift("no-such-rift"), { ok: false, error: { kind: "not_found" } });
+});
+
+test("a retried appeal with the same key returns the first receipt", async () => {
+  const provider = replay("rejected");
+  const key = randomUUID();
+  const first = await provider.appeal("proof-replay", key);
+  assert.deepEqual(await provider.appeal("proof-replay", key), first);
+  assert.equal((await provider.getVerdict("proof-replay")).value.status, "rejected");
+});

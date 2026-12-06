@@ -39,7 +39,7 @@ export type ProofReceipt = { proofId: string; status: 'pending_verification' };
 export type Verdict =
   | { proofId: string; status: 'pending_verification'; estimateSeconds?: number }
   | { proofId: string; status: 'approved'; xpAwarded: number; rankUp?: Rank }
-  | { proofId: string; status: 'rejected'; reason: string; appealable: true };
+  | { proofId: string; status: 'rejected'; reason: string; appealable: true; appealId?: string }; // appealId: an appeal is already open
 
 export type PlayerStatus = {
   rank: Rank;
