@@ -28,7 +28,11 @@ export type ProofSubmission = {
   kind: ProofKind;
   beforeRef?: string; // redacted on the phone; nothing uploads if redaction failed
   afterRef?: string;
+  nonce?: string; attestation?: Attestation; // the server nonce and device attestation the capture is bound to
 };
+
+export type ProofNonce = { value: string; expiresAt: string };
+export type Attestation = { kind: 'placeholder' | 'app_attest' | 'play_integrity'; nonce: string; token: string | null };
 
 export type ProofReceipt = { proofId: string; status: 'pending_verification' };
 
