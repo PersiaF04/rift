@@ -5,6 +5,7 @@ const slotBase = {
   questId: QuestIdSchema,
   /** ISO calendar date (YYYY-MM-DD) the chore is due. */
   day: z.iso.date(),
+  /** Effort weight snapshotted when the week is generated, so fair rotation stays stable if the quest is later edited. */
   effort: z.number().int().min(1).max(10),
   spotCheck: z.boolean(),
 };

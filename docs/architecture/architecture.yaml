@@ -66,12 +66,6 @@ elements:
     name: Game rules package
     technology: TypeScript (pure, no I/O)
     description: XP, ranks, proof scoring and fair rotation; shared by the app (previews) and the server (the authority).
-  - id: contracts
-    kind: component
-    parent: api
-    name: Shared API contracts
-    technology: TypeScript and zod (no I/O)
-    description: Runtime-validated schemas and fixtures for players, households, rotas, Rifts, proofs, verdicts, XP awards and errors.
   - id: api
     kind: container
     parent: rift
@@ -123,7 +117,6 @@ relationships:
   - { from: mobile, to: realtime, verb: joins household and raid channels, technology: wss }
   - { from: mobile, to: realtime-ai, verb: talks to the Keeper live with a short-lived token, technology: wss }
   - { from: mobile, to: identity, verb: signs in and attests each proof capture, technology: "passkeys, App Attest, Play Integrity" }
-  - { from: mobile, to: contracts, verb: validates payloads against, technology: zod }
   - { from: web, to: api, verb: reads the Domain and Ledger, technology: HTTPS JSON }
   - { from: api, to: db, verb: reads and writes state and the outbox, technology: SQL }
   - { from: api, to: cache, verb: checks rate limits and reads leaderboards, technology: RESP }
