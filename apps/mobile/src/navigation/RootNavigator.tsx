@@ -1,12 +1,16 @@
 import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import type { ComponentType } from 'react';
 
 import { StubScreen } from '../screens/StubScreen.tsx';
+import { TutorialScreen } from '../screens/TutorialScreen.tsx';
+import { WelcomeScreen } from '../screens/WelcomeScreen.tsx';
 import { useTheme } from '../theme/useTheme.ts';
 import { linking, type ParamList } from './linking.ts';
-import { initialRoute, routes } from './routes.ts';
+import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
+const screens: Partial<Record<RouteName, ComponentType<any>>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen };
 
 export function RootNavigator() {
   const { scheme, color } = useTheme();
@@ -16,7 +20,7 @@ export function RootNavigator() {
     <NavigationContainer theme={theme} linking={linking}>
       <Stack.Navigator initialRouteName={initialRoute}>
         {routes.map((r) => (
-          <Stack.Screen key={r.name} name={r.name} component={StubScreen} options={{ title: r.title }}
+          <Stack.Screen key={r.name} name={r.name} component={screens[r.name] ?? StubScreen} options={{ title: r.title }}
             initialParams={r.name === initialRoute ? { page: 1 } : undefined} />
         ))}
       </Stack.Navigator>
