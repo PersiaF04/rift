@@ -17,7 +17,7 @@ test("root declares the apps, packages and services workspaces", () => {
 
 test("root typecheck fans out to workspaces", () => {
   const { scripts } = readJson("package.json");
-  assert.match(scripts.typecheck, /npm run typecheck --workspaces --if-present/);
+  assert.equal(scripts.typecheck, "node scripts/run-workspaces.mjs typecheck");
 });
 
 test("base tsconfig is strict and leaves module resolution to each workspace", () => {
@@ -45,7 +45,7 @@ test("mobile resolves to Expo's bundler settings plus the strict base", () => {
 
 test("root test runs root tests then every workspace's tests", () => {
   const { scripts } = readJson("package.json");
-  assert.match(scripts.test, /^npm run test:root && npm test --workspaces --if-present$/);
+  assert.equal(scripts.test, "npm run test:root && npm run test:workspaces");
   assert.match(scripts["test:root"], /^node --test /);
   assert.equal(scripts.lint, "eslint .");
 });

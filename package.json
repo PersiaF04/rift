@@ -11,10 +11,12 @@
     "services/*"
   ],
   "scripts": {
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "node scripts/run-workspaces.mjs typecheck",
+    "build": "node scripts/run-workspaces.mjs build",
     "lint": "eslint .",
     "test:root": "node --test --test-concurrency=1 \"test/**/*.test.mjs\"",
-    "test": "npm run test:root && npm test --workspaces --if-present"
+    "test:workspaces": "node scripts/run-workspaces.mjs test",
+    "test": "npm run test:root && npm run test:workspaces"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
