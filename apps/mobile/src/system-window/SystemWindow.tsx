@@ -16,12 +16,14 @@ type Props = {
   children?: ReactNode;
   feedback?: Feedback;
   onDismissed?: () => void;
+  // Off only where the window is a specimen among other content (the dev gallery).
+  modal?: boolean;
 };
 
 const defaultFeedback = createFeedback();
 const keys = ['opacity', 'translateY', 'scale'] as const;
 
-export function SystemWindow({ visible, title, kicker, children, feedback = defaultFeedback, onDismissed }: Props) {
+export function SystemWindow({ visible, title, kicker, children, feedback = defaultFeedback, onDismissed, modal = true }: Props) {
   const reducedMotion = useReducedMotion();
   const { color } = useTheme();
   const [state, dispatch] = useReducer(nextWindowState, 'hidden');
@@ -52,7 +54,7 @@ export function SystemWindow({ visible, title, kicker, children, feedback = defa
   if (state === 'hidden') return null;
   return (
     <Animated.View
-      accessibilityViewIsModal
+      accessibilityViewIsModal={modal}
       accessibilityLiveRegion="polite"
       style={[
         styles.window,

@@ -1,0 +1,107 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
+
+import { statusRole } from "../../apps/mobile/src/states/screenState.ts";
+import { colors, space, touchTarget } from "../../apps/mobile/src/theme/tokens.ts";
+
+// Static half of the #90 audit (docs/a11y-audit.md): every .tsx under src, so new screens join automatically.
+const root = "apps/mobile/src";
+const walk = (dir) => readdirSync(dir, { withFileTypes: true })
+  .flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".tsx") ? [join(dir, e.name)] : []));
+const files = Object.fromEntries(walk(root).map((f) => [relative(root, f), readFileSync(f, "utf8")]));
+const src = (name) => files[name] ?? assert.fail(`${name} is not audited`);
+
+// Opening tags with their props, brace- and quote-aware so `=>` inside props doesn't end the tag.
+const tags = (code) => [...code.matchAll(/<([A-Z][\w.]*)/g)].map((m) => {
+  let depth = 0, quote = null, i = m.index + m[0].length;
+  for (; i < code.length; i++) {
+    const c = code[i];
+    if (quote) { if (c === quote) quote = null; } else if (c === "'" || c === '"' || c === "`") quote = c;
+    else if (c === "{") depth++; else if (c === "}") depth--; else if (c === ">" && depth === 0) break;
+  }
+  return { name: m[1], props: code.slice(m.index, i), line: code.slice(0, m.index).split("\n").length };
+});
+const each = (fn) => Object.entries(files).flatMap(([file, code]) => tags(code).map((t) => fn(t, file, code)));
+
+test("every screen and the gallery are in the audit", () => {
+  for (const f of ["screens/WelcomeScreen.tsx", "screens/TutorialScreen.tsx", "screens/StubScreen.tsx",
+    "screens/HouseholdScreen.tsx", "ui/gallery.tsx", "states/StateView.tsx", "system-window/SystemWindow.tsx"]) src(f);
+});
+
+test("every interactive element has a screen-reader label (and a role when it's not the kit Button)", () => {
+  each(({ name, props, line }, file) => {
+    if (!/\bon(Press|LongPress|ValueChange|ChangeText)=/.test(props)) return;
+    const at = `${file}:${line} <${name}>`;
+    if (name === "Button") return assert.match(props, /\blabel=(\{[^}\s]|"[^"]+")/, `${at} has no label`);
+    assert.match(props, /\baccessibilityLabel=/, `${at} has no accessibilityLabel`);
+    if (name !== "Switch" && name !== "TextInput") assert.match(props, /\baccessibilityRole=/, `${at} has no role`);
+  });
+  const pressable = tags(src("ui/Button.tsx")).find((t) => t.name === "Pressable").props;
+  assert.match(pressable, /accessibilityRole="button"/);
+  assert.match(pressable, /accessibilityLabel=\{label\}/);
+  assert.match(pressable, /accessibilityState=\{\{ disabled \}\}/);
+});
+
+test("declared touch targets are at least 44pt, and every pressable declares both", () => {
+  const resolve = (v) => (v === "touchTarget" ? touchTarget : /^space\[(\d+)\]$/.test(v) ? space[v.slice(6, -1)] : Number(v));
+  for (const [file, code] of Object.entries(files)) {
+    for (const m of code.matchAll(/\bmin(Height|Width):\s*([\w[\]]+)/g)) {
+      assert.ok(resolve(m[2]) >= 44, `${file}: min${m[1]} ${m[2]} is under 44`);
+    }
+    if (/<(Pressable|Touchable\w*)\b/.test(code)) {
+      assert.match(code, /minHeight:\s*touchTarget/, `${file} has no minHeight`);
+      assert.match(code, /minWidth:\s*touchTarget/, `${file} has no minWidth`);
+    }
+  }
+});
+
+test("all text goes through the Text scale and is free to grow with Dynamic Type", () => {
+  for (const [file, code] of Object.entries(files)) {
+    if (file === "ui/Text.tsx") continue;
+    assert.doesNotMatch(code, /\b(fontSize|lineHeight)\s*:/, `${file} hard-codes a font size`);
+    assert.doesNotMatch(code, /import \{[^}]*\bText\b[^}]*\} from 'react-native'/, `${file} bypasses ui/Text`);
+  }
+  for (const [file, code] of Object.entries(files)) {
+    assert.doesNotMatch(code, /allowFontScaling=\{false\}|maxFontSizeMultiplier|adjustsFontSizeToFit|numberOfLines/, file);
+  }
+  const text = src("ui/Text.tsx");
+  assert.match(text, /allowFontScaling\b/);
+  assert.match(text, /fontSize: type\.fontSize \* textScale/);
+});
+
+test("StateView exposes its status, alerts and progress to screen readers", () => {
+  assert.deepEqual(["empty", "loading", "error", "offline"].map(statusRole), ["text", "text", "alert", "alert"]);
+  const view = src("states/StateView.tsx");
+  assert.match(view, /accessibilityLiveRegion="polite"/);
+  assert.match(view, /accessible accessibilityRole=\{statusRole\(state\.kind\)\} accessibilityLabel=\{view\.status\}/);
+  assert.match(view, /<ActivityIndicator accessibilityRole="progressbar" accessibilityLabel=\{view\.title\}/);
+});
+
+test("every file that animates follows the OS reduced-motion setting", () => {
+  for (const [file, code] of Object.entries(files)) {
+    if (!/\bAnimated\.|LayoutAnimation|react-native-reanimated|<ActivityIndicator/.test(code)) continue;
+    assert.match(code, /useReducedMotion\(\)/, `${file} animates without useReducedMotion`);
+  }
+  assert.match(src("states/StateView.tsx"), /state\.kind === 'loading' && !reducedMotion/);
+  assert.match(src("system-window/SystemWindow.tsx"), /windowMotion\(state, reducedMotion\)/);
+});
+
+test("a system window is modal to VoiceOver except as a gallery specimen", () => {
+  assert.match(src("system-window/SystemWindow.tsx"), /accessibilityViewIsModal=\{modal\}/);
+  each(({ name, props, line }, file) => name === "SystemWindow" && file === "ui/gallery.tsx"
+    && assert.match(props, /modal=\{false\}/, `${file}:${line} traps VoiceOver in the specimen`));
+});
+
+const luminance = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+  .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+  .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => { const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+
+test("muted text and borders on the screen ground meet WCAG AA (text 4.5, UI parts 3)", () => {
+  for (const [scheme, c] of Object.entries(colors)) {
+    assert.ok(contrast(c.textMuted, c.ground) >= 4.5, `${scheme} textMuted on ground`);
+    assert.ok(contrast(c.border, c.ground) >= 3, `${scheme} border on ground`);
+  }
+});

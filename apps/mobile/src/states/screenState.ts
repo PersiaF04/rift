@@ -22,6 +22,10 @@ export type StateView = {
   progress?: number;
 };
 
+// Error and offline interrupt the player, so screen readers hear them as alerts.
+export const statusRole = (kind: Exclude<ScreenState<unknown>, { kind: 'ready' }>['kind']) =>
+  kind === 'error' || kind === 'offline' ? ('alert' as const) : ('text' as const);
+
 const percent = (p: number) => Math.round(Math.min(1, Math.max(0, p)) * 100);
 
 export function describeState<T>(state: Exclude<ScreenState<T>, { kind: 'ready' }>, copy: StateCopy): StateView {
