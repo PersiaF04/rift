@@ -51,3 +51,16 @@ test("the Lens shows the scene, what was hidden and the AR or flat view; a faile
   assert.deepEqual(await lens({ detect: async () => ({ regions: [] }) }), { kind: "empty" });
   assert.deepEqual(await lens({ detect: async () => { throw new Error("model"); } }), { kind: "error", retryable: true });
 });
+
+test("the house screens read the household, and no house yet is a designed empty state", async () => {
+  const lines = async (name) => (await loadScreen(name, replay("normal"))).data.lines;
+  assert.deepEqual((await lines("Household")).slice(0, 2), ["Flat 3", "Persia (you), Sam, Ali, Jo"]);
+  assert.equal((await lines("RotaWeek"))[0], "Mon: Bins, Persia");
+  assert.match((await lines("RotaWeek")).at(-1), /^Sam claimed it first: Wed, Floors\. Pick another day\.$/);
+  assert.match((await lines("Invite"))[1], /QR code: placeholder/);
+  assert.match((await lines("SpotCheck"))[1], /already confirmed by Jo/);
+  for (const name of ["Household", "RotaWeek", "Invite", "SpotCheck"]) {
+    assert.deepEqual(await loadScreen(name, replay("empty")), { kind: "empty" }, name);
+    assert.deepEqual(await loadScreen(name, replay("offline")), { kind: "offline" }, name);
+  }
+});

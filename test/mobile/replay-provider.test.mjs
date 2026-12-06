@@ -43,3 +43,14 @@ test("RIFT_PROVIDERS defaults to replay and rejects unknown providers or scenari
   assert.throws(() => selectProvider("http", undefined), /available: replay/);
   assert.throws(() => selectProvider("replay", "chaos"), /RIFT_REPLAY_SCENARIO/);
 });
+
+test("the house-chat opt-in starts off, persists, and a retried tap applies once", async () => {
+  const provider = replay();
+  assert.equal((await provider.getHousehold()).value.chatOptIn, false);
+  const key = randomUUID();
+  assert.equal((await provider.setChatOptIn(true, key)).value.chatOptIn, true);
+  await provider.setChatOptIn(false, randomUUID());
+  assert.equal((await provider.setChatOptIn(true, key)).value.chatOptIn, true);
+  assert.equal((await provider.getHousehold()).value.chatOptIn, false);
+  assert.equal((await replay("empty").getHousehold()).value, null);
+});

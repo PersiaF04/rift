@@ -1,6 +1,6 @@
 import type {
   ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, PlayerStatus, ProofReceipt, ProofSubmission,
-  ProofNonce, QuestBoard, Rift, Verdict,
+  ProofNonce, QuestBoard, Rift, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
 
@@ -19,4 +19,6 @@ export interface RiftProvider {
   getStatus(): Promise<ApiResult<PlayerStatus>>;
   // Sampled redaction audit rows (metadata only). Held locally until an audit worker exists.
   auditQueue(): Promise<ApiResult<AuditQueue>>;
+  getHousehold(): Promise<ApiResult<Household | null>>;
+  setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
 }

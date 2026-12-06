@@ -1,5 +1,6 @@
-import type { ApiError, ApiResult } from '../api/types.ts';
+import type { ApiError, ApiResult, Household } from '../api/types.ts';
 import { tutorialRiftId } from '../flow/onboardingSteps.ts';
+import { claimConflict, days, rotaWeek } from '../house/rota.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import { gate } from '../lens/gates.ts';
@@ -9,6 +10,10 @@ import type { ScreenState } from '../states/screenState.ts';
 
 type Loaded = { lines: string[] };
 type Loader = (p: RiftProvider, lens: LensDevice) => Promise<ApiResult<Loaded | null>>;
+
+const house = async (p: RiftProvider, f: (h: Household) => Loaded | null) => map(await p.getHousehold(), (h) => (h ? f(h) : null));
+const conflictLine = (h: Household, c = claimConflict(rotaWeek(h.members, h.chores, h.claims), h.me)) =>
+  c ? [`${c.first.name} claimed it first: ${days[c.day]}, ${c.chore}. Pick another day.`] : [];
 
 const map = <T>(r: ApiResult<T>, f: (v: T) => Loaded | null): ApiResult<Loaded | null> =>
   r.ok ? { ok: true, value: f(r.value) } : r;
@@ -42,6 +47,17 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
   Status: async (p) => map(await p.getStatus(), (s) => s.xp === 0 ? null : {
     lines: [`Rank ${s.rank}`, `${s.xp} XP, ${s.xpToNextRank} to the next rank`, ...Object.entries(s.stats).map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1)} ${v}`)],
   }),
+  Household: (p) => house(p, (h) => h.members.length < 2 ? null : {
+    lines: [h.name, h.members.map((m) => (m.id === h.me ? `${m.name} (you)` : m.name)).join(', '), ...conflictLine(h)] }),
+  RotaWeek: (p) => house(p, (h) => {
+    const week = rotaWeek(h.members, h.chores, h.claims);
+    return week.length ? { lines: [...week.map((s) => `${days[s.day]}: ${s.chore}, ${s.member.name}`), ...conflictLine(h)] } : null;
+  }),
+  Invite: (p) => house(p, (h) => ({ lines: h.invite.expired
+    ? ['This invite has expired.', 'Ask for a new link.']
+    : [`Invite code ${h.invite.code}`, 'QR code: placeholder, scanning is not built yet', `Expires ${h.invite.expiresAt.slice(0, 10)}`] })),
+  SpotCheck: (p) => house(p, (h) => h.spotChecks.length ? { lines: h.spotChecks.map((c) =>
+    c.confirmedBy ? `${c.chore} by ${c.by}: already confirmed by ${c.confirmedBy}` : `${c.chore} by ${c.by}: confirm or question`) } : null),
 };
 
 export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {
