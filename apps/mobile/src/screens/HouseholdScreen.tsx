@@ -27,8 +27,9 @@ function HouseChatToggle() {
   useEffect(() => { provider.getHousehold().then((r) => r.ok && r.value && setOn(r.value.chatOptIn)); }, []);
   if (on === undefined) return null;
   const change = async (next: boolean) => {
+    const key = newKey();
     setOn(next);
-    const r = await provider.setChatOptIn(next, newKey());
+    const r = await provider.setChatOptIn(next, key);
     setFailed(!r.ok);
     setOn(r.ok ? r.value.chatOptIn : !next);
   };
