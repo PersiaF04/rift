@@ -3,11 +3,13 @@ import { ScrollView, StyleSheet } from 'react-native';
 
 import { destination, type ParamList } from '../navigation/linking.ts';
 import { onboardingStep } from '../navigation/onboarding.ts';
-import { route, type RouteName } from '../navigation/routes.ts';
+import { copyFor, route, type RouteName } from '../navigation/routes.ts';
+import { StateView } from '../states/StateView.tsx';
 import { space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
+import { useScreen } from './useScreen.ts';
 
 type Props = NativeStackScreenProps<ParamList, RouteName>;
 
@@ -17,12 +19,16 @@ export function StubScreen({ navigation, route: nav }: Props) {
   const screen = route(nav.name);
   const step = onboardingStep(nav.name, nav.params?.page);
   const next = destination(nav.name, nav.params);
+  const { state, retry } = useScreen(nav.name, nav.params?.state);
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {step ? <Text variant="caption" muted accessibilityLabel={step.label}>{step.label}</Text> : null}
       <Text variant="title">{step?.heading ?? screen.title}</Text>
-      {step ? <Text muted>{step.body}</Text> : <Text muted>{`${screen.id} ${screen.title}`}</Text>}
-      {screen.primary ? (
+      {step ? <Text muted>{step.body}</Text> : null}
+      {state.kind === 'ready'
+        ? state.data.lines.map((line) => <Text key={line}>{line}</Text>)
+        : <StateView state={state} copy={copyFor(nav.name)} onAction={retry} />}
+      {screen.primary && state.kind === 'ready' ? (
         <Button label={screen.primary.label} disabled={!next}
           onPress={() => next && navigation.push(next.name, next.params)} />
       ) : null}

@@ -1,7 +1,8 @@
 import { onboarding } from './onboarding.ts';
 import { route, routes, type RouteName } from './routes.ts';
 
-export type Params = { page?: number } | undefined;
+// `state` previews a designed state on any screen: rift://welcome?state=offline
+export type Params = { page?: number; state?: string } | undefined;
 export type ParamList = Record<RouteName, Params>;
 
 export const pathFor = (name: RouteName) => name.replace(/(?<!^)([A-Z])/g, '-$1').toLowerCase();
