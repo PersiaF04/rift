@@ -12,10 +12,10 @@ test("every screen has a unique kebab-case deep link", () => {
   assert.equal(new Set(paths).size, paths.length);
 });
 
-test("onboarding walks welcome pages before camera priming", () => {
+test("onboarding walks welcome pages and camera priming into the tutorial Rift", () => {
   assert.deepEqual(destination("Welcome", { page: 1 }), { name: "Welcome", params: { page: 2 } });
   assert.deepEqual(destination("Welcome", { page: 2 }), { name: "CameraPriming", params: undefined });
-  assert.deepEqual(destination("CameraPriming", undefined), { name: "Lens", params: undefined });
+  assert.deepEqual(destination("CameraPriming", undefined), { name: "Tutorial", params: undefined });
 });
 
 test("the first playable loop runs from Lens to Home and back to a Rift", () => {

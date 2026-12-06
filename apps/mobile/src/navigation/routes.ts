@@ -8,7 +8,7 @@ import type { StateCopy } from '../states/screenState.ts';
 
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
-  | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status';
+  | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial';
 
 export type Route = {
   id: `S${number}`;
@@ -27,6 +27,9 @@ const defaults: StateCopy = {
 export const routes: readonly Route[] = [
   { id: 'S1', name: 'Welcome', title: 'Welcome', primary: { label: 'Start', next: 'CameraPriming' },
     copy: { offline: { title: "You're offline", body: 'Play the tutorial Rift here. XP lands once the server checks it.' } } },
+  { id: 'S1', name: 'Tutorial', title: 'Tutorial Rift', primary: { label: 'Open the quest board', next: 'Home' },
+    copy: { loading: 'Opening the tutorial Rift', error: { title: "The tutorial Rift didn't open", body: 'Nothing was lost.' },
+      offline: { title: 'Playing on this phone', body: 'The tutorial runs offline. Nothing is awarded until the server checks a proof.' } } },
   { id: 'S2', name: 'CameraPriming', title: 'The Lens needs your camera', primary: { label: 'Allow camera', next: 'Lens' },
     copy: { error: { title: 'Camera is off', body: 'You can still play. Pick a Rift from the catalogue.' } } },
   { id: 'S3', name: 'Lens', title: 'The Lens', primary: { label: 'Open a Rift here', next: 'RiftWindow' },

@@ -1,5 +1,7 @@
 import type { ApiError, ApiResult } from '../api/types.ts';
-import type { RouteName } from '../navigation/routes.ts';
+import { tutorialRiftId } from '../flow/onboardingSteps.ts';
+import { copyFor, type RouteName } from '../navigation/routes.ts';
+import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
 import type { ScreenState } from '../states/screenState.ts';
 
@@ -8,6 +10,14 @@ type Loader = (p: RiftProvider) => Promise<ApiResult<Loaded | null>>;
 
 const map = <T>(r: ApiResult<T>, f: (v: T) => Loaded | null): ApiResult<Loaded | null> =>
   r.ok ? { ok: true, value: f(r.value) } : r;
+
+// Offline, the tutorial Rift plays from the replay recordings on this phone instead of failing.
+export async function readTutorialRift(online: RiftProvider, phone: RiftProvider = createReplayProvider()) {
+  const first = await online.getRift(tutorialRiftId);
+  const offline = !first.ok && first.error.kind === 'offline';
+  return map(offline ? await phone.getRift(tutorialRiftId) : first, (r) =>
+    ({ lines: [`${r.title}, about ${r.xpPreview} XP`, ...(offline ? [copyFor('Tutorial').offline.body] : [])] }));
+}
 
 // What each stub screen reads from the provider; `null` means a designed empty state.
 // Screens without a loader are ready at once (their flows land in later issues).
@@ -18,6 +28,7 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     b.rifts[0] ? { lines: [b.rifts[0].title, `Effort ${b.rifts[0].effort} of 3`, `About ${b.rifts[0].xpPreview} XP`] } : null),
   Result: async (p) => map(await p.getVerdict('proof-replay'), (v) =>
     ({ lines: v.status === 'approved' ? [`Approved, ${v.xpAwarded} XP`] : v.status === 'rejected' ? [`Rejected: ${v.reason}`] : ['Pending verification'] })),
+  Tutorial: (p) => readTutorialRift(p),
   Status: async (p) => map(await p.getStatus(), (s) => s.xp === 0 ? null : {
     lines: [`Rank ${s.rank}`, `${s.xp} XP, ${s.xpToNextRank} to the next rank`, ...Object.entries(s.stats).map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1)} ${v}`)],
   }),
