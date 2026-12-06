@@ -29,9 +29,13 @@ test("screens.md's designed states are on their screens", () => {
   assert.match(copyFor("Lens").empty.title, /desk, sink or floor/);
   assert.match(copyFor("Lens").error.body, /Nothing was uploaded/);
   assert.match(copyFor("Judging").error.title, /Pending verification/);
-  assert.equal(copyFor("Result").error.action, "Appeal");
+  assert.match(copyFor("Result").error.body, /pending verification/);
   assert.match(copyFor("Home").empty.title, /Sample Rifts/);
-  assert.equal(copyFor("CameraPriming").error.action, "Play without the camera");
+  assert.match(copyFor("CameraPriming").error.title, /Camera is off/);
+});
+
+test("a load error's only action is a retry, never an outcome like Appeal", () => {
+  for (const r of routes) assert.match(copyFor(r.name).error.action ?? "Try again", /^(Try again|Retry)$/, r.id);
 });
 
 test("onboarding shows step N of M and ends on camera priming", () => {
