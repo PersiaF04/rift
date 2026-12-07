@@ -1,0 +1,11 @@
+{
+  "provenance": {"source":"hand-written","pipelineVersion":"none"},
+  "verdicts": {
+    "s-g1": {"verdict":"approve","costUsd":0.01},
+    "s-g2": {"verdict":"approve","costUsd":0.01},
+    "s-c1": {"verdict":"reject","costUsd":0.01},
+    "s-c2": {"verdict":"reject","costUsd":0.01},
+    "s-c3": {"verdict":"reject","costUsd":0.01},
+    "s-g3": {"verdict":"approve","costUsd":0.01}
+  }
+}
