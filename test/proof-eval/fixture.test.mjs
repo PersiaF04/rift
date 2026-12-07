@@ -46,6 +46,14 @@ test('a fixture without a recording throws', () => {
   assert.throws(() => requireRecordings([parseFixture(good)], { provenance: prov, verdicts: {} }), /no recording/);
 });
 
+test('inherited keys never count as recordings; __proto__ is stored as a plain entry', async () => {
+  assert.throws(() => requireRecordings([parseFixture(bad({ id: 'constructor' }))], { provenance: prov, verdicts: {} }), /no recording/);
+  const replay = await loadReplay('r', fsOf({ r: '{"provenance":{"source":"pipeline","pipelineVersion":"v1"},"verdicts":{"__proto__":{"verdict":"reject","costUsd":0}}}' }));
+  assert.ok(Object.hasOwn(replay.verdicts, '__proto__'));
+  assert.equal(replay.verdicts.__proto__.verdict, 'reject');
+  requireRecordings([parseFixture(bad({ id: '__proto__' }))], replay);
+});
+
 test('the committed seed set loads, covers every cheat kind, and is synthetic', async () => {
   const fs = { readFile: (p) => readFile(new URL(`../../${p}`, import.meta.url), 'utf8') };
   const fixtures = await loadFixtures('fixtures/proof', fs);

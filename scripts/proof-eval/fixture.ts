@@ -89,7 +89,8 @@ export async function loadReplay(path: string, fs: FixtureFs): Promise<Replay> {
   }
   if (!isObj(json) || !isObj(json.provenance) || !isObj(json.verdicts)) return fail('replay needs provenance and verdicts');
   const provenance = { source: str(json.provenance.source, 'provenance.source'), pipelineVersion: str(json.provenance.pipelineVersion, 'provenance.pipelineVersion') };
-  const verdicts: Record<string, Recording> = {};
+  // Null prototype: ids like `__proto__` or `constructor` are plain own entries.
+  const verdicts: Record<string, Recording> = Object.create(null);
   for (const [id, r] of Object.entries(json.verdicts)) {
     if (!isObj(r)) return fail(`${id}: recording must be an object`);
     if (r.verdict !== 'approve' && r.verdict !== 'reject') fail(`${id}: verdict must be approve or reject`);
@@ -101,5 +102,5 @@ export async function loadReplay(path: string, fs: FixtureFs): Promise<Replay> {
 
 /** Every fixture needs a recording; gaps are errors, never silently skipped. */
 export function requireRecordings(fixtures: Fixture[], replay: Replay): void {
-  for (const f of fixtures) if (!replay.verdicts[f.id]) fail(`no recording for fixture ${f.id}`);
+  for (const f of fixtures) if (!Object.hasOwn(replay.verdicts, f.id)) fail(`no recording for fixture ${f.id}`);
 }
