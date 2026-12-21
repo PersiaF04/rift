@@ -24,9 +24,12 @@ test('age gate handles leap-day births and rejects invalid or future dates', () 
   assert.deepEqual(checkAgeGate('not-a-date', new Date('2026-12-21T00:00:00.000Z')), { allowed: false, reason: 'invalid_birth_date' });
 });
 
-test('region normalizes ISO alpha-2 and rejects invalid codes', () => {
+test('region normalizes ISO alpha-2 and rejects invalid, alias, or non-ASCII codes', () => {
   assert.equal(normalizeRegion(' gb '), 'GB');
   assert.equal(normalizeRegion('US'), 'US');
+  assert.equal(normalizeRegion('UK'), null);
+  assert.equal(normalizeRegion('ZZ'), null);
+  assert.equal(normalizeRegion('ß'), null);
   assert.equal(normalizeRegion('USA'), null);
   assert.equal(normalizeRegion('1A'), null);
   assert.equal(normalizeRegion(''), null);
