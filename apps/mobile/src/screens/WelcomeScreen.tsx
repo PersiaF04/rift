@@ -8,6 +8,7 @@ import type { Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import { parseScale, type ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
+import { useSfx } from '../sound/useSfx.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, radius, space } from '../theme/tokens.ts';
 import { ThemeOverride, useTheme } from '../theme/useTheme.ts';
@@ -114,6 +115,8 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
   const scale = parseScale(nav.params?.scale);
   const { step, n, m, title, body, primary, next, secondary, skip: target } = welcomeContent(nav.name, nav.params?.page);
   const { state, retry } = useScreen(nav.name, nav.params?.state);
+  const { play } = useSfx();
+  useEffect(() => { if (state.kind === 'ready') play('system-open'); }, [state.kind, n, play]);
   const skip = () => navigation.push(target.name, target.params);
   const padding = { paddingBottom: space[6] + insets.bottom, paddingLeft: space[4] + insets.left, paddingRight: space[4] + insets.right };
   return (

@@ -1,9 +1,9 @@
-import type { AccountSession, Household, InboxItem, NotificationSettings, PlayerProfile, PlayerStatus, QuestBoard, SocialBoard, Verdict } from '../../api/types.ts';
+import type { AccountSession, Household, InboxItem, Ledger, NotificationSettings, PlayerProfile, PlayerStatus, QuestBoard, SocialBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
 // (BRIEF.md: sample data instead of blank states) until seeds and fixtures land (Claude's lane).
-export type Recordings = { board: QuestBoard; household: Household; profile: PlayerProfile; status: PlayerStatus; social: SocialBoard; account: AccountSession;
+export type Recordings = { board: QuestBoard; household: Household; ledger: Ledger; profile: PlayerProfile; status: PlayerStatus; social: SocialBoard; account: AccountSession;
   verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
   redactions: ProofRedaction[]; inbox: InboxItem[]; notificationSettings: NotificationSettings;
@@ -43,6 +43,14 @@ export const recordings: Recordings = {
       { day: 2, memberId: 'm-persia', name: 'Persia', at: '2026-12-05T08:05:00Z' }],
     invite: { code: 'FLAT3-7Q2K', expiresAt: '2026-12-12T09:00:00Z', expired: false },
     spotChecks: [{ proofId: 'proof-floors', chore: 'Floors', by: 'Ali' }, { proofId: 'proof-dishes', chore: 'Dishes', by: 'Sam', confirmedBy: 'Jo' }],
+  },
+  ledger: {
+    id: 'ledger-2026-w49', weekOf: '2026-12-01', status: 'ready',
+    panels: [
+      { id: 'p1', kind: 'rift_clear', title: 'Desk cleared', narration: 'Tuesday night. You cleared the desk before midnight.', redactedRef: 'redacted:proof-r1' },
+      { id: 'p2', kind: 'house_win', title: 'Flat 3 rota complete', narration: 'All four turns landed without a missed day.', redactedRef: 'redacted:proof-r2' },
+      { id: 'p3', kind: 'rank_up', title: 'Rank D reached', narration: 'Three verified clears sealed the trial.', impact: 'RANK UP — D', redactedRef: 'redacted:proof-r4' },
+    ],
   },
   social: {
     inviteHandle: '@persia', resetsAt: '2026-12-07T00:00:00Z',

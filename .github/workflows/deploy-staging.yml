@@ -50,6 +50,14 @@ jobs:
       REDIS_URL: ${{ secrets.REDIS_URL }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install migration dependencies
+        run: npm ci --omit=dev --ignore-scripts --workspace=@rift/api
+      - id: migrate
+        name: Run database migrations against Neon
+        run: node scripts/ci/migrate-staging.mjs
       - uses: superfly/flyctl-actions/setup-flyctl@master
       - id: deploy
         name: Ensure Fly apps exist (personal org), sync secrets, deploy to lhr, and verify health
@@ -59,9 +67,7 @@ jobs:
           for svc in api workers notifier realtime; do
             app="rift-staging-$svc"
             echo "$apps_json" | grep -Eq "\"Name\"[[:space:]]*:[[:space:]]*\"$app\"" || flyctl apps create "$app" --org personal
-            args=(DATABASE_URL="$DATABASE_URL" REDIS_URL="$REDIS_URL")
-            [ "$svc" = "api" ] && args+=(DATABASE_URL_DIRECT="$DATABASE_URL_DIRECT")
-            flyctl secrets set --app "$app" --stage "${args[@]}"
+            flyctl secrets set --app "$app" --stage DATABASE_URL="$DATABASE_URL" REDIS_URL="$REDIS_URL"
             flyctl deploy --config "services/$svc/fly.toml" --dockerfile Dockerfile --build-target "$svc" --primary-region lhr --remote-only
           done
           for svc in api realtime; do

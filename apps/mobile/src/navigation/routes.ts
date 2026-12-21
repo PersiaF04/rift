@@ -10,7 +10,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Privacy';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy';
 
 export type Route = {
   id: `S${number}`;
@@ -70,6 +70,7 @@ export const routes: readonly Route[] = [
   { id: 'S11', name: 'ProfileSetup', title: t('route.ProfileSetup.title'), primary: { label: t('route.ProfileSetup.primary'), next: 'Status' },
     copy: { empty: { title: t('route.ProfileSetup.emptyTitle'), body: t('route.ProfileSetup.emptyBody') },
       loading: t('route.ProfileSetup.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.ProfileSetup.offlineBody') } } },
+  { id: 'S22', name: 'Settings', title: t('route.Settings.title'), primary: { label: t('route.Settings.primary') }, copy: {} },
   { id: 'S24', name: 'Privacy', title: t('route.Privacy.title'), primary: { label: t('route.Privacy.primary') },
     copy: { loading: t('route.Privacy.loading'), error: { title: t('route.Privacy.errorTitle'), body: t('route.Privacy.errorBody'), action: t('route.Privacy.errorAction') },
       offline: { title: t('route.default.offlineTitle'), body: t('route.Privacy.offlineBody') } } },

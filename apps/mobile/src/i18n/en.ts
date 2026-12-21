@@ -86,6 +86,7 @@ export const en = {
   'route.Friends.loading': 'Loading friends and boards', 'route.Friends.offlineBody': 'Showing your saved friends and weekly board.',
   'route.ProfileSetup.title': 'Profile setup', 'route.ProfileSetup.primary': 'Save profile', 'route.ProfileSetup.emptyTitle': 'Set up your profile', 'route.ProfileSetup.emptyBody': 'Choose a handle, timezone and energy pattern to tune your Rifts.',
   'route.ProfileSetup.loading': 'Loading your profile', 'route.ProfileSetup.offlineBody': 'Profile changes save when you are back online.',
+  'route.Settings.title': 'Settings', 'route.Settings.primary': 'System sounds',
   'route.Privacy.title': 'Privacy and data', 'route.Privacy.primary': 'Export my data', 'route.Privacy.loading': 'Loading what RIFT holds', 'route.Privacy.errorTitle': "Your data summary didn't load",
   'route.Privacy.errorBody': 'Nothing was changed.', 'route.Privacy.errorAction': 'Try again', 'route.Privacy.offlineBody': 'Export and deletion need a connection. Nothing was changed.',
   'route.Gallery.title': 'Component gallery',
