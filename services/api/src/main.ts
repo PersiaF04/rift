@@ -1,0 +1,47 @@
+import type { Db, Row } from './db/ports.ts';
+import { createServer, type ModuleCheck } from './server.ts';
+import { initTelemetry } from './telemetry/telemetry.ts';
+import { bindSignals, createPubSub, dbUrlOf, probeTcp, type Env } from '../../runtime.ts';
+import { createNotifierModule } from '../../notifier/src/main.ts';
+import { createRealtimeModule } from '../../realtime/src/main.ts';
+
+export function isModuleEnabled(env: Env, key: 'RUN_NOTIFIER' | 'RUN_REALTIME'): boolean {
+  const raw = env[key]?.trim().toLowerCase();
+  if (raw === '1' || raw === 'true') return true;
+  if (raw === '0' || raw === 'false') return false;
+  return env.RIFT_ENV === 'staging' || env.FLY_APP_NAME === 'rift-staging-api';
+}
+
+function startModules(env: Env) {
+  const runNotifier = isModuleEnabled(env, 'RUN_NOTIFIER');
+  const runRealtime = isModuleEnabled(env, 'RUN_REALTIME');
+  const bus = runNotifier || runRealtime ? createPubSub(env.REDIS_URL) : undefined;
+  const notifier = runNotifier ? createNotifierModule(env, bus) : undefined;
+  const realtime = runRealtime ? createRealtimeModule(env, bus) : undefined;
+  const checks: Record<string, ModuleCheck> = {
+    notifier: notifier ? () => notifier.checkReady() : 'disabled',
+    realtime: realtime ? () => realtime.checkReady() : 'disabled',
+  };
+  return { bus, notifier, realtime, checks };
+}
+
+export function startApi(env: Env = process.env) {
+  const db: Db = {
+    query: async <R extends Row = Row>() => { await probeTcp(dbUrlOf(env)); return { rows: [{ '?column?': 1 }] as unknown as R[] }; },
+    tx: async (fn) => fn(db),
+  };
+  const { bus, notifier, realtime, checks } = startModules(env);
+  const telemetry = initTelemetry({ env });
+  const server = createServer({ db, clock: () => new Date(), telemetry, modules: checks });
+  realtime?.attach(server);
+  server.listen(Number(env.PORT ?? 3000), env.HOST ?? '0.0.0.0');
+  const stop = async () => {
+    await realtime?.stop();
+    await new Promise<void>((r) => server.close(() => r()));
+    await notifier?.stop();
+    await bus?.close();
+    await telemetry.shutdown();
+  };
+  return { server, bus, notifier, realtime, stop };
+}
+bindSignals(import.meta.url, startApi);

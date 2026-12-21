@@ -1,0 +1,24 @@
+appId: app.rift.mobile
+tags:
+  - normal-scenario
+---
+- launchApp: { clearState: true }
+- openLink: "rift://home"
+- assertVisible: "Quest board"
+- assertVisible: "Clear the desk, about 40 XP, sample"
+- tapOn: "Open the top Rift"
+- assertVisible: "A Rift has opened"
+- assertVisible: "Clear the desk"
+- tapOn: "Accept"
+- assertVisible: "Rift in progress"
+- tapOn: "Capture proof"
+- assertVisible: "Before and after"
+- tapOn: "Seal proof"
+- assertVisible: "Judging"
+- tapOn: "See the result"
+- assertVisible: "Proof sealed"
+- assertVisible: "Approved, 40 XP"
+- tapOn: "Continue"
+- assertVisible: "Rank up"
+- tapOn: "Continue"
+- assertVisible: "Quest board"
