@@ -33,5 +33,7 @@ export function destination(name: RouteName, params: Params): { name: RouteName;
   const step = welcomeNext(name, params?.page);
   if (step) return step;
   const next = route(name).primary?.next;
-  return next ? { name: next, params: undefined } : undefined;
+  // S7 hands S8 the proof it judged, so the verdict and any appeal are for that proof.
+  const carried = next === 'Result' && params?.proofId ? { proofId: params.proofId } : undefined;
+  return next ? { name: next, params: carried } : undefined;
 }

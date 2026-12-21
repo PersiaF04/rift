@@ -11,13 +11,14 @@ import { provider } from '../providers/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
 import { SealStamp } from '../result/SealStamp.tsx';
 import {
-  afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, verdictLines, type Appeal,
+  afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, verdictLines, verdictTitle, type Appeal,
 } from '../result/verdict.ts';
 import type { ScreenState } from '../states/screenState.ts';
 import { StateView } from '../states/StateView.tsx';
 import { space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
@@ -63,23 +64,24 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">{screen.title}</Text>
       {state.kind === 'ready' ? (
         <>
-          <SealStamp status={state.data.status} />
-          {verdictLines(state.data).map((line) => <Text key={line}>{line}</Text>)}
-          {view ? (
-            <View style={styles.box}>
-              {view.title ? <Text variant="label">{view.title}</Text> : null}
-              {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
-              {view.action ? <Button label={view.action} variant="secondary" disabled={view.busy} onPress={sendAppeal} /> : null}
-            </View>
-          ) : null}
+          <SystemPanel kicker={`${screen.id} // VERDICT`} title={verdictTitle(state.data)} accent={state.data.status === 'approved'}>
+            <SealStamp status={state.data.status} />
+            {verdictLines(state.data).map((line) => <Text key={line}>{line}</Text>)}
+            {view ? (
+              <View style={styles.box}>
+                {view.title ? <Text variant="label">{view.title}</Text> : null}
+                {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
+                {view.action ? <Button label={view.action} variant="secondary" disabled={view.busy} onPress={sendAppeal} /> : null}
+              </View>
+            ) : null}
+          </SystemPanel>
           {screen.primary ? <Button label={screen.primary.label} onPress={() => navigation.push(nextAfterVerdict(state.data))} /> : null}
         </>
-      ) : <StateView state={state} copy={copyFor(nav.name)} onAction={load} />}
+      ) : <SystemPanel kicker={`${screen.id} // VERDICT`}><StateView state={state} copy={copyFor(nav.name)} onAction={load} /></SystemPanel>}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] }, box: { gap: space[2] } });
+const styles = StyleSheet.create({ content: { flexGrow: 1, justifyContent: 'space-between', gap: space[4], padding: space[4], paddingBottom: space[6] }, box: { gap: space[2] } });

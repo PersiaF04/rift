@@ -45,7 +45,7 @@ export const routes: readonly Route[] = [
   { id: 'S7', name: 'Judging', title: 'Judging', primary: { label: 'See the result', next: 'Result' },
     copy: { loading: 'The Keeper is checking',
       error: { title: 'Pending verification', body: 'Your proof is safe. It is never rejected because a check is down.' } } },
-  { id: 'S8', name: 'Result', title: 'Proof sealed', primary: { label: 'Continue', next: 'RankUp' },
+  { id: 'S8', name: 'Result', title: 'Verdict', primary: { label: 'Continue', next: 'RankUp' },
     copy: { error: { title: "The verdict didn't load", body: 'Your proof is safe and stays pending verification.' } } },
   { id: 'S9', name: 'RankUp', title: 'Rank up', primary: { label: 'Continue', next: 'Home' }, copy: {} },
   { id: 'S10', name: 'Home', title: 'Quest board', primary: { label: 'Open the top Rift', next: 'RiftWindow' },

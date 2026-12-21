@@ -29,6 +29,12 @@ test("the first playable loop runs from Lens to Home and back to a Rift", () => 
   assert.equal(at, "RiftWindow");
 });
 
+test("Judging hands Result the proof it judged, and no other step carries it", () => {
+  assert.deepEqual(destination("Judging", { proofId: "proof-7", state: "loading" }), { name: "Result", params: { proofId: "proof-7" } });
+  assert.deepEqual(destination("Judging", undefined), { name: "Result", params: undefined });
+  assert.deepEqual(destination("Result", { proofId: "proof-7" }), { name: "RankUp", params: undefined });
+});
+
 test("Rank Trial has no destination until its issue lands", () => {
   assert.equal(destination("Status", undefined), undefined);
 });

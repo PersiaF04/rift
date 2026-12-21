@@ -8,7 +8,8 @@ import { destination, initialParams, pathFor } from "../../apps/mobile/src/navig
 import { initialRoute, route, routes } from "../../apps/mobile/src/navigation/routes.ts";
 import { createReplayLens } from "../../apps/mobile/src/providers/replay/ReplayLens.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
-import { afterSend, appealView, initialAppeal, resultProofId } from "../../apps/mobile/src/result/verdict.ts";
+import { afterSend, appealView, initialAppeal, resultProofId, verdictTitle } from "../../apps/mobile/src/result/verdict.ts";
+import { sealMotion } from "../../apps/mobile/src/result/seal.ts";
 import { welcomeContent } from "../../apps/mobile/src/screens/content.ts";
 import { loadScreen } from "../../apps/mobile/src/screens/load.ts";
 
@@ -42,7 +43,9 @@ async function screenView(s, provider, lens) {
   assert.equal(loaded.kind, "ready", `${s.name} not ready`);
   const r = route(s.name);
   const v = s.name === "Result" && s.appeal ? appealView(s.appeal) : null;
-  return { texts: [r.title, ...loaded.data.lines, r.primary?.label, v?.title, v?.note, v?.action].filter(Boolean), buttons: [r.primary?.label, v?.action].filter(Boolean) };
+  const verdict = s.name === "Result" ? (await provider.getVerdict(resultProofId)).value : null;
+  const judged = verdict ? [verdictTitle(verdict), sealMotion(verdict.status, false)?.label] : [];
+  return { texts: [r.title, ...judged, ...loaded.data.lines, r.primary?.label, v?.title, v?.note, v?.action].filter(Boolean), buttons: [r.primary?.label, v?.action].filter(Boolean) };
 }
 
 test("config.yaml lists all four journeys and preview.yml wires maestro-e2e", () => {

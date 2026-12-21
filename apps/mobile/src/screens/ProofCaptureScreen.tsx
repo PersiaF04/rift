@@ -41,14 +41,14 @@ export function ProofCaptureScreen({ navigation, route: nav }: Props) {
     key.current ??= newKey();
     setPhase({ kind: 'loading', progress: 0.5 });
     const res = await sealAndSend({ riftId: defaultRiftId, before: before?.frame ?? null, after: after?.frame ?? null, provider, queue: proofQueue, key: key.current, nonce });
-    if (res.ok && !res.queued) { play('proof-accepted'); key.current = null; navigation.push('Judging'); return; }
+    if (res.ok && !res.queued) { play('proof-accepted'); key.current = null; navigation.push('Judging', { proofId: res.receipt.proofId }); return; }
     if (!res.ok) play('proof-rejected');
     setPhase(res.ok ? { kind: 'offline' } : { kind: 'error', retryable: true });
   };
   const flush = async () => {
     setPhase({ kind: 'loading', progress: 0.5 });
     const out = await flushQueue(provider, proofQueue);
-    if (out.sent.length > 0 && out.pending === 0) { key.current = null; navigation.push('Judging'); return; }
+    if (out.sent.length > 0 && out.pending === 0) { key.current = null; navigation.push('Judging', { proofId: out.sent.at(-1)?.proofId }); return; }
     setPhase(out.pending > 0 ? { kind: 'offline' } : { kind: 'error', retryable: true });
   };
 

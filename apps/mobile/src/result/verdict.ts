@@ -21,6 +21,9 @@ export function judgingLoading(v?: Verdict): string {
     : t('verdict.judging');
 }
 
+const titles = { approved: 'verdict.titleApproved', rejected: 'verdict.titleRejected', pending_verification: 'verdict.titlePending' } as const;
+export const verdictTitle = (v: Verdict): string => t(titles[v.status]);
+
 // S8 read plainly. A rejection is an outcome with Appeal beside it, never an error state;
 // a pending proof shows only the server's estimate, never a fixed wait.
 export function verdictLines(v: Verdict): string[] {

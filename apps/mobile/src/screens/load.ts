@@ -2,18 +2,19 @@ import type { ApiError, ApiResult, Household } from '../api/types.ts';
 import { tutorialRiftId } from '../flow/onboardingSteps.ts';
 import { claimConflict, rotaWeek } from '../house/rota.ts';
 import { formatDate, formatWeekday, t } from '../i18n/index.ts';
+import type { Params } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import { gate } from '../lens/gates.ts';
 import { dataSummaryLines } from '../privacy/data.ts';
 import { redact, type LensDevice } from '../lens/redact.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
-import { judgingLoading, resultProofId, verdictLines } from '../result/verdict.ts';
+import { judgingLoading, resolveProofId, verdictLines } from '../result/verdict.ts';
 import { boardLines, duelLine } from '../social/social.ts';
 import type { ScreenState } from '../states/screenState.ts';
 
 type Loaded = { lines: string[] };
-type Loader = (p: RiftProvider, lens: LensDevice) => Promise<ApiResult<Loaded | null>>;
+type Loader = (p: RiftProvider, lens: LensDevice, params?: Params) => Promise<ApiResult<Loaded | null>>;
 
 const house = async (p: RiftProvider, f: (h: Household) => Loaded | null) => map(await p.getHousehold(), (h) => (h ? f(h) : null));
 const conflictLine = (h: Household, c = claimConflict(rotaWeek(h.members, h.chores, h.claims), h.me)) =>
@@ -45,8 +46,8 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     b.rifts.length ? { lines: b.rifts.map((r) => t(r.sample ? 'load.riftPreviewSample' : 'load.riftPreview', { title: r.title, xp: r.xpPreview })) } : null),
   RiftWindow: async (p) => map(await p.getQuestBoard(), (b) =>
     b.rifts[0] ? { lines: [b.rifts[0].title, t('load.effort', { effort: b.rifts[0].effort, max: 3 }), t('load.aboutXp', { xp: b.rifts[0].xpPreview })] } : null),
-  Judging: async (p) => map(await p.getVerdict(resultProofId), (v) => ({ lines: [judgingLoading(v)] })),
-  Result: async (p) => map(await p.getVerdict(resultProofId), (v) => ({ lines: verdictLines(v) })),
+  Judging: async (p, _lens, params) => map(await p.getVerdict(resolveProofId(params?.proofId)), (v) => ({ lines: [judgingLoading(v)] })),
+  Result: async (p, _lens, params) => map(await p.getVerdict(resolveProofId(params?.proofId)), (v) => ({ lines: verdictLines(v) })),
   Tutorial: (p) => readTutorialRift(p),
   Status: async (p) => map(await p.getStatus(), (s) => s.xp === 0 ? null : {
     lines: [t('load.rank', { rank: s.rank }), t('load.xpProgress', { xp: s.xp, remaining: s.xpToNextRank }),
@@ -77,9 +78,9 @@ export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {
 const errorState = (e: ApiError): ScreenState<Loaded> =>
   e.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: e.kind === 'unavailable' || e.kind === 'rate_limited' };
 
-export async function loadScreen(name: RouteName, provider: RiftProvider, lens: LensDevice): Promise<ScreenState<Loaded>> {
+export async function loadScreen(name: RouteName, provider: RiftProvider, lens: LensDevice, params?: Params): Promise<ScreenState<Loaded>> {
   const loader = loaders[name];
-  return loader ? toState(await loader(provider, lens)) : { kind: 'ready', data: { lines: [] } };
+  return loader ? toState(await loader(provider, lens, params)) : { kind: 'ready', data: { lines: [] } };
 }
 
 const previews: Record<string, ScreenState<Loaded>> = {

@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, verdictLines } from "../../apps/mobile/src/result/verdict.ts";
+import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, verdictLines, verdictTitle } from "../../apps/mobile/src/result/verdict.ts";
+import { route } from "../../apps/mobile/src/navigation/routes.ts";
 import { sealMotion, triggerSealFeedback } from "../../apps/mobile/src/result/seal.ts";
 
 const rejected = { proofId: "p1", status: "rejected", reason: "Wrong desk.", appealable: true };
@@ -12,6 +13,13 @@ test("the verdict reads plainly, and a pending proof shows only the server's est
   assert.match(verdictLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 45 })[1], /about 45 seconds$/);
   assert.match(verdictLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 61 })[1], /about 2 minutes$/);
   assert.doesNotMatch(verdictLines({ proofId: "p1", status: "pending_verification" }).join(" "), /second|minute/);
+});
+
+test("S8 is titled from the verdict, so a rejection or a wait never reads as sealed", () => {
+  assert.equal(verdictTitle({ proofId: "p1", status: "approved", xpAwarded: 40 }), "Proof approved");
+  assert.equal(verdictTitle(rejected), "Proof rejected");
+  assert.equal(verdictTitle({ proofId: "p1", status: "pending_verification" }), "Still checking");
+  assert.doesNotMatch(route("Result").title, /sealed/i, "the header shows before the verdict is known");
 });
 
 test("judging copy shows an ETA only when the server returns estimateSeconds", () => {

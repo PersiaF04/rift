@@ -78,3 +78,13 @@ test("judging shows a server-supplied ETA when pending and never invents a fixed
   const pending = { getVerdict: async (proofId) => ({ ok: true, value: { proofId, status: "pending_verification", estimateSeconds: 35 } }) };
   assert.deepEqual((await loadScreen("Judging", pending)).data.lines, ["The Keeper is checking, about 35 seconds"]);
 });
+
+test("judging and result read the proof that was sent, and fall back only without one", async () => {
+  const asked = [];
+  const p = { getVerdict: async (proofId) => (asked.push(proofId), { ok: true, value: { proofId, status: "approved", xpAwarded: 40 } }) };
+  for (const name of ["Judging", "Result"]) {
+    await loadScreen(name, p, undefined, { proofId: "proof-7" });
+    await loadScreen(name, p);
+  }
+  assert.deepEqual(asked, ["proof-7", "proof-replay", "proof-7", "proof-replay"]);
+});
