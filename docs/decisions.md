@@ -2,6 +2,16 @@
 
 Newest first. Each entry: the decision, why, and who made it.
 
+## 2026-12-21: Linked services supported in v1 (#115)
+
+Proposed for Persia's pick (Codex review 3.5); confirmed on PR approval. No scraping and no third-party session cookies or passwords (#43). Every provider sits behind an adapter port with a fake for tests and `RIFT_PROVIDERS=replay` for offline runs.
+
+- **Coding — GitHub (official API, v1):** GitHub App user-to-server OAuth 2.0 (Authorization Code + PKCE) with REST/GraphQL API. Default scopes: `read:user` (binds immutable numeric `user.id`) plus public repo reads — never classic `repo` or write scopes. Optional private-repo mode uses fine-grained `contents: read` and `metadata: read` on player-selected repositories only.
+- **Coding — LeetCode (no direct link in v1):** LeetCode has no official public OAuth API, and scraping or capturing `LEETCODE_SESSION` cookies breaks its terms. LeetCode-style quests verify via a linked GitHub solution commit plus a Keeper Recall check, or via standalone Recall (approach and complexity). Codeforces (official public `user.status` REST API with nonce-in-profile ownership) is deferred to v1.1 unless Persia opts it in.
+- **Reading — Open Library + CSV import + Recall (v1):** Goodreads closed new API keys in 2020 and StoryGraph/Kindle have no public APIs, so v1 has no live reading-service OAuth. Book metadata uses the official read-only Open Library API (unauthenticated HTTPS, cached); players can seed shelves from their own Goodreads/StoryGraph CSV export. Reading proof is always the Keeper Recall check (2 questions per chapter), with a server unique constraint so a chapter cannot pay twice (#44).
+- **Freshness and anti-replay:** Proofs verify on demand with conditional requests (`ETag` / `If-None-Match`) behind a per-provider circuit breaker and timeout; vendor outages hold a proof as `pending verification`, never `rejected`. External events must be timestamped after the Rift opened (or within 24 h for daily quests) and are deduplicated by a unique `(provider, external_event_id)` constraint. GitHub App user tokens (8 h TTL) refresh automatically via encrypted refresh tokens.
+- **Revocation and deletion:** In-app disconnect (S28) revokes the grant at the provider (`DELETE /applications/{client_id}/token`), deletes encrypted tokens, marks the link `disconnected`, and keeps past XP receipts. External revocation (`401`/`403` or `invalid_grant`) marks the link `revoked` on S28 (#47) and stops retries without penalising past awards. Account deletion purges stored tokens, external IDs and imported shelf data.
+
 ## 2026-12-01: Camera proof ships in the first playable
 
 Camera proof is RIFT's signature, so it is in the first playable, behind a per-task-type verification gate (measured false approvals, false rejections and cost per verified task). Housemate confirmation and a one-tap appeal cover every task type that has not passed. A witness-only launch was proposed by one judge and declined by Persia.

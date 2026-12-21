@@ -1,4 +1,7 @@
 export const MODULE = 'households';
 
 // Public port of the households module; other modules import only this file.
-export interface Port {}
+export type Port = Record<string, never>;
+
+export { DEFAULT_INVITE_TTL_MS, MIN_INVITE_TOKEN_CHARS, assertStrongInviteToken, createMemoryHouseholdStore, createInvite, revokeInvite, joinByInvite, setRole, leaveHousehold } from './membership.ts';
+export type { Role, Invite, InviteRecord, RotaTurn, HouseholdStore, HouseholdDeps, JoinLimiter, JoinLimiters, JoinResult, LeaveResult, RoleResult, RevokeResult } from './membership.ts';

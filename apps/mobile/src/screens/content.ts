@@ -1,4 +1,5 @@
 import { skipTarget, welcomeNext } from '../flow/onboardingSteps.ts';
+import { t } from '../i18n/index.ts';
 import { initialParams } from '../navigation/linking.ts';
 import { onboardingStep } from '../navigation/onboarding.ts';
 import { initialRoute, route, type RouteName } from '../navigation/routes.ts';
@@ -9,11 +10,13 @@ export function welcomeContent(name: RouteName, page?: number) {
   return {
     header: route(name).title,
     step: step?.label,
+    n: step?.n,
+    m: step?.m,
     title: step?.heading ?? route(name).title,
     body: step?.body,
-    primary: route(name).primary?.label ?? 'Continue',
+    primary: route(name).primary?.label ?? t('welcome.continue'),
     next: welcomeNext(name, page),
-    secondary: 'Skip to the tutorial Rift',
+    secondary: t('welcome.skip'),
     skip: skipTarget,
   };
 }

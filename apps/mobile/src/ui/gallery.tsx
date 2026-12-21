@@ -3,15 +3,22 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import type { Rank } from '../api/types.ts';
 import { copyFor } from '../navigation/routes.ts';
+import { RealityDiff } from '../reality-diff/RealityDiff.tsx';
 import { StateView } from '../states/StateView.tsx';
 import { SystemWindow } from '../system-window/SystemWindow.tsx';
 import { colors, space, type Scheme } from '../theme/tokens.ts';
 import { ThemeOverride, useTheme } from '../theme/useTheme.ts';
-import { Button } from './Button.tsx';
+import { Button, GhostButton, PrimaryButton } from './Button.tsx';
 import { ListRow } from './ListRow.tsx';
+import { RankAvatar } from './RankAvatar.tsx';
 import { RankBadge } from './RankBadge.tsx';
+import { RankMark } from './RankMark.tsx';
 import { Sheet } from './Sheet.tsx';
 import { StatBar } from './StatBar.tsx';
+import { StatRow } from './StatRow.tsx';
+import { SwitchRow } from './SwitchRow.tsx';
+import { SystemAlert } from './SystemAlert.tsx';
+import { SystemPanel } from './SystemPanel.tsx';
 import { Text } from './Text.tsx';
 import { Toast } from './Toast.tsx';
 
@@ -33,12 +40,24 @@ export function GalleryScreen() {
           <Button variant="secondary" label={scheme === 'dark' ? 'Light theme' : 'Dark theme'} onPress={() => setScheme(scheme === 'dark' ? 'light' : 'dark')} />
           <Button variant="secondary" label={large ? 'Default type' : 'Large type'} onPress={() => setLarge(!large)} />
         </View>
+        <Section title="Manhwa System primitives">
+          <SystemPanel kicker="system" title="Quest panel" accent>
+            <View style={styles.row}>{ranks.map((r) => <RankMark key={r} rank={r} size="sm" />)}</View>
+            <StatRow name="Order" value={14} max={20} /><StatRow name="Focus" value={9} max={20} />
+            <PrimaryButton label="Accept Rift" onPress={none} /><GhostButton label="Later" onPress={none} />
+          </SystemPanel>
+          <SystemAlert kicker="RIFT OPENED" title="Clear the desk" body="Proof seals +40 XP." actionLabel="Accept" onAction={none} />
+        </Section>
         <Section title="Text">{(['display', 'title', 'body', 'label', 'caption'] as const).map((v) => <Text key={v} variant={v}>{v}</Text>)}</Section>
         <Section title="Button">
           <Button label="Primary" onPress={none} /><Button label="Secondary" variant="secondary" onPress={none} />
           <Button label="Disabled" disabled onPress={none} />
         </Section>
+        <Section title="Switch row">
+          <SwitchRow label="House chat" note="Off. Nothing is posted." value={false} onValueChange={none} />
+        </Section>
         <Section title="Rank badge"><View style={styles.row}>{ranks.map((r) => <RankBadge key={r} rank={r} />)}</View></Section>
+        <Section title="Rank avatar"><View style={styles.row}>{ranks.map((r) => <RankAvatar key={r} rank={r} />)}</View></Section>
         <Section title="Stat bar">
           <StatBar name="Order" value={12} max={20} /><StatBar name="Focus" max={20} />
           <StatBar name="Vitality" max={20} status="loading" /><StatBar name="Knowledge" max={20} status="error" />
@@ -66,7 +85,10 @@ export function GalleryScreen() {
         <Section title="System window (follows the OS reduced-motion setting)">
           <SystemWindow visible modal={false} title="A Rift has opened" kicker="You have been assigned"><Text>Clear the desk.</Text></SystemWindow>
         </Section>
-        <Section title="States">{states.map((state) => <StateView key={state.kind} state={state} copy={copy} onAction={none} />)}</Section>
+        <Section title="Reality Diff (follows the OS reduced-motion setting)">
+          <RealityDiff before={{ id: 'before-1', label: 'Desk before' }} after={{ id: 'after-1', label: 'Desk after' }} />
+        </Section>
+        <Section title="States">{states.map((state) => <StateView key={state.kind} state={state} copy={copy} onAction={none} announce={false} />)}</Section>
       </ScrollView>
     </ThemeOverride>
   );
