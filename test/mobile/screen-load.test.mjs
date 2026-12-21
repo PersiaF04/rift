@@ -20,7 +20,7 @@ test("an empty board and a missing top Rift are designed empty states", async ()
 });
 
 test("offline and outage replays reach the offline and error states on every loading screen", async () => {
-  for (const name of ["Home", "RiftWindow", "Result", "Status"]) {
+  for (const name of ["Home", "RiftWindow", "Judging", "Result", "Status"]) {
     assert.deepEqual(await loadScreen(name, replay("offline")), { kind: "offline" }, name);
     assert.deepEqual(await loadScreen(name, replay("error")), { kind: "error", retryable: true }, name);
   }
@@ -71,4 +71,11 @@ test("the result reads the verdict; a rejection is ready content, never an error
   assert.equal(rejected.kind, "ready");
   assert.match(rejected.data.lines[0], /^Rejected: /);
   assert.notEqual((await loadScreen("Result", replay("empty"))).kind, "empty");
+});
+
+test("Judging surfaces server estimateSeconds when pending and omits any fixed ETA otherwise", async () => {
+  const withEta = { ...replay("normal"), getVerdict: async (proofId) => ({ ok: true, value: { proofId, status: "pending_verification", estimateSeconds: 18 } }) };
+  const withoutEta = { ...replay("normal"), getVerdict: async (proofId) => ({ ok: true, value: { proofId, status: "pending_verification" } }) };
+  assert.deepEqual((await loadScreen("Judging", withEta)).data.lines, ["The Keeper is checking, about 18 seconds"]);
+  assert.doesNotMatch((await loadScreen("Judging", withoutEta)).data.lines.join(" "), /\d|second|minute/i);
 });

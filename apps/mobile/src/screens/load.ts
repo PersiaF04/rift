@@ -6,7 +6,7 @@ import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import { gate } from '../lens/gates.ts';
 import { redact, type LensDevice } from '../lens/redact.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
-import { resultProofId, verdictLines } from '../result/verdict.ts';
+import { judgingLines, resultProofId, verdictLines } from '../result/verdict.ts';
 import type { ScreenState } from '../states/screenState.ts';
 
 type Loaded = { lines: string[] };
@@ -42,6 +42,7 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     b.rifts.length ? { lines: b.rifts.map((r) => `${r.title}, about ${r.xpPreview} XP${r.sample ? ', sample' : ''}`) } : null),
   RiftWindow: async (p) => map(await p.getQuestBoard(), (b) =>
     b.rifts[0] ? { lines: [b.rifts[0].title, `Effort ${b.rifts[0].effort} of 3`, `About ${b.rifts[0].xpPreview} XP`] } : null),
+  Judging: async (p) => map(await p.getVerdict(resultProofId), (v) => ({ lines: judgingLines(v) })),
   Result: async (p) => map(await p.getVerdict(resultProofId), (v) => ({ lines: verdictLines(v) })),
   Tutorial: (p) => readTutorialRift(p),
   Status: async (p) => map(await p.getStatus(), (s) => s.xp === 0 ? null : {

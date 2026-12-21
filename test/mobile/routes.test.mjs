@@ -30,6 +30,8 @@ test("screens.md's designed states are on their screens", () => {
   assert.match(copyFor("Lens").empty.title, /desk, sink or floor/);
   assert.match(copyFor("Lens").error.body, /Nothing was uploaded/);
   assert.match(copyFor("Judging").error.title, /Pending verification/);
+  assert.equal(copyFor("Judging").loading, "The Keeper is checking");
+  assert.doesNotMatch(copyFor("Judging").loading, /\d|second|minute/i);
   assert.match(copyFor("Result").error.body, /pending verification/);
   assert.match(copyFor("Home").empty.title, /Sample Rifts/);
   assert.match(copyFor("CameraPriming").error.title, /Camera is off/);

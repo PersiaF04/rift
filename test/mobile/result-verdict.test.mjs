@@ -1,9 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { afterSend, appealView, initialAppeal, verdictLines } from "../../apps/mobile/src/result/verdict.ts";
+import { afterSend, appealView, initialAppeal, judgingLines, verdictLines } from "../../apps/mobile/src/result/verdict.ts";
 
 const rejected = { proofId: "p1", status: "rejected", reason: "Wrong desk.", appealable: true };
+
+test("Judging shows an ETA only when the server returns estimateSeconds", () => {
+  assert.deepEqual(judgingLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 12 }), ["The Keeper is checking, about 12 seconds"]);
+  assert.deepEqual(judgingLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 1 }), ["The Keeper is checking, about 1 second"]);
+  assert.deepEqual(judgingLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 61 }), ["The Keeper is checking, about 2 minutes"]);
+  assert.doesNotMatch(judgingLines({ proofId: "p1", status: "pending_verification" }).join(" "), /\d|second|minute/i);
+  assert.doesNotMatch(judgingLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 0 }).join(" "), /\d|second|minute/i);
+  assert.deepEqual(judgingLines({ proofId: "p1", status: "approved", xpAwarded: 40 }), ["The Keeper has a verdict."]);
+});
 
 test("the verdict reads plainly, and a pending proof shows only the server's estimate", () => {
   assert.deepEqual(verdictLines({ proofId: "p1", status: "approved", xpAwarded: 40, rankUp: "D" }), ["Approved, 40 XP", "Rank D reached"]);

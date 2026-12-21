@@ -3,14 +3,33 @@ import type { ApiError, ApiResult, AppealReceipt, Verdict } from '../api/types.t
 // Until Judging passes the proof id in route params, S8 reads the replay proof.
 export const resultProofId = 'proof-replay';
 
-const eta = (s: number) => (s < 60 ? `${Math.ceil(s)} seconds` : Math.ceil(s / 60) === 1 ? '1 minute' : `${Math.ceil(s / 60)} minutes`);
+const eta = (s: number) => {
+  if (s < 60) {
+    const secs = Math.ceil(s);
+    return secs === 1 ? '1 second' : `${secs} seconds`;
+  }
+  const mins = Math.ceil(s / 60);
+  return mins === 1 ? '1 minute' : `${mins} minutes`;
+};
+
+const formatEstimate = (s?: number) => (s !== undefined && Number.isFinite(s) && s > 0 ? eta(s) : null);
+
+// S7 shows an ETA only when the server returns estimateSeconds, never a fixed wait.
+export function judgingLines(v: Verdict): string[] {
+  if (v.status !== 'pending_verification') return ['The Keeper has a verdict.'];
+  const est = formatEstimate(v.estimateSeconds);
+  return est
+    ? [`The Keeper is checking, about ${est}`]
+    : ['The Keeper is checking', 'Your proof is safe. XP lands once it is checked.'];
+}
 
 // S8 read plainly. A rejection is an outcome with Appeal beside it, never an error state;
 // a pending proof shows only the server's estimate, never a fixed wait.
 export function verdictLines(v: Verdict): string[] {
   if (v.status === 'approved') return [`Approved, ${v.xpAwarded} XP`, ...(v.rankUp ? [`Rank ${v.rankUp} reached`] : [])];
   if (v.status === 'rejected') return [`Rejected: ${v.reason}`];
-  return ['Pending verification', v.estimateSeconds ? `The server expects a verdict in about ${eta(v.estimateSeconds)}` : 'Your proof is safe. XP lands once it is checked.'];
+  const est = formatEstimate(v.estimateSeconds);
+  return ['Pending verification', est ? `The server expects a verdict in about ${est}` : 'Your proof is safe. XP lands once it is checked.'];
 }
 
 export type Appeal =
