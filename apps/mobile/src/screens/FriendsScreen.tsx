@@ -1,0 +1,70 @@
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { randomUUID } from 'expo-crypto';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { createKeyFactory } from '../api/idempotency.ts';
+import type { BoardScope, IdempotencyKey, SocialBoard } from '../api/types.ts';
+import type { ParamList } from '../navigation/linking.ts';
+import { copyFor, type RouteName } from '../navigation/routes.ts';
+import { provider } from '../providers/index.ts';
+import { afterChallenge, boardLines, challengeable, challengeView, duelLine, type ChallengeState } from '../social/social.ts';
+import { StateView } from '../states/StateView.tsx';
+import type { ScreenState } from '../states/screenState.ts';
+import { space } from '../theme/tokens.ts';
+import { useTheme } from '../theme/useTheme.ts';
+import { Button } from '../ui/Button.tsx';
+import { Text } from '../ui/Text.tsx';
+import { previewState } from './load.ts';
+const newKey = createKeyFactory(randomUUID);
+// S20: friends, household/friends weekly leaderboards and weekly XP duel challenge flow.
+export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
+  const { color } = useTheme();
+  const preview = previewState(nav.params?.state) as ScreenState<SocialBoard> | undefined;
+  const [state, setState] = useState<ScreenState<SocialBoard>>(preview ?? { kind: 'loading' });
+  const [scope, setScope] = useState<BoardScope>('friends');
+  const [challenge, setChallenge] = useState<ChallengeState>({ kind: 'idle' });
+  const key = useRef<IdempotencyKey | null>(null);
+  const load = useCallback(async () => {
+    if (preview) return setState(preview);
+    setState({ kind: 'loading' });
+    const r = await provider.getSocial();
+    if (!r.ok) return setState(r.error.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: r.error.kind === 'unavailable' || r.error.kind === 'rate_limited' });
+    setState(r.value.friends.length ? { kind: 'ready', data: r.value } : { kind: 'empty' });
+  }, [preview]);
+  useEffect(() => { load(); }, [load]);
+  if (state.kind !== 'ready') return <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}><Text variant="title">Friends</Text><StateView state={state} copy={copyFor('Friends')} onAction={load} /></ScrollView>;
+  const board = state.data, available = challengeable(board.friends, board.duels), view = challengeView(challenge);
+  const send = async (opponentId: string, opponentName: string) => {
+    key.current ??= newKey(); // made on first tap; retries of this challenge reuse it
+    setChallenge({ kind: 'sending', opponentName });
+    const r = await provider.challengeDuel(opponentId, key.current);
+    setChallenge(afterChallenge(r, opponentId, opponentName));
+    if (r.ok) setState({ kind: 'ready', data: { ...board, duels: [...board.duels.filter((d) => d.duelId !== r.value.duelId), r.value] } });
+  };
+  return (
+    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+      <Text variant="title">Friends</Text>
+      <View style={styles.row}>
+        <Button label={scope === 'friends' ? 'Friends (shown)' : 'Friends'} variant="secondary" onPress={() => setScope('friends')} />
+        <Button label={scope === 'household' ? 'Household (shown)' : 'Household'} variant="secondary" onPress={() => setScope('household')} />
+      </View>
+      <View style={styles.section}>{boardLines(scope === 'household' ? board.householdBoard : board.friendsBoard, scope, board.resetsAt).map((l) => <Text key={l}>{l}</Text>)}</View>
+      <View style={styles.section}>
+        <Text variant="label">Weekly duels</Text>
+        {board.duels.length ? board.duels.map((d) => <Text key={d.duelId}>{duelLine(d)}</Text>) : <Text muted>No active duels this week.</Text>}
+      </View>
+      {view.title ? <Text variant="label">{view.title}</Text> : null}
+      {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
+      {challenge.kind === 'picking' ? <View style={styles.section}>
+        {available.map((f) => <Button key={f.id} variant="secondary" label={`${f.name} (${f.handle})${challenge.selectedId === f.id ? ' — selected' : ''}`}
+          onPress={() => { key.current = null; setChallenge({ kind: 'picking', selectedId: f.id }); }} />)}
+        <Button label={view.action!} onPress={() => { const f = available.find((x) => x.id === challenge.selectedId); if (f) send(f.id, f.name); }} />
+        <Button label="Cancel" variant="secondary" onPress={() => { key.current = null; setChallenge({ kind: 'idle' }); }} />
+      </View> : challenge.kind === 'failed' ? <Button label={view.action!} onPress={() => send(challenge.opponentId, challenge.opponentName)} /> : (
+        <Button label={challenge.kind === 'sending' ? view.action! : 'Challenge to a duel'} disabled={view.busy || !available.length}
+          onPress={() => { key.current = null; if (available[0]) setChallenge({ kind: 'picking', selectedId: available[0].id }); }} />
+      )}
+    </ScrollView>
+  );
+}
+const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] }, row: { flexDirection: 'row', gap: space[2] }, section: { gap: space[2] } });
