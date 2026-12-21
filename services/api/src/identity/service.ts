@@ -27,9 +27,16 @@ export function selectIdentityVerifier(mode: string | undefined, opts: { replay:
 export function createIdentityService(deps: IdentityServiceDeps) {
   const chTtl = deps.challengeTtlMs ?? 5 * 60_000;
   const sessTtl = deps.sessionTtlMs ?? 24 * 60 * 60_000;
-  const mkSession = (playerId: string, provider: IdentitySession['provider'], subject: string, extra?: Partial<IdentitySession>): IdentitySession => ({
-    playerId, provider, subject, ...extra, issuedAt: new Date(deps.now()).toISOString(), expiresAt: new Date(deps.now() + sessTtl).toISOString(),
-  });
+  const mkSession = (
+    playerId: string, provider: IdentitySession['provider'], subject: string,
+    claimedFromAnonymousId?: string, extra?: Partial<IdentitySession>,
+  ): IdentitySession => {
+    const t = deps.now();
+    return {
+      playerId, provider, subject, ...extra, ...(claimedFromAnonymousId ? { claimedFromAnonymousId } : {}),
+      issuedAt: new Date(t).toISOString(), expiresAt: new Date(t + sessTtl).toISOString(),
+    };
+  };
   return {
     async issueChallenge(kind: ChallengeKind): Promise<PasskeyChallenge> {
       const challenge = randomBytes(32).toString('base64url');
@@ -42,11 +49,18 @@ export function createIdentityService(deps: IdentityServiceDeps) {
       if (!ch) return { ok: false, code: 'expired_challenge' };
       const v = await deps.verifier.verifyPasskeyRegister(req, ch);
       if (!v.ok) return v;
+      if (await deps.credentials.find(v.value.credentialId)) return { ok: false, code: 'invalid_credential' };
       const acc = await deps.accounts.resolveOrClaim('passkey', v.value.credentialId, req.anonymousPlayerId);
       if (!acc.ok) return acc;
-      const saved = await deps.credentials.save({ credentialId: v.value.credentialId, playerId: acc.value.playerId, publicKey: v.value.publicKey, signCount: v.value.signCount });
-      if (!saved) return { ok: false, code: 'invalid_credential' };
-      return { ok: true, value: mkSession(acc.value.playerId, 'passkey', v.value.credentialId, acc.value.claimedFromAnonymousId ? { claimedFromAnonymousId: acc.value.claimedFromAnonymousId } : {}) };
+      const saved = await deps.credentials.save({
+        credentialId: v.value.credentialId, playerId: acc.value.playerId,
+        publicKey: v.value.publicKey, signCount: v.value.signCount,
+      });
+      if (!saved) {
+        await deps.accounts.release?.('passkey', v.value.credentialId, acc.value.claimedFromAnonymousId);
+        return { ok: false, code: 'invalid_credential' };
+      }
+      return { ok: true, value: mkSession(acc.value.playerId, 'passkey', v.value.credentialId, acc.value.claimedFromAnonymousId) };
     },
     async assertPasskey(req: PasskeyAssertRequest): Promise<VerifyOutcome<IdentitySession>> {
       const ch = await deps.challenges.consume(req.challenge, 'assert', deps.now());
@@ -63,7 +77,10 @@ export function createIdentityService(deps: IdentityServiceDeps) {
       if (!v.ok) return v;
       const acc = await deps.accounts.resolveOrClaim(v.value.provider, v.value.subject, req.anonymousPlayerId);
       if (!acc.ok) return acc;
-      return { ok: true, value: mkSession(acc.value.playerId, v.value.provider, v.value.subject, { emailVerified: v.value.emailVerified, ...(acc.value.claimedFromAnonymousId ? { claimedFromAnonymousId: acc.value.claimedFromAnonymousId } : {}) }) };
+      return {
+        ok: true,
+        value: mkSession(acc.value.playerId, v.value.provider, v.value.subject, acc.value.claimedFromAnonymousId, { emailVerified: v.value.emailVerified }),
+      };
     },
   };
 }
