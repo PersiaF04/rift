@@ -64,7 +64,7 @@ test("returning player social states: Household empty/offline and expired Invite
   assert.match(expired.data.lines[0], /expired/i);
 });
 
-test("recorded M2 P0/P1 findings match main: S18-S20 and apps/web absent, household routes isolated from Home", () => {
+test("recorded M2 P0/P1 findings match main: S18-S20 and W3/W4 routes absent, household routes isolated from Home", () => {
   const ids = new Set(routes.map((r) => r.id));
   for (const missing of ["S18", "S19", "S20"]) {
     assert.equal(ids.has(missing), false, `${missing} landed — re-run M2 usability pass and update docs/design/usability/m2.md`);
@@ -73,7 +73,8 @@ test("recorded M2 P0/P1 findings match main: S18-S20 and apps/web absent, househ
   for (const slug of ["ledger", "echo-gallery", "friends"]) {
     assert.equal(paths.has(slug), false, `/${slug} linked — update docs/design/usability/m2.md`);
   }
-  assert.equal(existsSync("apps/web"), false, "apps/web landed — verify W3/W4 and update docs/design/usability/m2.md");
+  assert.equal(existsSync("apps/web/src/app/domain"), false, "W3 Domain viewer landed — update docs/design/usability/m2.md");
+  assert.equal(existsSync("apps/web/src/app/ledger"), false, "W4 Shared Ledger landed — update docs/design/usability/m2.md");
   const reachable = new Set([
     ...walkPrimary(initialRoute, initialParams, "Tutorial").visited,
     ...walkPrimary("Home", undefined, "Home").visited,
