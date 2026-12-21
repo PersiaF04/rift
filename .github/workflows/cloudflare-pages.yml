@@ -1,0 +1,75 @@
+# Deploy the Expo web export of apps/mobile to Cloudflare Pages (project `rift`).
+# main -> production at https://rift.pages.dev; PRs -> preview URL + PR comment.
+# Secrets: CLOUDFLARE_API_TOKEN (Pages write) and CLOUDFLARE_ACCOUNT_ID.
+name: Cloudflare Pages
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: write
+concurrency:
+  group: cf-pages-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  deploy:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (!github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      STAGING_API_URL: ${{ vars.STAGING_API_URL || 'https://rift-staging-api.fly.dev' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Expo web export
+        working-directory: apps/mobile
+        run: npx expo export --platform web --output-dir dist
+        env:
+          CI: 1
+          EXPO_BASE_URL: ${{ vars.CF_EXPO_BASE_URL || '' }}
+          EXPO_PUBLIC_API_URL: ${{ env.STAGING_API_URL }}
+      - name: Verify SPA fallback redirect file
+        run: test -f apps/mobile/dist/_redirects
+      - name: Ensure Cloudflare Pages project exists
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create rift --production-branch=main
+      - name: Deploy to Cloudflare Pages
+        id: deploy
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: >-
+            pages deploy apps/mobile/dist
+            --project-name=rift
+            --branch=${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'main' }}
+            --commit-hash=${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+            --commit-dirty=true
+      - name: Post Cloudflare Pages preview URL on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        env:
+          CF_ALIAS_URL: ${{ steps.deploy.outputs.pages-deployment-alias-url }}
+          CF_DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
+        with:
+          script: |
+            const { upsertCfPreviewComment } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/cf-preview-comment.mjs`);
+            await upsertCfPreviewComment({
+              github,
+              context,
+              aliasUrl: process.env.CF_ALIAS_URL,
+              deploymentUrl: process.env.CF_DEPLOYMENT_URL,
+              apiUrl: process.env.STAGING_API_URL,
+            });

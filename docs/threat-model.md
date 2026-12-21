@@ -12,10 +12,10 @@ Security review of attestation, redaction, payments and households (E14.R5, issu
 
 | Threat | Surface / code | Severity | Existing control & required mitigation | Issue |
 | --- | --- | --- | --- | --- |
-| Forged `placeholder` attestation | `services/api/src/modules/proof/attestation.ts`, `apps/mobile/src/lens/proof.ts` | High | Port exists (`AttestationVerifier`); fake accepts `kind: 'placeholder'`. Must reject `placeholder` outside explicit replay/test mode. | #169 |
-| Attestation reuse over tampered frames | `services/api/src/modules/proof/types.ts` | High | Nonce is single-use and bound to `(playerId, riftId)` in `nonce.ts` and `db/proof.sql`. Must bind App Attest / Play Integrity `clientDataHash` to `(nonce, riftId, beforeSha256, afterSha256)`. | #169 |
+| Forged `placeholder` attestation | `services/api/src/modules/proof/attestation.ts`, `apps/mobile/src/lens/proof.ts` | High | Done (#436): `checkAttestation` rejects `placeholder` unless `RIFT_ATTESTATION_MODE=replay`, which is ignored when `NODE_ENV=production`. | #169 |
+| Attestation reuse over tampered frames | `services/api/src/modules/proof/types.ts` | High | Done (#436): production requires `attestation.clientDataHash` = `clientDataHash(nonce, riftId, beforeSha256, afterSha256)` and passes it to the vendor verifier, which must check the token signs it. Mobile still sends neither hashes nor a real attestation. | #169 |
 | Nonce table flooding / stockpiling | `services/api/src/modules/proof/nonce.ts`, `db/proof.sql` | Medium | 5 min TTL and atomic conditional `UPDATE`. Must add `expires_at` index, TTL pruning job, and per-player active nonce cap (with #9 rate limits). | #169 |
-| Capture time-travel & duplicate replay | `apps/mobile/src/lens/proof.ts` | Medium | Client checks `after.capturedAt >= before.capturedAt`, which is spoofable. Server must enforce nonce window and reject duplicate image hashes (E3.R6). | #169 |
+| Capture time-travel & duplicate replay | `apps/mobile/src/lens/proof.ts`, `services/api/src/modules/proof/submit.ts`, `db/proof_frames.sql` | Medium | Client `capturedAt` order is spoofable. Server enforces the 5 min single-use nonce window and rejects any frame SHA-256 already backing a proof (any player, before or after) and identical before/after, in the SERIALIZABLE intake tx. | #169 |
 
 ## Redaction
 

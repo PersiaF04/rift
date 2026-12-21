@@ -24,7 +24,7 @@ async function harness(t) {
   const now = () => Date.now();
   let seq = 0;
   const deps = {
-    intake, nonces: { store, now }, verifier: createFakeVerifier(), now,
+    intake, nonces: { store, now }, verifier: createFakeVerifier(), attestationMode: 'replay', now,
     rateLimiter: createMemoryRateLimiter({ limit: 100, windowMs: 60_000, now }),
     newId: () => `${schema}-${++seq}`,
   };
