@@ -6,6 +6,9 @@ export type Rank = 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
 export type Stat = 'discipline' | 'focus' | 'order' | 'knowledge' | 'vitality';
 export type Surface = 'desk' | 'sink' | 'floor' | 'bed' | 'shelf';
 export type ProofKind = 'camera' | 'linked_service' | 'housemate' | 'recall';
+export type EnergyPattern = 'morning' | 'afternoon' | 'evening' | 'night';
+export type PlayerProfile = { handle: string; rank: Rank; timezone: string; energyPattern: EnergyPattern };
+export type ProfileInput = Omit<PlayerProfile, 'rank'>;
 
 export type IdempotencyKey = string & { readonly __brand: 'IdempotencyKey' };
 

@@ -36,6 +36,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   let household = recordings.household;
+  let profile = recordings.profile;
   const social = recordings.social ?? defaults.social;
   let duels = [...social.duels];
   const appeals = new Map<string, string>(); // proof id → its open appeal
@@ -61,6 +62,8 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    getProfile: () => reply(() => (scenario === 'empty' ? null : profile)),
+    saveProfile: (input, key) => once(key, () => (profile = { ...profile, ...input })),
     getSocial: () => reply(() => (scenario === 'empty'
       ? { ...social, friends: [], leaderboards: { household: [], friends: [] }, duels: [] }
       : { ...social, duels: [...duels] })),
