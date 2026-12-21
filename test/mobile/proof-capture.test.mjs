@@ -1,0 +1,56 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+
+import { captureStep, captureSummary, createMemoryQueue, flushQueue, sealAndSend } from "../../apps/mobile/src/lens/capture.ts";
+import { isRedacted } from "../../apps/mobile/src/lens/redact.ts";
+import { createReplayLens } from "../../apps/mobile/src/providers/replay/ReplayLens.ts";
+import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
+
+const riftId = "rift-desk", lens = createReplayLens();
+const spy = (scenario = "normal") => {
+  const real = createReplayProvider({ scenario, sleep: async () => {} }), calls = [];
+  return { calls, provider: { ...real, submitProof: (p, k) => (calls.push({ p, k }), real.submitProof(p, k)) } };
+};
+
+test("captureStep returns a redacted frame and fails closed when capture or detection throws", async () => {
+  const ok = await captureStep(lens);
+  assert.ok(ok && isRedacted(ok.frame));
+  assert.match(captureSummary(ok, "Before"), /^Before: ready \(hidden on this phone: face\)$/);
+  assert.equal(captureSummary(null, "After"), "After: not captured");
+  assert.equal(await captureStep(createReplayLens({ capture: async () => { throw new Error("cam"); } })), null);
+  assert.equal(await captureStep(createReplayLens({ detect: async () => { throw new Error("ml"); } })), null);
+});
+
+test("sealAndSend submits redacted before/after proof in replay and refuses unredacted frames", async () => {
+  const { provider, calls } = spy(), queue = createMemoryQueue(), [before, after] = [await captureStep(lens), await captureStep(lens)];
+  const sent = await sealAndSend({ riftId, before: before.frame, after: after.frame, provider, queue, key: randomUUID(), nonce: { value: "stale", expiresAt: "2000-01-01T00:00:00Z" } });
+  assert.equal(sent.ok && !sent.queued && sent.receipt.status, "pending_verification");
+  assert.notEqual(calls[0].p.nonce, "stale", "expired cached nonce is refreshed before sealing");
+  assert.equal(calls.length, 1);
+  assert.equal(queue.list().length, 0);
+  const bad = await sealAndSend({ riftId, before: await lens.capture(), after: after.frame, provider, queue, key: randomUUID() });
+  assert.deepEqual(bad, { ok: false, kind: "redaction_failed" });
+  assert.equal(calls.length, 1, "unredacted frames never touch the provider");
+});
+
+test("offline submit queues the sealed proof and flushQueue sends it with the same idempotency key", async () => {
+  const online = spy("normal"), offline = spy("offline"), queue = createMemoryQueue(), key = randomUUID();
+  const nonce = (await online.provider.getProofNonce(riftId)).value, [before, after] = [await captureStep(lens), await captureStep(lens)];
+  assert.deepEqual(await sealAndSend({ riftId, before: before.frame, after: after.frame, provider: offline.provider, queue, key, nonce }), { ok: true, queued: true });
+  await sealAndSend({ riftId, before: before.frame, after: after.frame, provider: offline.provider, queue, key, nonce });
+  assert.equal(queue.list().length, 1, "same key does not duplicate queued entries");
+  assert.deepEqual(await flushQueue(offline.provider, queue), { sent: [], pending: 1, dropped: 0 });
+  const flushed = await flushQueue(online.provider, queue);
+  assert.equal(flushed.sent.length, 1);
+  assert.equal(flushed.pending, 0);
+  assert.equal(online.calls[0].k, key);
+});
+
+test("flushQueue drops a tampered unredacted queue entry without calling the provider", async () => {
+  const { provider, calls } = spy(), queue = createMemoryQueue(), raw = await lens.capture();
+  queue.enqueue({ key: randomUUID(), queuedAt: new Date().toISOString(),
+    proof: { riftId, nonce: "n", before: raw, after: raw, attestation: { kind: "placeholder", nonce: "n", token: null } } });
+  assert.deepEqual(await flushQueue(provider, queue), { sent: [], pending: 0, dropped: 1 });
+  assert.equal(calls.length, 0);
+});
