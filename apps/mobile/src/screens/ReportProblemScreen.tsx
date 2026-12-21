@@ -19,7 +19,7 @@ import { previewState } from './load.ts';
 const newKey = createKeyFactory(randomUUID);
 
 // E18.R4: in-app problem report with an on-device redacted screenshot.
-export function ReportProblemScreen({ route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
+export function ReportProblemScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
   const { color } = useTheme();
   const [description, setDescription] = useState('');
   const [shot, setShot] = useState<ScreenshotState>({ kind: 'idle' });
@@ -56,6 +56,9 @@ export function ReportProblemScreen({ route: nav }: NativeStackScreenProps<Param
           {view.title ? <Text variant="label">{view.title}</Text> : null}
           {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
           {view.action ? <Button label={view.action} disabled={!canSend(description, shot, report) || view.busy} onPress={onSend} /> : null}
+          {report.kind === 'sent' ? (
+            <Button label={navigation.canGoBack() ? 'Done' : 'Back to RIFT'} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))} />
+          ) : null}
         </View>
       )}
     </ScrollView>
