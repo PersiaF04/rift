@@ -31,6 +31,7 @@ export type ProofSubmission = {
   kind: ProofKind;
   beforeRef?: string; // redacted on the phone; nothing uploads if redaction failed
   afterRef?: string;
+  recallAnswers?: readonly string[];
   nonce?: string; attestation?: Attestation; // the server nonce and device attestation the capture is bound to
 };
 
