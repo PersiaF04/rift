@@ -104,6 +104,6 @@ npm install
 npm test
 ```
 
-Every PR from this repo gets a web preview: [`preview.yml`](.github/workflows/preview.yml) exports `apps/mobile` for the web, publishes it to GitHub Pages at `/pr-<number>/` and comments the link. It is the web build, not a native one, and needs no secrets; it never blocks a merge. Native EAS previews will read an `EXPO_TOKEN` repository secret (never committed).
+Every PR from this repo gets a web preview: [`cloudflare-pages.yml`](.github/workflows/cloudflare-pages.yml) exports `apps/mobile` for the web, deploys it to Cloudflare Pages (`main` to production, PRs to preview URLs) and comments the link. It is the web build, not a native one. Native EAS previews will read an `EXPO_TOKEN` repository secret (never committed).
 
 [`BRIEF.md`](BRIEF.md) is the build brief, [`AGENTS.md`](AGENTS.md) the working agreement, [`DESIGN.md`](DESIGN.md) the design source and [`docs/decisions.md`](docs/decisions.md) the decision log.

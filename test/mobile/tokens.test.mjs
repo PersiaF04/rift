@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { colors, space, touchTarget, typeScale } from "../../apps/mobile/src/theme/tokens.ts";
+import { colors, fontFamily, motion, placeholder, radius, rankColors, space, touchTarget, typeScale } from "../../apps/mobile/src/theme/tokens.ts";
 
 const luminance = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -13,8 +13,14 @@ const contrast = (a, b) => {
   return (hi + 0.05) / (lo + 0.05);
 };
 
+test("Manhwa System tokens are active (no longer placeholders)", () => {
+  assert.equal(placeholder, false);
+  assert.notEqual(fontFamily.display, fontFamily.text);
+  for (const face of Object.values(fontFamily)) assert.doesNotMatch(face, /^(system|inter|sans-serif)$/i);
+});
+
 for (const [scheme, c] of Object.entries(colors)) {
-  test(`${scheme} placeholder colours meet WCAG AA for text`, () => {
+  test(`${scheme} Manhwa System colours meet WCAG AA for text and hairline borders`, () => {
     for (const [fg, bg] of [["text", "ground"], ["text", "surface"], ["textMuted", "surface"],
       ["onAction", "action"], ["danger", "surface"], ["border", "surface"]]) {
       const ratio = contrast(c[fg], c[bg]);
@@ -23,11 +29,24 @@ for (const [scheme, c] of Object.entries(colors)) {
   });
 }
 
-test("spacing sits on the 4px set", () => {
-  for (const value of Object.values(space)) assert.equal(value % 4, 0);
+test("rank colours E–S are distinct and meet WCAG AA on the dark panel surface", () => {
+  const keys = Object.keys(rankColors);
+  assert.deepEqual(keys, ["E", "D", "C", "B", "A", "S"]);
+  assert.equal(new Set(Object.values(rankColors)).size, 6);
+  for (const [rank, hex] of Object.entries(rankColors)) {
+    const ratio = contrast(hex, colors.dark.surface);
+    assert.ok(ratio >= 4.5, `Rank ${rank} on dark.surface is ${ratio.toFixed(2)}:1`);
+  }
 });
 
-test("touch targets are at least 44pt and line heights fit their text", () => {
+test("spacing sits on the 4px grid and radii stay crisp (0–6px, no pills)", () => {
+  for (const value of Object.values(space)) assert.equal(value % 4, 0);
+  for (const value of Object.values(radius)) assert.ok(value >= 0 && value <= 6, `radius ${value}`);
+});
+
+test("at most 5 type sizes, 44pt touch target, and reduced-motion fallback", () => {
+  assert.ok(Object.keys(typeScale).length <= 5);
   assert.ok(touchTarget >= 44);
   for (const [role, t] of Object.entries(typeScale)) assert.ok(t.lineHeight >= t.fontSize, role);
+  assert.deepEqual(motion.reduced, { duration: 0, travel: 0, scale: 1 });
 });
