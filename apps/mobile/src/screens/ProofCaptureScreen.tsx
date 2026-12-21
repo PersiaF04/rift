@@ -4,26 +4,26 @@ import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { createKeyFactory } from '../api/idempotency.ts';
-import type { IdempotencyKey, Rift } from '../api/types.ts';
+import type { IdempotencyKey, ProofNonce, Rift } from '../api/types.ts';
 import { proofLabel, selectRift } from '../lens/cameraPermission.ts';
+import { captureStep, captureSummary, flushQueue, sealAndSend, type CapturedFrame } from '../lens/capture.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor } from '../navigation/routes.ts';
-import { provider } from '../providers/index.ts';
+import { lens, proofQueue, provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
 import { space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
-import { StubScreen } from './StubScreen.tsx';
+import { previewState } from './load.ts';
 
-const newKey = createKeyFactory(randomUUID);
 type Props = NativeStackScreenProps<ParamList, 'ProofCapture'>;
+const newKey = createKeyFactory(randomUUID), defaultRiftId = 'rift-desk';
 
-// S6: on the no-camera path, submit a non-camera proof with a client idempotency key and pass its proofId forward.
+// S6: on the no-camera path, submit non-camera proof with a client idempotency key; otherwise run before/after capture.
 export function ProofCaptureScreen(props: Props) {
-  if (!props.route.params?.noCamera) return <StubScreen {...props} />;
-  return <NoCameraProof {...props} />;
+  return props.route.params?.noCamera ? <NoCameraProof {...props} /> : <CameraProof {...props} />;
 }
 
 function NoCameraProof({ navigation, route: nav }: Props) {
@@ -62,6 +62,55 @@ function NoCameraProof({ navigation, route: nav }: Props) {
           <Text muted>{`${proofLabel(state.data.proofKind)}. The server records this as pending verification until confirmed.`}</Text>
           {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
           <Button label="Seal proof" disabled={busy} onPress={() => void submit(state.data)} />
+        </>
+      )}
+    </ScrollView>
+  );
+}
+
+function CameraProof({ navigation, route: nav }: Props) {
+  const { color } = useTheme();
+  const [before, setBefore] = useState<CapturedFrame | null>(null), [after, setAfter] = useState<CapturedFrame | null>(null);
+  const [nonce, setNonce] = useState<ProofNonce | undefined>(), [phase, setPhase] = useState<ScreenState<null>>({ kind: 'ready', data: null });
+  const key = useRef<IdempotencyKey | null>(null);
+  useEffect(() => { provider.getProofNonce(defaultRiftId).then((r) => r.ok && setNonce(r.value)); }, []);
+
+  const shoot = async (slot: 'before' | 'after') => {
+    const shot = await captureStep(lens);
+    if (!shot) return setPhase({ kind: 'error', retryable: true });
+    if (slot === 'before') { setBefore(shot); setAfter(null); key.current = null; } else setAfter(shot);
+    setPhase({ kind: 'ready', data: null });
+  };
+  const seal = async () => {
+    key.current ??= newKey();
+    setPhase({ kind: 'loading', progress: 0.5 });
+    const res = await sealAndSend({ riftId: defaultRiftId, before: before?.frame ?? null, after: after?.frame ?? null, provider, queue: proofQueue, key: key.current, nonce });
+    if (res.ok && !res.queued) { key.current = null; navigation.push('Judging'); return; }
+    setPhase(res.ok ? { kind: 'offline' } : { kind: 'error', retryable: true });
+  };
+  const flush = async () => {
+    setPhase({ kind: 'loading', progress: 0.5 });
+    const out = await flushQueue(provider, proofQueue);
+    if (out.sent.length > 0 && out.pending === 0) { key.current = null; navigation.push('Judging'); return; }
+    setPhase(out.pending > 0 ? { kind: 'offline' } : { kind: 'error', retryable: true });
+  };
+
+  const view = previewState(nav.params?.state) ?? phase;
+  return (
+    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+      <Text variant="title">Before and after</Text>
+      {view.kind !== 'ready' ? (
+        <>
+          <StateView state={view} copy={copyFor('ProofCapture')} onAction={() => setPhase({ kind: 'ready', data: null })} />
+          {view.kind === 'offline' && proofQueue.list().length > 0 ? <Button label="Send queued proof" variant="secondary" onPress={flush} /> : null}
+        </>
+      ) : (
+        <>
+          <Text muted>{captureSummary(before, 'Before')}</Text>
+          <Button label={before ? 'Retake before' : 'Capture before'} variant="secondary" onPress={() => shoot('before')} />
+          <Text muted>{captureSummary(after, 'After')}</Text>
+          <Button label={after ? 'Retake after' : 'Capture after'} variant="secondary" onPress={() => shoot('after')} />
+          <Button label="Seal proof" disabled={!before || !after} onPress={seal} />
         </>
       )}
     </ScrollView>
