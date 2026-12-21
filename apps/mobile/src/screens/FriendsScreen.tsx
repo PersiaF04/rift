@@ -73,4 +73,4 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
     </ScrollView>
   );
 }
-const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] }, row: { flexDirection: 'row', gap: space[2] }, section: { gap: space[2] } });
+const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }, section: { gap: space[2] } });

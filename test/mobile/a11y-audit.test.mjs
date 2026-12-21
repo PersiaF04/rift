@@ -76,6 +76,7 @@ test("all text goes through the Text scale and is free to grow with Dynamic Type
   const text = src("ui/Text.tsx");
   assert.match(text, /allowFontScaling\b/);
   assert.match(text, /fontSize: type\.fontSize \* textScale/);
+  assert.match(src("screens/FriendsScreen.tsx"), /row:\s*\{[^}]*flexWrap:\s*'wrap'/);
 });
 
 test("StateView exposes its status, alerts and progress to screen readers", () => {
