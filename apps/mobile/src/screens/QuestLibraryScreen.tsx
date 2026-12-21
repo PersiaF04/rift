@@ -47,7 +47,7 @@ export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreen
       {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('QuestLibrary')} onAction={retry} /> : (
         <>
           <View style={styles.row}>
-            {kinds.map((k) => <Button key={k} variant="secondary" label={kind === k ? `${k} (on)` : k} onPress={() => setKind(k)} />)}
+            {kinds.map((k) => <Button key={k} variant="secondary" label={kind === k ? `${k} (on)` : k} onPress={() => { setKind(k); key.current = null; setNote(null); }} />)}
           </View>
           {list.map((q) => (
             <Button key={q.id} variant="secondary"
