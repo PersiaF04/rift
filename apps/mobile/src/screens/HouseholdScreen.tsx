@@ -1,14 +1,12 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
 
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import type { RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
-import { space } from '../theme/tokens.ts';
-import { Text } from '../ui/Text.tsx';
+import { SwitchRow } from '../ui/SwitchRow.tsx';
 import { StubScreen } from './StubScreen.tsx';
 
 const newKey = createKeyFactory(randomUUID);
@@ -33,15 +31,5 @@ function HouseChatToggle() {
     setFailed(!r.ok);
     setOn(r.ok ? r.value.chatOptIn : !next);
   };
-  return (
-    <View style={styles.row}>
-      <View style={styles.text}>
-        <Text variant="label">{label}</Text>
-        <Text variant="caption" muted accessibilityLiveRegion="polite">{notes[failed ? 'failed' : on ? 'on' : 'off']}</Text>
-      </View>
-      <Switch value={on} onValueChange={change} accessibilityLabel={label} />
-    </View>
-  );
+  return <SwitchRow label={label} value={on} onValueChange={change} note={notes[failed ? 'failed' : on ? 'on' : 'off']} />;
 }
-
-const styles = StyleSheet.create({ row: { flexDirection: 'row', alignItems: 'center', gap: space[3] }, text: { flex: 1, gap: space[1] } });
