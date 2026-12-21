@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
+import { nextAnnouncement, shouldAnnounce } from "../../apps/mobile/src/a11y/announce.ts";
 import { statusRole } from "../../apps/mobile/src/states/screenState.ts";
 import { colors, space, touchTarget } from "../../apps/mobile/src/theme/tokens.ts";
 
@@ -18,7 +19,7 @@ const tags = (code) => [...code.matchAll(/<([A-Z][\w.]*)/g)].map((m) => {
   let depth = 0, quote = null, i = m.index + m[0].length;
   for (; i < code.length; i++) {
     const c = code[i];
-    if (quote) { if (c === quote) quote = null; } else if (c === "'" || c === '"' || c === "`") quote = c;
+    if (quote) { if (c === quote) quote = null; } else if ("'\"`".includes(c)) quote = c;
     else if (c === "{") depth++; else if (c === "}") depth--; else if (c === ">" && depth === 0) break;
   }
   return { name: m[1], props: code.slice(m.index, i), line: code.slice(0, m.index).split("\n").length };
@@ -30,18 +31,24 @@ test("every screen and the gallery are in the audit", () => {
     "screens/HouseholdScreen.tsx", "ui/gallery.tsx", "states/StateView.tsx", "system-window/SystemWindow.tsx"]) src(f);
 });
 
-test("every interactive element has a screen-reader label (and a role when it's not the kit Button)", () => {
+test("every interactive element has a screen-reader label (and a role when it's not a kit control)", () => {
   each(({ name, props, line }, file) => {
     if (!/\bon(Press|LongPress|ValueChange|ChangeText)=/.test(props)) return;
     const at = `${file}:${line} <${name}>`;
-    if (name === "Button") return assert.match(props, /\blabel=(\{[^}\s]|"[^"]+")/, `${at} has no label`);
+    if (name === "Button" || name === "PrimaryButton" || name === "GhostButton" || name === "SwitchRow") return assert.match(props, /\blabel=(\{[^}\s]|"[^"]+")/, `${at} has no label`);
+    assert.notEqual(name, "Switch", `${at} uses a bare Switch (31pt on iOS); use kit SwitchRow`);
     assert.match(props, /\baccessibilityLabel=/, `${at} has no accessibilityLabel`);
-    if (name !== "Switch" && name !== "TextInput") assert.match(props, /\baccessibilityRole=/, `${at} has no role`);
+    if (name !== "TextInput") assert.match(props, /\baccessibilityRole=/, `${at} has no role`);
   });
-  const pressable = tags(src("ui/Button.tsx")).find((t) => t.name === "Pressable").props;
-  assert.match(pressable, /accessibilityRole="button"/);
-  assert.match(pressable, /accessibilityLabel=\{label\}/);
-  assert.match(pressable, /accessibilityState=\{\{ disabled \}\}/);
+  const button = tags(src("ui/Button.tsx")).find((t) => t.name === "Pressable").props;
+  assert.match(button, /accessibilityRole="button"/);
+  assert.match(button, /accessibilityLabel=\{label\}/);
+  assert.match(button, /accessibilityState=\{\{ disabled \}\}/);
+  const switchRow = tags(src("ui/SwitchRow.tsx")).find((t) => t.name === "Pressable").props;
+  assert.match(switchRow, /accessibilityRole="switch"/);
+  assert.match(switchRow, /accessibilityLabel=\{label\}/);
+  assert.match(switchRow, /accessibilityState=\{\{ checked: value, disabled \}\}/);
+  assert.match(src("ui/SwitchRow.tsx"), /accessible=\{false\} importantForAccessibility="no-hide-descendants"/);
 });
 
 test("declared touch targets are at least 44pt, and every pressable declares both", () => {
@@ -77,6 +84,22 @@ test("StateView exposes its status, alerts and progress to screen readers", () =
   assert.match(view, /accessibilityLiveRegion="polite"/);
   assert.match(view, /accessible accessibilityRole=\{statusRole\(state\.kind\)\} accessibilityLabel=\{view\.status\}/);
   assert.match(view, /<ActivityIndicator accessibilityRole="progressbar" accessibilityLabel=\{view\.title\}/);
+  assert.match(view, /useAnnounce\(/);
+  each(({ name, props, line }, file) => name === "StateView" && file === "ui/gallery.tsx"
+    && assert.match(props, /announce=\{false\}/, `${file}:${line} announces gallery specimen`));
+  assert.match(src("ui/SwitchRow.tsx"), /useAnnounce\(note\)/);
+});
+
+test("VoiceOver announcements run on iOS only and skip blanks or repeats", () => {
+  assert.equal(shouldAnnounce("ios"), true);
+  assert.equal(shouldAnnounce("android"), false);
+  assert.equal(shouldAnnounce("web"), false);
+  assert.equal(nextAnnouncement(undefined, "Offline. No connection"), "Offline. No connection");
+  assert.equal(nextAnnouncement("On.", "On."), null);
+  assert.equal(nextAnnouncement("On.", "  On.  "), null);
+  assert.equal(nextAnnouncement("On.", "Off."), "Off.");
+  assert.equal(nextAnnouncement("On.", "   "), null);
+  assert.equal(nextAnnouncement("On.", undefined), null);
 });
 
 test("every file that animates follows the OS reduced-motion setting", () => {
