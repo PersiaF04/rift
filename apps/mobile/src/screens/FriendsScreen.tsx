@@ -21,6 +21,7 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
   const { color } = useTheme();
   const preview = previewState(nav.params?.state) as ScreenState<SocialBoard> | undefined;
   const [state, setState] = useState<ScreenState<SocialBoard>>(preview ?? { kind: 'loading' });
+  const [inviteHandle, setInviteHandle] = useState('');
   const [scope, setScope] = useState<BoardScope>('friends');
   const [challenge, setChallenge] = useState<ChallengeState>({ kind: 'idle' });
   const key = useRef<IdempotencyKey | null>(null);
@@ -29,10 +30,11 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
     setState({ kind: 'loading' });
     const r = await provider.getSocial();
     if (!r.ok) return setState(r.error.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: r.error.kind === 'unavailable' || r.error.kind === 'rate_limited' });
+    setInviteHandle(r.value.inviteHandle);
     setState(r.value.friends.length ? { kind: 'ready', data: r.value } : { kind: 'empty' });
   }, [preview]);
   useEffect(() => { load(); }, [load]);
-  if (state.kind !== 'ready') return <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}><Text variant="title">Friends</Text><StateView state={state} copy={copyFor('Friends')} onAction={load} /></ScrollView>;
+  if (state.kind !== 'ready') return <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}><Text variant="title">Friends</Text><StateView state={state} copy={copyFor('Friends')} onAction={load} />{state.kind === 'empty' && inviteHandle ? <Text variant="label">Your handle: {inviteHandle}</Text> : null}</ScrollView>;
   const board = state.data, available = challengeable(board.friends, board.duels), view = challengeView(challenge);
   const send = async (opponentId: string, opponentName: string) => {
     key.current ??= newKey(); // made on first tap; retries of this challenge reuse it
