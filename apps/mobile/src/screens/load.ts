@@ -62,6 +62,7 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     c.confirmedBy ? `${c.chore} by ${c.by}: already confirmed by ${c.confirmedBy}` : `${c.chore} by ${c.by}: confirm or question`) } : null),
   Friends: async (p) => map(await p.getSocial(), (s) =>
     s.friends.length || s.householdBoard.length ? { lines: [...boardLines(s.friends.length ? s.friendsBoard : s.householdBoard, s.friends.length ? 'friends' : 'household', s.resetsAt), ...s.duels.map(duelLine)] } : null),
+  ProfileSetup: async (p) => map(await p.getProfile(), (u) => (u ? { lines: [`@${u.handle}`, u.timezone, u.energyPattern] } : null)),
 };
 
 export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {
