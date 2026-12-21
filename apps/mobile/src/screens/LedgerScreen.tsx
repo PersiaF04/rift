@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, Ledger, LedgerPanel } from '../api/types.ts';
@@ -88,10 +89,12 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
 }
 
 function ShareBox({ view, hint, onShare }: { view: ReturnType<typeof shareView>; hint?: string; onShare: () => void }) {
+  const note = view.note ? (hint ? `${view.note} · ${hint}` : view.note) : undefined;
+  useAnnounce(note);
   return (
     <View style={styles.shareBox}>
       {view.title ? <Text variant="label">{view.title}</Text> : null}
-      {view.note ? <Text variant="caption" muted selectable accessibilityLiveRegion="polite">{hint ? `${view.note} · ${hint}` : view.note}</Text> : null}
+      {note ? <Text variant="caption" muted selectable accessibilityLiveRegion="polite">{note}</Text> : null}
       {view.action ? <Button label={view.action} disabled={view.busy} onPress={onShare} /> : null}
     </View>
   );

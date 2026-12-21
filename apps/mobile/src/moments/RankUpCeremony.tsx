@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Rank } from '../api/types.ts';
 import { useSfx } from '../sound/useSfx.ts';
@@ -17,6 +18,7 @@ type Props = { fromRank: Rank; toRank: Rank; before: Record<string, number>; aft
 export function RankUpCeremony({ fromRank, toRank, before, after, onContinue }: Props) {
   const reducedMotion = useReducedMotion();
   const { play } = useSfx();
+  useAnnounce(`Rank up. Promoted from Rank ${fromRank} to Rank ${toRank}`, { onMount: true });
   const [progress, setProgress] = useState(reducedMotion ? 1 : 0);
   const opacity = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(1)).current;

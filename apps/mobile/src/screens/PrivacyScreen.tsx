@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
 import type { ParamList } from '../navigation/linking.ts';
@@ -46,6 +47,8 @@ export function PrivacyScreen({ summary, actions, newKey = defaultNewKey }: Prop
 
   const ev = exportView(exp);
   const dv = deleteView(del);
+  useAnnounce(ev.note);
+  useAnnounce(dv.note);
   const showInput = del.kind === 'confirming' || del.kind === 'failed';
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>

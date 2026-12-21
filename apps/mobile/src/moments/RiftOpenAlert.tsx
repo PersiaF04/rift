@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Rank, Surface } from '../api/types.ts';
 import { useSfx } from '../sound/useSfx.ts';
@@ -16,6 +17,7 @@ type Props = { surface?: Surface; rank?: Rank; title: string; details: string[];
 export function RiftOpenAlert({ surface = 'desk', rank = 'E', title, details, actionLabel, onAccept }: Props) {
   const reducedMotion = useReducedMotion();
   const { play } = useSfx();
+  useAnnounce(`Rift opened. ${title}`, { onMount: true });
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(1)).current;

@@ -5,9 +5,9 @@ import { join, relative } from "node:path";
 
 import { nextAnnouncement, shouldAnnounce } from "../../apps/mobile/src/a11y/announce.ts";
 import { statusRole } from "../../apps/mobile/src/states/screenState.ts";
-import { colors, space, touchTarget } from "../../apps/mobile/src/theme/tokens.ts";
+import { colors, rankMarkSize, space, touchTarget } from "../../apps/mobile/src/theme/tokens.ts";
 
-// Static half of the #90 audit (docs/a11y-audit.md): every .tsx under src, so new screens join automatically.
+// Static half of the #90 audit (docs/design/a11y.md): every .tsx under src, so new screens join automatically.
 const root = "apps/mobile/src";
 const walk = (dir) => readdirSync(dir, { withFileTypes: true })
   .flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".tsx") ? [join(dir, e.name)] : []));
@@ -26,9 +26,17 @@ const tags = (code) => [...code.matchAll(/<([A-Z][\w.]*)/g)].map((m) => {
 });
 const each = (fn) => Object.entries(files).flatMap(([file, code]) => tags(code).map((t) => fn(t, file, code)));
 
-test("every screen and the gallery are in the audit", () => {
-  for (const f of ["screens/WelcomeScreen.tsx", "screens/TutorialScreen.tsx", "screens/StubScreen.tsx",
-    "screens/HouseholdScreen.tsx", "screens/LedgerScreen.tsx", "ui/gallery.tsx", "states/StateView.tsx", "system-window/SystemWindow.tsx"]) src(f);
+test("every screen and the gallery are in the audit and docs/design/a11y.md", () => {
+  const screenFiles = Object.keys(files).filter((f) => f.startsWith("screens/")).sort();
+  assert.ok(screenFiles.length >= 10, "expected mobile screens under apps/mobile/src/screens");
+  for (const f of [...screenFiles, "ui/gallery.tsx", "states/StateView.tsx", "system-window/SystemWindow.tsx"]) src(f);
+  const a11yDoc = readFileSync("docs/design/a11y.md", "utf8");
+  const auditSection = a11yDoc.split(/^## /m).find((s) => s.startsWith("Per-screen accessibility audit (#90)\n"));
+  assert.ok(auditSection, "docs/design/a11y.md missing Per-screen accessibility audit (#90)");
+  for (const f of screenFiles) assert.ok(auditSection.includes(`\`${f}\``), `${f} missing from docs/design/a11y.md audit table`);
+  for (const line of auditSection.split("\n").filter((l) => l.startsWith("|")).slice(2)) {
+    assert.doesNotMatch(line, /\bTBD\b/i, `TBD cell in audit table: ${line}`);
+  }
 });
 
 test("every interactive element has a screen-reader label (and a role when it's not a kit control)", () => {
@@ -52,10 +60,12 @@ test("every interactive element has a screen-reader label (and a role when it's 
 });
 
 test("declared touch targets are at least 44pt, and every pressable declares both", () => {
-  const resolve = (v) => (v === "touchTarget" ? touchTarget : /^space\[(\d+)\]$/.test(v) ? space[v.slice(6, -1)] : Number(v));
+  const resolve = (v, code) => (v === "touchTarget" ? touchTarget
+    : v === "box" && code.includes("rankMarkSize[") ? Math.min(...Object.values(rankMarkSize))
+      : /^space\[(\d+)\]$/.test(v) ? space[v.slice(6, -1)] : Number(v));
   for (const [file, code] of Object.entries(files)) {
     for (const m of code.matchAll(/\bmin(Height|Width):\s*([\w[\]]+)/g)) {
-      assert.ok(resolve(m[2]) >= 44, `${file}: min${m[1]} ${m[2]} is under 44`);
+      assert.ok(resolve(m[2], code) >= 44, `${file}: min${m[1]} ${m[2]} is under 44`);
     }
     if (/<(Pressable|Touchable\w*)\b/.test(code)) {
       assert.match(code, /minHeight:\s*touchTarget/, `${file} has no minHeight`);
@@ -76,6 +86,16 @@ test("all text goes through the Text scale and is free to grow with Dynamic Type
   const text = src("ui/Text.tsx");
   assert.match(text, /allowFontScaling\b/);
   assert.match(text, /fontSize: type\.fontSize \* textScale/);
+  assert.doesNotMatch(src("ui/RankMark.tsx"), /\b(width|height):\s*box\b/, "RankMark fixed box clips Dynamic Type");
+  assert.doesNotMatch(src("ui/RankAvatar.tsx"), /outer:\s*\{[^}]*\b(width|height):/, "RankAvatar fixed outer box clips Dynamic Type");
+});
+
+test("every file with accessibilityLiveRegion also announces on iOS VoiceOver", () => {
+  for (const [file, code] of Object.entries(files)) {
+    if (!/accessibilityLiveRegion=/.test(code)) continue;
+    assert.match(code, /\buseAnnounce\(|AccessibilityInfo\.announceForAccessibility\(/,
+      `${file} uses accessibilityLiveRegion (Android-only) without iOS VoiceOver announcement`);
+  }
 });
 
 test("StateView exposes its status, alerts and progress to screen readers", () => {
