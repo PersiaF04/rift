@@ -51,13 +51,25 @@ export function extractDeclarations(files) {
   }
   return map;
 }
+function isTopLevelOptional(expr) {
+  let depth = 0, quote = "", top = "";
+  for (let i = 0; i < expr.length; i++) {
+    const ch = expr[i];
+    if (quote) { if (ch === "\\") i++; else if (ch === quote) quote = ""; continue; }
+    if (ch === '"' || ch === "'" || ch === "`") { quote = ch; continue; }
+    if ("({[".includes(ch)) { if (depth++ === 0) top += ch; }
+    else if (")}]".includes(ch)) { if (--depth === 0) top += ch; }
+    else if (depth === 0) top += ch;
+  }
+  return OPTIONAL_RE.test(top);
+}
 function isAdditiveObject(baseBody, headBody) {
   const b = OBJ_RE.exec(baseBody), h = OBJ_RE.exec(headBody);
   if (!b || !h) return false;
   const fields = (s) => new Map(splitTopLevel(s).map((p) => { const i = p.indexOf(":"); return i < 0 ? [p, ""] : [norm(p.slice(0, i)), norm(p.slice(i + 1))]; }));
   const bf = fields(b[1]), hf = fields(h[1]);
   for (const [k, v] of bf) if (hf.get(k) !== v) return false;
-  for (const [k, v] of hf) if (!bf.has(k) && !OPTIONAL_RE.test(v)) return false;
+  for (const [k, v] of hf) if (!bf.has(k) && !isTopLevelOptional(v)) return false;
   return hf.size > bf.size;
 }
 function isAdditiveList(baseBody, headBody, re) {

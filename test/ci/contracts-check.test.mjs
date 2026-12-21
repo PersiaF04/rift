@@ -22,6 +22,7 @@ test("breaking changes without a major bump fail; major bump passes", () => {
     ["removed export", `export const RankSchema = z.enum(["E", "D"]);`],
     ["removed field", `export const RankSchema = z.enum(["E", "D"]); export const PlayerSchema = z.strictObject({ id: z.string() });`],
     ["added required field", `export const RankSchema = z.enum(["E", "D"]); export const PlayerSchema = z.strictObject({ id: z.string(), xp: z.number(), tag: z.string() });`],
+    ["required parent with optional child", `export const RankSchema = z.enum(["E", "D"]); export const PlayerSchema = z.strictObject({ id: z.string(), xp: z.number(), meta: z.strictObject({ note: z.string().optional() }) });`],
     ["changed field type", `export const RankSchema = z.enum(["E", "D"]); export const PlayerSchema = z.strictObject({ id: z.string(), xp: z.string() });`],
     ["removed enum value", `export const RankSchema = z.enum(["E"]); export const PlayerSchema = z.strictObject({ id: z.string(), xp: z.number() });`],
   ];
