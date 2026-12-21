@@ -3,30 +3,23 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { inflateRawSync } from 'node:zlib';
-import {
-  EXPORT_INVENTORY, createExportHandler, exportPlayerData,
-} from '../../services/api/src/privacy/index.ts';
+import { EXPORT_INVENTORY, createExportHandler, exportPlayerData } from '../../services/api/src/privacy/index.ts';
 
 function readZip(buf) {
   const files = new Map();
   for (let off = 0; off + 4 <= buf.length && buf.readUInt32LE(off) === 0x04034b50; ) {
-    const method = buf.readUInt16LE(off + 8);
-    const compSize = buf.readUInt32LE(off + 18);
-    const nameLen = buf.readUInt16LE(off + 26);
-    const extraLen = buf.readUInt16LE(off + 28);
-    const name = buf.subarray(off + 30, off + 30 + nameLen).toString('utf8');
-    const body = buf.subarray(off + 30 + nameLen + extraLen, off + 30 + nameLen + extraLen + compSize);
+    const method = buf.readUInt16LE(off + 8), comp = buf.readUInt32LE(off + 18);
+    const nLen = buf.readUInt16LE(off + 26), eLen = buf.readUInt16LE(off + 28);
+    const name = buf.subarray(off + 30, off + 30 + nLen).toString('utf8');
+    const body = buf.subarray(off + 30 + nLen + eLen, off + 30 + nLen + eLen + comp);
     files.set(name, method === 8 ? inflateRawSync(body) : body);
-    off += 30 + nameLen + extraLen + compSize;
+    off += 30 + nLen + eLen + comp;
   }
   return files;
 }
 
 const snapshot = (id) => ({
-  account: {
-    id, handle: 'aria', authSubject: 'sub_1', passkeyPublicKeyIds: ['pk_1'],
-    ageGateVersion: '1', termsVersion: '2026-12', timezone: 'Europe/London', createdAt: '2026-12-01T00:00:00.000Z',
-  },
+  account: { id, handle: 'aria', authSubject: 'sub_1', passkeyPublicKeyIds: ['pk_1'], ageGateVersion: '1', termsVersion: '2026-12', timezone: 'Europe/London', createdAt: '2026-12-01T00:00:00.000Z' },
   households: [{ id: 'h1', role: 'lead' }],
   quests: [{ id: 'q1', kind: 'chore', claimedBy: id }],
   proofs: [{ id: 'pr1', verdict: 'approved', appeals: [] }],
@@ -76,14 +69,21 @@ test('enforces player ownership on snapshot and media, and returns null for unkn
   assert.equal(await exportPlayerData(mkDeps(), 'missing'), null);
 });
 
-test('HTTP export handler enforces auth, method, 404, and streams downloadable ZIP headers', async () => {
-  const server = createServer(createExportHandler(mkDeps(), async (req) => req.headers['x-player']?.toString() ?? null));
+test('HTTP export handler enforces auth, method, 404, 500 on failure, and streams downloadable ZIP headers', async () => {
+  const auth = async (req) => {
+    if (req.headers['x-boom']) throw new Error('secret db failure');
+    return req.headers['x-player']?.toString() ?? null;
+  };
+  const server = createServer(createExportHandler(mkDeps(), auth));
   await new Promise((r) => server.listen(0, r));
   const url = `http://127.0.0.1:${server.address().port}/v1/account/export`;
   try {
     assert.equal((await fetch(url, { method: 'POST' })).status, 405);
     assert.equal((await fetch(url)).status, 401);
     assert.equal((await fetch(url, { headers: { 'x-player': 'nobody' } })).status, 404);
+    const err = await fetch(url, { headers: { 'x-boom': '1' } });
+    assert.equal(err.status, 500);
+    assert.ok(!(await err.text()).includes('secret'));
     const ok = await fetch(url, { headers: { 'x-player': 'p1' } });
     assert.equal(ok.status, 200);
     assert.equal(ok.headers.get('content-type'), 'application/zip');

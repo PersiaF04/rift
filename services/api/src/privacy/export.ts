@@ -83,18 +83,22 @@ export function createExportHandler(
     res.end(JSON.stringify(body));
   };
   return async (req, res) => {
-    if (req.method !== 'GET') return json(res, 405, { error: 'method not allowed' }, { allow: 'GET' });
-    const playerId = await authenticate(req);
-    if (!playerId) return json(res, 401, { error: 'unauthorized' });
-    const result = await exportPlayerData(deps, playerId);
-    if (!result) return json(res, 404, { error: 'not found' });
-    res.writeHead(200, {
-      'content-type': result.contentType,
-      'content-disposition': `attachment; filename="${result.filename}"`,
-      'content-length': String(result.archive.length),
-      'cache-control': 'no-store',
-      'x-content-type-options': 'nosniff',
-    });
-    res.end(result.archive);
+    try {
+      if (req.method !== 'GET') return json(res, 405, { error: 'method not allowed' }, { allow: 'GET' });
+      const playerId = await authenticate(req);
+      if (!playerId) return json(res, 401, { error: 'unauthorized' });
+      const result = await exportPlayerData(deps, playerId);
+      if (!result) return json(res, 404, { error: 'not found' });
+      res.writeHead(200, {
+        'content-type': result.contentType,
+        'content-disposition': `attachment; filename="${result.filename}"`,
+        'content-length': String(result.archive.length),
+        'cache-control': 'no-store',
+        'x-content-type-options': 'nosniff',
+      });
+      res.end(result.archive);
+    } catch {
+      if (!res.headersSent) json(res, 500, { error: 'internal error' });
+    }
   };
 }
