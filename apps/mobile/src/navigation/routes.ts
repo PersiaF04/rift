@@ -43,7 +43,7 @@ export const routes: readonly Route[] = [
   { id: 'S6', name: 'ProofCapture', title: 'Before and after', primary: { label: 'Seal proof', next: 'Judging' },
     copy: { loading: 'Uploading proof', offline: { title: 'Upload queued', body: 'Your proof is saved and sends when you are back online.' } } },
   { id: 'S7', name: 'Judging', title: 'Judging', primary: { label: 'See the result', next: 'Result' },
-    copy: { loading: 'The Keeper is checking, about 20 seconds',
+    copy: { loading: 'The Keeper is checking',
       error: { title: 'Pending verification', body: 'Your proof is safe. It is never rejected because a check is down.' } } },
   { id: 'S8', name: 'Result', title: 'Proof sealed', primary: { label: 'Continue', next: 'RankUp' },
     copy: { error: { title: "The verdict didn't load", body: 'Your proof is safe and stays pending verification.' } } },

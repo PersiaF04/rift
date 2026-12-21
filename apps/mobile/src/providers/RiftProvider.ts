@@ -1,6 +1,6 @@
 import type {
-  ActiveRift, ApiResult, AppealReceipt, Echo, IdempotencyKey, PlayerStatus, ProofReceipt, ProofSubmission,
-  ProofNonce, QuestBoard, Rift, Verdict, Household,
+  ActiveRift, ApiResult, AppealReceipt, Echo, IdempotencyKey, PlayerProfile, PlayerStatus, ProfileInput,
+  ProofNonce, ProofReceipt, ProofSubmission, QuestBoard, Rift, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
 
@@ -22,4 +22,6 @@ export interface RiftProvider {
   getHousehold(): Promise<ApiResult<Household | null>>;
   setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
   getEchoes(): Promise<ApiResult<Echo[]>>;
+  getProfile(): Promise<ApiResult<PlayerProfile | null>>;
+  saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
 }

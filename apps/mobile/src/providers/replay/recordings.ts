@@ -1,9 +1,9 @@
-import type { Echo, Household, PlayerStatus, QuestBoard, Verdict } from '../../api/types.ts';
+import type { Echo, Household, PlayerProfile, PlayerStatus, QuestBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
 // (BRIEF.md: sample data instead of blank states) until seeds and fixtures land (Claude's lane).
-export type Recordings = { board: QuestBoard; household: Household; status: PlayerStatus; echoes: Echo[];
+export type Recordings = { board: QuestBoard; household: Household; profile: PlayerProfile; status: PlayerStatus; echoes: Echo[];
   verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
   redactions: ProofRedaction[];
@@ -22,6 +22,7 @@ export const recordings: Recordings = {
     rank: 'E', xp: 120, xpToNextRank: 380, trialEligible: false,
     stats: { discipline: 3, focus: 2, order: 4, knowledge: 1, vitality: 2 },
   },
+  profile: { handle: 'persia', rank: 'E', timezone: 'Europe/London', energyPattern: 'morning' },
   verdict: { status: 'approved', xpAwarded: 40 },
   rejection: { status: 'rejected', reason: 'The after photo shows a different desk.', appealable: true },
   redactions: [
