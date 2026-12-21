@@ -37,12 +37,12 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
 
   let household = recordings.household;
   let profile = recordings.profile;
-  const rifts = [...recordings.board.rifts];
+  const rifts = scenario === 'empty' ? [] : [...recordings.board.rifts];
   const appeals = new Map<string, string>(); // proof id → its open appeal
-  const findRift = (riftId: string) => rifts.find((r) => r.id === riftId);
+  const findRift = (riftId: string) => rifts.find((r) => r.id === riftId) ?? recordings.board.rifts.find((r) => r.id === riftId);
 
   return {
-    getQuestBoard: () => reply(() => (scenario === 'empty' ? { ...recordings.board, rifts: [] } : { ...recordings.board, rifts: [...rifts] })),
+    getQuestBoard: () => reply(() => ({ ...recordings.board, rifts: [...rifts] })),
     addQuest: (quest, key) => once(key, () => {
       const created: Rift = { id: `rift-custom-${++sequence}`, ...quest, xpPreview: quest.effort * 20 + 20, sample: false };
       rifts.push(created);

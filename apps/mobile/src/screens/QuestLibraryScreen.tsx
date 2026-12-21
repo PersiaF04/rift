@@ -37,7 +37,7 @@ export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreen
     const { id: _id, room: _room, ...quest } = selected;
     const res = await provider.addQuest(quest, key.current);
     setBusy(false);
-    if (res.ok) { key.current = null; navigation.navigate('Home'); }
+    if (res.ok) { key.current = null; navigation.popTo('Home'); }
     else setNote("Couldn't add that quest. Try again.");
   };
 
