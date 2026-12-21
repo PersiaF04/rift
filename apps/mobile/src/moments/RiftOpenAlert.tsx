@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Rank, Surface } from '../api/types.ts';
 import { useSfx } from '../sound/useSfx.ts';
@@ -8,44 +8,29 @@ import { PrimaryButton } from '../ui/Button.tsx';
 import { RankMark } from '../ui/RankMark.tsx';
 import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
+import type { MomentFeedback } from './playback.ts';
 import { riftOpeningSpec } from './specs.ts';
+import { useMomentTimeline } from './useMomentTimeline.ts';
 
-type Props = { surface?: Surface; rank?: Rank; title: string; details: string[]; actionLabel: string; onAccept: () => void };
+type Props = { surface?: Surface; rank?: Rank; title: string; details: string[]; actionLabel: string; onAccept: () => void; feedback?: MomentFeedback };
 
 // Short reveal using opacity/transform only — zero layout shift during motion.
-export function RiftOpenAlert({ surface = 'desk', rank = 'E', title, details, actionLabel, onAccept }: Props) {
+export function RiftOpenAlert({ surface = 'desk', rank = 'E', title, details, actionLabel, onAccept, feedback }: Props) {
   const reducedMotion = useReducedMotion();
   const { play } = useSfx();
-  const opacity = useRef(new Animated.Value(0)).current;
-  const translateY = useRef(new Animated.Value(0)).current;
-  const scale = useRef(new Animated.Value(1)).current;
+  const spec = useMemo(() => riftOpeningSpec(surface, reducedMotion), [surface, reducedMotion]);
+  const { frame, pose } = useMomentTimeline(spec, { feedback });
 
-  useEffect(() => {
-    play('rift-open');
-    const { frames } = riftOpeningSpec(surface, reducedMotion);
-    const last = frames[frames.length - 1];
-    opacity.setValue(last.from.opacity);
-    translateY.setValue(last.from.translateY);
-    scale.setValue(last.from.scale);
-    const easing = Easing.bezier(...last.easing);
-    const anim = Animated.parallel([
-      Animated.timing(opacity, { toValue: last.to.opacity, duration: last.durationMs, easing, useNativeDriver: Platform.OS !== 'web' }),
-      Animated.timing(translateY, { toValue: last.to.translateY, duration: last.durationMs, easing, useNativeDriver: Platform.OS !== 'web' }),
-      Animated.timing(scale, { toValue: last.to.scale, duration: last.durationMs, easing, useNativeDriver: Platform.OS !== 'web' }),
-    ]);
-    anim.start();
-    return () => anim.stop();
-  }, [surface, reducedMotion]);
+  useEffect(() => { play('rift-open'); }, [surface, reducedMotion, play]);
 
   return (
-    <Animated.View accessibilityRole="alert" accessibilityLiveRegion="polite"
-      style={{ opacity, transform: [{ translateY }, { scale }] }}>
+    <Animated.View accessibilityRole="alert" accessibilityLiveRegion="polite" style={pose}>
       <SystemPanel kicker="RIFT OPENED" title="You have been assigned" accent>
         <View style={styles.row}>
           <RankMark rank={rank} size="md" />
           <View style={styles.head}>
             <Text variant="display">{title}</Text>
-            <Text variant="caption" muted>{`Surface locked: ${surface}`}</Text>
+            <Text variant="caption" muted>{frame.caption}</Text>
           </View>
         </View>
         {details.map((line) => <Text key={line} muted>{line}</Text>)}
@@ -54,6 +39,8 @@ export function RiftOpenAlert({ surface = 'desk', rank = 'E', title, details, ac
     </Animated.View>
   );
 }
+
+export { RiftOpenAlert as RiftOpening };
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
