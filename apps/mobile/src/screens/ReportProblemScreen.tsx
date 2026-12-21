@@ -57,7 +57,7 @@ export function ReportProblemScreen({ navigation, route: nav }: NativeStackScree
           {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
           {view.action ? <Button label={view.action} disabled={!canSend(description, shot, report) || view.busy} onPress={onSend} /> : null}
           {report.kind === 'sent' ? (
-            <Button label={navigation.canGoBack() ? 'Done' : 'Back to RIFT'} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))} />
+            <Button label={navigation.canGoBack() ? 'Done' : 'Back to RIFT'} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace('Home'))} />
           ) : null}
         </View>
       )}
