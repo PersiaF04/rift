@@ -11,6 +11,7 @@ import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
 import { border, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { Button } from '../ui/Button.tsx';
 import { RankBadge } from '../ui/RankBadge.tsx';
 import { StatBar } from '../ui/StatBar.tsx';
@@ -60,7 +61,7 @@ export function StatusScreen({ navigation, route: nav }: NativeStackScreenProps<
 
   const view = statusView(state.data);
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+    <ActionScroll>
       <View style={styles.header} accessible accessibilityLabel={`Rank ${view.rank}. ${view.xpLine}`}>
         <RankBadge rank={view.rank} />
         <View style={styles.headerText}>
@@ -81,19 +82,18 @@ export function StatusScreen({ navigation, route: nav }: NativeStackScreenProps<
           </View>
         )) : <Text variant="caption" muted>No cleared Rifts yet.</Text>}
       </View>
-      <View style={[styles.section, styles.footer]}>
+      <ActionFooter>
         <Button label={view.trialAction.label} disabled={!view.trialAction.enabled || !next} onPress={() => next && navigation.push(next.name, next.params)} />
         <Text variant="caption" muted>{view.trialAction.note}</Text>
-      </View>
-    </ScrollView>
+      </ActionFooter>
+    </ActionScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, gap: space[6], padding: space[4] },
+  content: { gap: space[6], padding: space[4] },
   header: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   headerText: { flex: 1, gap: space[1] },
   section: { gap: space[3] },
-  footer: { marginTop: 'auto' },
   card: { borderWidth: border.thin, padding: space[3], gap: space[1] },
 });

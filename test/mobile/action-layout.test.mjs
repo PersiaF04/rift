@@ -15,9 +15,7 @@ test("action content fills the viewport, sinks its footer and never fixes a heig
   const content = actionContent(0);
   assert.equal(content.flexGrow, 1);
   assert.equal(actionFooter.marginTop, "auto");
-  for (const style of [content, actionFooter]) {
-    for (const key of ["height", "maxHeight", "overflow", "position"]) assert.ok(!(key in style), key);
-  }
+  for (const key of ["height", "maxHeight", "overflow", "position"]) assert.ok(!(key in content) && !(key in actionFooter), key);
 });
 
 test("action content adds the home indicator inset below the last action", () => {
@@ -31,10 +29,12 @@ test("ActionScroll applies both layouts inside a ScrollView", () => {
   assert.match(src, /<View style=\{actionFooter\}>\{children\}<\/View>/);
 });
 
-test("Tutorial, ProofCapture and Result keep their primary action in the footer", () => {
+test("screens with their own layout keep their primary action in the footer", () => {
   assert.match(footerOf(screen("TutorialScreen")), /<Button label=\{step\.action\}/);
   assert.match(footerOf(screen("ProofCaptureScreen")), /<PrimaryButton label="Seal proof"/);
   assert.match(footerOf(screen("ResultScreen")), /<Button label=\{screen\.primary\.label\}/);
+  assert.match(footerOf(screen("StatusScreen")), /<Button label=\{view\.trialAction\.label\}/);
+  assert.match(footerOf(screen("RankTrialScreen")), /<Button label=\{view\.action\.label\}/);
 });
 
 test("StubScreen puts the primary action below the voice bar, nearest the thumb", () => {
