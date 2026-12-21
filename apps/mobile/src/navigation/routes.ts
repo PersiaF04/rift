@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.ts';
 import type { StateCopy } from '../states/screenState.ts';
 
 // S1–S11 from docs/prd/screens.md: one primary action each, and the copy for its designed
@@ -20,49 +21,49 @@ export type Route = {
 };
 
 const defaults: StateCopy = {
-  loading: 'Loading',
-  error: { title: "That didn't work", body: 'Nothing was lost.', action: 'Try again' },
-  offline: { title: "You're offline", body: 'Your progress is kept on this phone and sends when you are back.' },
+  loading: t('state.loading'),
+  error: { title: t('route.default.errorTitle'), body: t('route.default.errorBody'), action: t('state.retry') },
+  offline: { title: t('route.default.offlineTitle'), body: t('route.default.offlineBody') },
 };
 
 export const routes: readonly Route[] = [
-  { id: 'S1', name: 'Welcome', title: 'Welcome', primary: { label: 'Start', next: 'CameraPriming' },
-    copy: { offline: { title: "You're offline", body: 'Play the tutorial Rift here. XP lands once the server checks it.' } } },
-  { id: 'S1', name: 'Tutorial', title: 'Tutorial Rift', primary: { label: 'Open the quest board', next: 'Home' },
-    copy: { loading: 'Opening the tutorial Rift', error: { title: "The tutorial Rift didn't open", body: 'Nothing was lost.' },
-      offline: { title: 'Playing on this phone', body: 'The tutorial runs offline. Nothing is awarded until the server checks a proof.' } } },
-  { id: 'S2', name: 'CameraPriming', title: 'The Lens needs your camera', primary: { label: 'Allow camera', next: 'Lens' },
-    copy: { error: { title: 'Camera is off', body: 'You can still play. Pick a Rift from the catalogue.' } } },
-  { id: 'S3', name: 'Lens', title: 'The Lens', primary: { label: 'Open a Rift here', next: 'RiftWindow' },
-    copy: { empty: { title: 'Point at a desk, sink or floor', body: 'Hold the phone steady for a moment.' }, loading: 'Scanning the room',
-      error: { title: 'Redaction failed', body: 'Nothing was uploaded.', action: 'Retry' } } },
-  { id: 'S4', name: 'RiftWindow', title: 'A Rift has opened', primary: { label: 'Accept', next: 'ActiveRift' },
-    copy: { error: { title: "The Keeper can't read the room", body: 'Nothing was lost. Try again in a moment.' } } },
-  { id: 'S5', name: 'ActiveRift', title: 'Rift in progress', primary: { label: 'Capture proof', next: 'ProofCapture' },
-    copy: { loading: 'Rift timer running', offline: { title: 'Paused', body: 'The Rift paused while the app was away.' } } },
-  { id: 'S6', name: 'ProofCapture', title: 'Before and after', primary: { label: 'Seal proof', next: 'Judging' },
-    copy: { loading: 'Uploading proof', offline: { title: 'Upload queued', body: 'Your proof is saved and sends when you are back online.' } } },
-  { id: 'S7', name: 'Judging', title: 'Judging', primary: { label: 'See the result', next: 'Result' },
-    copy: { loading: 'The Keeper is checking, about 20 seconds',
-      error: { title: 'Pending verification', body: 'Your proof is safe. It is never rejected because a check is down.' } } },
-  { id: 'S8', name: 'Result', title: 'Proof sealed', primary: { label: 'Continue', next: 'RankUp' },
-    copy: { error: { title: "The verdict didn't load", body: 'Your proof is safe and stays pending verification.' } } },
-  { id: 'S9', name: 'RankUp', title: 'Rank up', primary: { label: 'Continue', next: 'Home' }, copy: {} },
-  { id: 'S10', name: 'Home', title: 'Quest board', primary: { label: 'Open the top Rift', next: 'RiftWindow' },
-    copy: { empty: { title: 'Sample Rifts for today', body: 'Clear one to see how proof and XP work.' }, loading: "Loading today's Rifts",
-      offline: { title: "You're offline", body: 'Showing the board saved on this phone.' } } },
-  { id: 'S11', name: 'Status', title: 'Status', primary: { label: 'Start Rank Trial' },
-    copy: { empty: { title: 'New player', body: 'Discipline, Focus, Order, Knowledge and Vitality grow from the Rifts you clear.' },
-      loading: 'Loading your status', offline: { title: "You're offline", body: 'Showing your last saved status.' } } },
-  { id: 'S13', name: 'Household', title: 'Your house', primary: { label: 'Claim my turn', next: 'RotaWeek' },
-    copy: { empty: { title: 'Invite your house', body: 'Share your link or QR code. The rota starts when someone joins.' }, loading: 'Loading your house',
-      offline: { title: "You're offline", body: 'Your house and rota load when you are back online.' } } },
-  { id: 'S14', name: 'RotaWeek', title: 'This week', primary: { label: 'Swap or claim', next: 'SpotCheck' },
-    copy: { empty: { title: 'No rota yet', body: 'Create one: add your housemates and the week fills itself.' }, loading: 'Loading the rota' } },
-  { id: 'S15', name: 'Invite', title: 'Join the house', primary: { label: 'Join house', next: 'Household' },
-    copy: { empty: { title: 'No invite yet', body: 'Ask a housemate to send you their link.' }, loading: 'Checking the invite' } },
-  { id: 'S16', name: 'SpotCheck', title: 'Spot-check', primary: { label: 'Confirm', next: 'Household' },
-    copy: { empty: { title: 'Nothing to check', body: 'When a housemate clears a Rift, it shows here for you to confirm.' }, loading: 'Loading spot-checks' } },
+  { id: 'S1', name: 'Welcome', title: t('route.Welcome.title'), primary: { label: t('route.Welcome.primary'), next: 'CameraPriming' },
+    copy: { offline: { title: t('route.default.offlineTitle'), body: t('route.Welcome.offlineBody') } } },
+  { id: 'S1', name: 'Tutorial', title: t('route.Tutorial.title'), primary: { label: t('route.Tutorial.primary'), next: 'Home' },
+    copy: { loading: t('route.Tutorial.loading'), error: { title: t('route.Tutorial.errorTitle'), body: t('route.default.errorBody') },
+      offline: { title: t('route.Tutorial.offlineTitle'), body: t('route.Tutorial.offlineBody') } } },
+  { id: 'S2', name: 'CameraPriming', title: t('route.CameraPriming.title'), primary: { label: t('route.CameraPriming.primary'), next: 'Lens' },
+    copy: { error: { title: t('route.CameraPriming.errorTitle'), body: t('route.CameraPriming.errorBody') } } },
+  { id: 'S3', name: 'Lens', title: t('route.Lens.title'), primary: { label: t('route.Lens.primary'), next: 'RiftWindow' },
+    copy: { empty: { title: t('route.Lens.emptyTitle'), body: t('route.Lens.emptyBody') }, loading: t('route.Lens.loading'),
+      error: { title: t('route.Lens.errorTitle'), body: t('route.Lens.errorBody'), action: t('route.Lens.errorAction') } } },
+  { id: 'S4', name: 'RiftWindow', title: t('route.RiftWindow.title'), primary: { label: t('route.RiftWindow.primary'), next: 'ActiveRift' },
+    copy: { error: { title: t('route.RiftWindow.errorTitle'), body: t('route.RiftWindow.errorBody') } } },
+  { id: 'S5', name: 'ActiveRift', title: t('route.ActiveRift.title'), primary: { label: t('route.ActiveRift.primary'), next: 'ProofCapture' },
+    copy: { loading: t('route.ActiveRift.loading'), offline: { title: t('route.ActiveRift.offlineTitle'), body: t('route.ActiveRift.offlineBody') } } },
+  { id: 'S6', name: 'ProofCapture', title: t('route.ProofCapture.title'), primary: { label: t('route.ProofCapture.primary'), next: 'Judging' },
+    copy: { loading: t('route.ProofCapture.loading'), offline: { title: t('route.ProofCapture.offlineTitle'), body: t('route.ProofCapture.offlineBody') } } },
+  { id: 'S7', name: 'Judging', title: t('route.Judging.title'), primary: { label: t('route.Judging.primary'), next: 'Result' },
+    copy: { loading: t('route.Judging.loading'),
+      error: { title: t('route.Judging.errorTitle'), body: t('route.Judging.errorBody') } } },
+  { id: 'S8', name: 'Result', title: t('route.Result.title'), primary: { label: t('route.Result.primary'), next: 'RankUp' },
+    copy: { error: { title: t('route.Result.errorTitle'), body: t('route.Result.errorBody') } } },
+  { id: 'S9', name: 'RankUp', title: t('route.RankUp.title'), primary: { label: t('route.RankUp.primary'), next: 'Home' }, copy: {} },
+  { id: 'S10', name: 'Home', title: t('route.Home.title'), primary: { label: t('route.Home.primary'), next: 'RiftWindow' },
+    copy: { empty: { title: t('route.Home.emptyTitle'), body: t('route.Home.emptyBody') }, loading: t('route.Home.loading'),
+      offline: { title: t('route.default.offlineTitle'), body: t('route.Home.offlineBody') } } },
+  { id: 'S11', name: 'Status', title: t('route.Status.title'), primary: { label: t('route.Status.primary') },
+    copy: { empty: { title: t('route.Status.emptyTitle'), body: t('route.Status.emptyBody') },
+      loading: t('route.Status.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.Status.offlineBody') } } },
+  { id: 'S13', name: 'Household', title: t('route.Household.title'), primary: { label: t('route.Household.primary'), next: 'RotaWeek' },
+    copy: { empty: { title: t('route.Household.emptyTitle'), body: t('route.Household.emptyBody') }, loading: t('route.Household.loading'),
+      offline: { title: t('route.default.offlineTitle'), body: t('route.Household.offlineBody') } } },
+  { id: 'S14', name: 'RotaWeek', title: t('route.RotaWeek.title'), primary: { label: t('route.RotaWeek.primary'), next: 'SpotCheck' },
+    copy: { empty: { title: t('route.RotaWeek.emptyTitle'), body: t('route.RotaWeek.emptyBody') }, loading: t('route.RotaWeek.loading') } },
+  { id: 'S15', name: 'Invite', title: t('route.Invite.title'), primary: { label: t('route.Invite.primary'), next: 'Household' },
+    copy: { empty: { title: t('route.Invite.emptyTitle'), body: t('route.Invite.emptyBody') }, loading: t('route.Invite.loading') } },
+  { id: 'S16', name: 'SpotCheck', title: t('route.SpotCheck.title'), primary: { label: t('route.SpotCheck.primary'), next: 'Household' },
+    copy: { empty: { title: t('route.SpotCheck.emptyTitle'), body: t('route.SpotCheck.emptyBody') }, loading: t('route.SpotCheck.loading') } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
@@ -80,4 +81,4 @@ export function copyFor(name: RouteName): StateCopy {
 
 // Developer screens: linked and registered only in dev builds, never part of the player flow.
 export type DevRouteName = 'Gallery';
-export const devRoutes: readonly { name: DevRouteName; title: string }[] = [{ name: 'Gallery', title: 'Component gallery' }];
+export const devRoutes: readonly { name: DevRouteName; title: string }[] = [{ name: 'Gallery', title: t('route.Gallery.title') }];
