@@ -8,7 +8,7 @@ import type { Cadence, IdempotencyKey, ProofKind, QuestKind } from '../api/types
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, route } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
-import { allowedProofKinds, validateCustomQuest, type FieldErrors } from '../quests/customQuest.ts';
+import { allowedProofKindsFor, validateCustomQuest, type FieldErrors } from '../quests/customQuest.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
@@ -29,21 +29,29 @@ export function CustomQuestScreen({ navigation, route: nav }: NativeStackScreenP
   const [kind, setKind] = useState<QuestKind>('chore');
   const [effort, setEffort] = useState<1 | 2 | 3>(1);
   const [cadence, setCadence] = useState<Cadence>('daily');
-  const [proofKind, setProofKind] = useState<ProofKind>(allowedProofKinds[0]);
+  const [proofKind, setProofKind] = useState<ProofKind>(allowedProofKindsFor('chore')[0]);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const key = useRef<IdempotencyKey | null>(null);
+  const allowed = allowedProofKindsFor(kind);
+
+  const pickKind = (next: QuestKind) => {
+    setKind(next);
+    const nextAllowed = allowedProofKindsFor(next);
+    if (!nextAllowed.includes(proofKind)) setProofKind(nextAllowed[0]);
+    key.current = null;
+  };
 
   const save = async () => {
-    const check = validateCustomQuest({ title, kind, effort, cadence, proofKind });
+    const check = validateCustomQuest({ title, kind, effort, cadence, proofKind }, allowed);
     if (!check.ok) { setErrors(check.errors); return; }
     setErrors({});
     key.current ??= newKey();
     setBusy(true);
     const res = await provider.addQuest(check.value, key.current);
     setBusy(false);
-    if (res.ok) { key.current = null; navigation.navigate('Home'); }
+    if (res.ok) { key.current = null; navigation.popTo('Home'); }
     else setNote("Couldn't save that quest. Try again.");
   };
 
@@ -57,10 +65,10 @@ export function CustomQuestScreen({ navigation, route: nav }: NativeStackScreenP
             accessibilityLabel="Quest title" placeholder="Clear the kitchen table" placeholderTextColor={color.textMuted}
             style={[styles.input, { backgroundColor: color.surface, borderColor: color.border, color: color.text }]} />
           {errors.title ? <Text variant="caption" accessibilityLiveRegion="polite" style={{ color: color.danger }}>{errors.title}</Text> : null}
-          <View style={styles.row}>{kinds.map((k) => <Button key={k} variant="secondary" label={kind === k ? `${k} (on)` : k} onPress={() => setKind(k)} />)}</View>
-          <View style={styles.row}>{efforts.map((e) => <Button key={e} variant="secondary" label={effort === e ? `Effort ${e} (on)` : `Effort ${e}`} onPress={() => setEffort(e)} />)}</View>
-          <View style={styles.row}>{cadences.map((c) => <Button key={c} variant="secondary" label={cadence === c ? `${c} (on)` : c} onPress={() => setCadence(c)} />)}</View>
-          <View style={styles.row}>{allowedProofKinds.map((p) => <Button key={p} variant="secondary" label={proofKind === p ? `${p} (on)` : p} onPress={() => setProofKind(p)} />)}</View>
+          <View style={styles.row}>{kinds.map((k) => <Button key={k} variant="secondary" label={kind === k ? `${k} (on)` : k} onPress={() => pickKind(k)} />)}</View>
+          <View style={styles.row}>{efforts.map((e) => <Button key={e} variant="secondary" label={effort === e ? `Effort ${e} (on)` : `Effort ${e}`} onPress={() => { setEffort(e); key.current = null; }} />)}</View>
+          <View style={styles.row}>{cadences.map((c) => <Button key={c} variant="secondary" label={cadence === c ? `${c} (on)` : c} onPress={() => { setCadence(c); key.current = null; }} />)}</View>
+          <View style={styles.row}>{allowed.map((p) => <Button key={p} variant="secondary" label={proofKind === p ? `${p} (on)` : p} onPress={() => { setProofKind(p); key.current = null; }} />)}</View>
           {errors.proofKind ? <Text variant="caption" accessibilityLiveRegion="polite" style={{ color: color.danger }}>{errors.proofKind}</Text> : null}
           {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
           <Button label="Save quest" disabled={busy} onPress={save} />

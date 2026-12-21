@@ -1,7 +1,12 @@
 import type { Cadence, NewQuest, ProofKind, QuestKind } from '../api/types.ts';
 
-// Proof kinds allowed by the verification gate (E5.R4); server remains authoritative.
-export const allowedProofKinds: readonly ProofKind[] = ['camera', 'housemate', 'linked_service', 'recall'];
+// Non-camera proof kinds are always allowed; camera proof requires per-task-type gate approval (E5.R4, docs/decisions.md).
+export const allowedProofKinds: readonly ProofKind[] = ['housemate', 'linked_service', 'recall'];
+
+export const allowedProofKindsFor = (
+  kind: QuestKind,
+  cameraApprovedKinds: readonly QuestKind[] = [],
+): readonly ProofKind[] => (cameraApprovedKinds.includes(kind) ? ['camera', ...allowedProofKinds] : allowedProofKinds);
 
 export type CustomQuestDraft = {
   title: string;
@@ -19,7 +24,7 @@ export type ValidationResult =
 
 export function validateCustomQuest(
   draft: CustomQuestDraft,
-  allowed: readonly ProofKind[] = allowedProofKinds,
+  allowed: readonly ProofKind[] = allowedProofKindsFor(draft.kind),
 ): ValidationResult {
   const errors: FieldErrors = {};
   const title = draft.title.trim();
