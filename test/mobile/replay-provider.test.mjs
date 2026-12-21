@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
 import { selectProvider } from "../../apps/mobile/src/providers/select.ts";
+import { houseChatNote } from "../../apps/mobile/src/screens/houseChatNote.ts";
 
 const instant = () => Promise.resolve();
 const replay = (scenario) => createReplayProvider({ scenario, sleep: instant });
@@ -54,6 +55,20 @@ test("the house-chat opt-in starts off, persists, and a retried tap applies once
   assert.equal((await provider.setChatOptIn(true, key)).value.chatOptIn, true);
   assert.equal((await provider.getHousehold()).value.chatOptIn, false);
   assert.equal((await replay("empty").getHousehold()).value, null);
+});
+
+test("linking and unlinking a test chat updates household state and HouseholdScreen copy", async () => {
+  const provider = replay();
+  assert.match(houseChatNote({ on: true, failed: false, chatLink: null }), /once your house chat is linked/);
+  const linked = await provider.linkHouseChat({ channel: "telegram", chatId: " tg-test " }, randomUUID());
+  assert.deepEqual(linked.value.chatLink, { channel: "telegram", chatId: "tg-test", isTestChat: true });
+  assert.equal(linked.value.chatOptIn, false);
+  await provider.setChatOptIn(true, randomUUID());
+  assert.match(houseChatNote({ on: true, failed: false, chatLink: linked.value.chatLink }), /linked Telegram test chat\. Never proof photos/);
+  assert.equal((await provider.linkHouseChat({ channel: "whatsapp", chatId: "wa-1" }, randomUUID())).value.chatOptIn, false);
+  const unlinked = await provider.unlinkHouseChat(randomUUID());
+  assert.equal(unlinked.value.chatLink, null);
+  assert.equal(unlinked.value.chatOptIn, false);
 });
 
 test("getRift honours the offline and error scenarios before looking the Rift up", async () => {
