@@ -36,7 +36,7 @@ export const afterShare = (r: ApiResult<LedgerShare>): ShareState => (r.ok ? { k
 export function shareView(s: ShareState): { title?: string; note?: string; action?: string; busy?: boolean } {
   if (s.kind === 'idle') return { action: 'Share', note: 'Creates an expiring web link with redacted panels only.' };
   if (s.kind === 'sharing') return { action: 'Creating share link', busy: true };
-  if (s.kind === 'shared') return { title: 'Share link ready', note: `${s.share.url} · expires ${s.share.expiresAt.slice(0, 10)}` };
+  if (s.kind === 'shared') return { title: 'Share link ready', note: `${s.share.url} · expires ${s.share.expiresAt.slice(0, 10)}`, action: 'Share' };
   return s.error.kind === 'offline'
     ? { action: 'Share', note: "You're offline. Share link not created." }
     : { action: 'Try again', note: "Share link didn't create. Nothing was lost." };

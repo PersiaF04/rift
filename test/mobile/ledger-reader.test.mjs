@@ -50,6 +50,7 @@ test("shareView and replay shareLedger reuse the idempotency key and show expiry
   assert.deepEqual(retry, first);
   const ready = shareView(afterShare(first));
   assert.equal(ready.title, "Share link ready");
+  assert.equal(ready.action, "Share");
   assert.match(ready.note, /https:\/\/rift\.app\/ledger\/.*expires/);
   assert.equal(shareView({ kind: "sharing" }).busy, true);
   assert.match(shareView(afterShare({ ok: false, error: { kind: "offline" } })).note, /offline/);
