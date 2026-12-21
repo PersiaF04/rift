@@ -18,6 +18,7 @@ import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
 
 const newKey = createKeyFactory(randomUUID);
+const sharePayload = (url: string) => (Platform.OS === 'android' ? { message: url } : { url });
 const previews: Record<string, ScreenState<Ledger>> = {
   empty: { kind: 'empty' }, loading: { kind: 'loading' }, error: { kind: 'error', retryable: true }, offline: { kind: 'offline' },
 };
@@ -30,6 +31,7 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
   const [state, setState] = useState<ScreenState<Ledger>>(preview ?? { kind: 'loading' });
   const [revealed, setRevealed] = useState(0);
   const [share, setShare] = useState<ShareState>({ kind: 'idle' });
+  const [shareHint, setShareHint] = useState<string>();
   const shareKey = useRef<IdempotencyKey | null>(null);
 
   const load = useCallback(async () => {
@@ -57,13 +59,20 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
   }
   const biggest = biggestMomentIndex(panels);
   const view = shareView(share);
+  const sendUrl = async (url: string) => {
+    try { await Share.share(sharePayload(url)); setShareHint(undefined); } catch {
+      const clip = (globalThis as { navigator?: { clipboard?: { writeText?: (t: string) => Promise<void> } } }).navigator?.clipboard;
+      if (clip?.writeText) await clip.writeText(url).then(() => setShareHint('Link copied.'), () => setShareHint('Select the link above to copy.'));
+      else setShareHint('Select the link above to copy.');
+    }
+  };
   const onShare = async () => {
-    if (share.kind === 'shared') return void Share.share({ message: share.share.url, url: share.share.url }).catch(() => {});
+    if (share.kind === 'shared') return void sendUrl(share.share.url);
     shareKey.current ??= newKey();
     setShare({ kind: 'sharing' });
     const res = await provider.shareLedger(state.data.id, shareKey.current);
     setShare(afterShare(res));
-    if (res.ok) Share.share({ message: res.value.url, url: res.value.url }).catch(() => {});
+    if (res.ok) sendUrl(res.value.url);
   };
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
@@ -74,7 +83,7 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
       ))}
       <View style={styles.shareBox}>
         {view.title ? <Text variant="label">{view.title}</Text> : null}
-        {view.note ? <Text variant="caption" muted selectable accessibilityLiveRegion="polite">{view.note}</Text> : null}
+        {view.note ? <Text variant="caption" muted selectable accessibilityLiveRegion="polite">{shareHint ? `${view.note} · ${shareHint}` : view.note}</Text> : null}
         {view.action ? <Button label={view.action} disabled={view.busy} onPress={onShare} /> : null}
       </View>
     </ScrollView>
