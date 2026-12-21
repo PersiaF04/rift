@@ -22,7 +22,13 @@ export function imbalance(loads: readonly number[]): number {
 
 /** Whole weeks since the Unix epoch for a YYYY-MM-DD week start; feeds planWeek's rotating tie-break. */
 export function weekIndexOf(weekStart: string): number {
-  return Math.floor(Date.parse(`${weekStart}T00:00:00Z`) / (7 * 24 * 3600 * 1000));
+  const [rawY, rawM, d] = weekStart.split('-').map(Number);
+  const y = rawM <= 2 ? rawY - 1 : rawY;
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const doy = Math.floor((153 * (rawM + (rawM > 2 ? -3 : 9)) + 2) / 5) + d - 1;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return Math.floor((era * 146097 + doe - 719468) / 7);
 }
 
 /** FNV-1a, 32 bit, mapped to [0, 1). Deterministic, so a replayed proof gets the same sampling answer. */

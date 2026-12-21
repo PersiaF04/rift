@@ -32,11 +32,14 @@ test("seeded 5-person house over 4 weeks stays within 10% effort", () => {
 });
 
 test("weekIndexOf advances by one per 7 days", () => {
+  assert.equal(weekIndexOf("1970-01-01"), 0);
   assert.equal(weekIndexOf("2026-01-12") - weekIndexOf("2026-01-05"), 1);
+  assert.equal(weekIndexOf("2026-03-02") - weekIndexOf("2026-02-23"), 1);
+  assert.equal(weekIndexOf("2024-03-04") - weekIndexOf("2024-02-26"), 1);
 });
 
 test("spot-check sampling is deterministic and tracks the rate", () => {
-  assert.equal(spotCheckSelected("p1", "h", 0.2), spotCheckSelected("p1", "h", 0.2));
+  assert.equal(spotCheckSelected("p1", "h"), spotCheckSelected("p1", "h", 0.2));
   assert.equal(spotCheckSelected("p1", "h", 0), false);
   assert.equal(spotCheckSelected("p1", "h", 1), true);
   const n = 5000;
