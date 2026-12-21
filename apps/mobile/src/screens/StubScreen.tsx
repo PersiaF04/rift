@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Rank } from '../api/types.ts';
 import { destination, type ParamList } from '../navigation/linking.ts';
 import { onboardingStep } from '../navigation/onboarding.ts';
@@ -8,6 +8,7 @@ import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, radius, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { PrimaryButton } from '../ui/Button.tsx';
 import { RankMark } from '../ui/RankMark.tsx';
 import { StatRow } from '../ui/StatRow.tsx';
@@ -51,7 +52,7 @@ export function StubScreen({ navigation, route: nav, children }: Props) {
   const next = destination(nav.name, nav.params);
   const { state, retry } = useScreen(nav.name, nav.params?.state);
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+    <ActionScroll>
       <View style={styles.stack}>
         {step ? <Text variant="caption" muted accessibilityLabel={step.label}>{step.label}</Text> : null}
         <SystemPanel kicker={`${screen.id} // SYSTEM`} title={step?.heading} accent={state.kind === 'ready'}>
@@ -62,19 +63,20 @@ export function StubScreen({ navigation, route: nav, children }: Props) {
           {state.kind === 'ready' ? children : null}
         </SystemPanel>
       </View>
-      {screen.primary && state.kind === 'ready' ? (
-        <PrimaryButton label={screen.primary.label} disabled={!next}
-          onPress={() => next && navigation.push(next.name, next.params)} />
-      ) : null}
       {state.kind === 'ready' ? (
-        <VoiceBar route={nav.name} onPrimary={next ? () => navigation.push(next.name, next.params) : undefined} />
+        <ActionFooter>
+          <VoiceBar route={nav.name} onPrimary={next ? () => navigation.push(next.name, next.params) : undefined} />
+          {screen.primary ? (
+            <PrimaryButton label={screen.primary.label} disabled={!next}
+              onPress={() => next && navigation.push(next.name, next.params)} />
+          ) : null}
+        </ActionFooter>
       ) : null}
-    </ScrollView>
+    </ActionScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'space-between', gap: space[4], padding: space[4], paddingBottom: space[6] },
   stack: { gap: space[3] },
   statusHead: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   statusMeta: { flex: 1, gap: space[1] },

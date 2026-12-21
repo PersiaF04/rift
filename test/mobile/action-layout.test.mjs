@@ -1,0 +1,44 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+import { actionContent, actionFooter } from "../../apps/mobile/src/ui/actionLayout.ts";
+
+const screen = (name) => readFileSync(`apps/mobile/src/screens/${name}.tsx`, "utf8");
+const footerOf = (src) => {
+  const body = /<ActionScroll>[\s\S]*<ActionFooter>([\s\S]*)<\/ActionFooter>[\s\S]*<\/ActionScroll>/.exec(src);
+  assert.ok(body, "screen has no ActionFooter inside ActionScroll");
+  return body[1];
+};
+
+test("action content fills the viewport, sinks its footer and never fixes a height that would clip Dynamic Type", () => {
+  const content = actionContent(0);
+  assert.equal(content.flexGrow, 1);
+  assert.equal(actionFooter.marginTop, "auto");
+  for (const style of [content, actionFooter]) {
+    for (const key of ["height", "maxHeight", "overflow", "position"]) assert.ok(!(key in style), key);
+  }
+});
+
+test("action content adds the home indicator inset below the last action", () => {
+  assert.equal(actionContent(34).paddingBottom - actionContent(0).paddingBottom, 34);
+  assert.ok(actionContent(0).paddingBottom > 0);
+});
+
+test("ActionScroll applies both layouts inside a ScrollView", () => {
+  const src = readFileSync("apps/mobile/src/ui/ActionScroll.tsx", "utf8");
+  assert.match(src, /<ScrollView[^>]*contentContainerStyle=\{actionContent\(bottom\)\}/);
+  assert.match(src, /<View style=\{actionFooter\}>\{children\}<\/View>/);
+});
+
+test("Tutorial, ProofCapture and Result keep their primary action in the footer", () => {
+  assert.match(footerOf(screen("TutorialScreen")), /<Button label=\{step\.action\}/);
+  assert.match(footerOf(screen("ProofCaptureScreen")), /<PrimaryButton label="Seal proof"/);
+  assert.match(footerOf(screen("ResultScreen")), /<Button label=\{screen\.primary\.label\}/);
+});
+
+test("StubScreen puts the primary action below the voice bar, nearest the thumb", () => {
+  const footer = footerOf(screen("StubScreen"));
+  assert.ok(footer.indexOf("<PrimaryButton") > footer.indexOf("<VoiceBar"));
+  assert.notEqual(footer.indexOf("<VoiceBar"), -1);
+});

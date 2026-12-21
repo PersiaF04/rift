@@ -1,7 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
 
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, ProofNonce } from '../api/types.ts';
@@ -12,8 +11,7 @@ import { lens, proofQueue, provider } from '../providers/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
-import { space } from '../theme/tokens.ts';
-import { useTheme } from '../theme/useTheme.ts';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { GhostButton, PrimaryButton } from '../ui/Button.tsx';
 import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
@@ -24,7 +22,6 @@ const newKey = createKeyFactory(randomUUID), defaultRiftId = 'rift-desk';
 
 // S6: before/after capture wired to on-device redaction, sealProof/submitProof and the offline queue.
 export function ProofCaptureScreen({ navigation, route: nav }: Props) {
-  const { color } = useTheme();
   const { play } = useSfx();
   const [before, setBefore] = useState<CapturedFrame | null>(null), [after, setAfter] = useState<CapturedFrame | null>(null);
   const [nonce, setNonce] = useState<ProofNonce | undefined>(), [phase, setPhase] = useState<ScreenState<null>>({ kind: 'ready', data: null });
@@ -54,7 +51,7 @@ export function ProofCaptureScreen({ navigation, route: nav }: Props) {
 
   const view = previewState(nav.params?.state) ?? phase;
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+    <ActionScroll>
       <SystemPanel kicker="S6 // PROOF CAPTURE" title="Before and after" accent={view.kind === 'ready'}>
         {view.kind !== 'ready' ? (
           <>
@@ -67,12 +64,12 @@ export function ProofCaptureScreen({ navigation, route: nav }: Props) {
             <GhostButton label={before ? 'Retake before' : 'Capture before'} onPress={() => shoot('before')} />
             <Text muted>{captureSummary(after, 'After')}</Text>
             <GhostButton label={after ? 'Retake after' : 'Capture after'} onPress={() => shoot('after')} />
-            <PrimaryButton label="Seal proof" disabled={!before || !after} onPress={seal} />
           </>
         )}
       </SystemPanel>
-    </ScrollView>
+      {view.kind === 'ready' ? (
+        <ActionFooter><PrimaryButton label="Seal proof" disabled={!before || !after} onPress={seal} /></ActionFooter>
+      ) : null}
+    </ActionScroll>
   );
 }
-
-const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] } });

@@ -1,7 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
 
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
@@ -13,8 +12,7 @@ import { copyFor } from '../navigation/routes.ts';
 import { lens, provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import { SystemWindow } from '../system-window/SystemWindow.tsx';
-import { space } from '../theme/tokens.ts';
-import { useTheme } from '../theme/useTheme.ts';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
 import { useScreen } from './useScreen.ts';
@@ -25,7 +23,6 @@ const newKey = createKeyFactory(randomUUID);
 // The tutorial Rift: the Keeper guides with system windows over the Lens, no slides (E1.R3).
 // SystemWindow is modal to VoiceOver, so everything the player needs sits inside it.
 export function TutorialScreen({ navigation, route: nav }: Props) {
-  const { color } = useTheme();
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [lensLines, setLensLines] = useState<string[]>([]);
@@ -57,19 +54,19 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+    <ActionScroll>
       {state.kind !== 'ready' ? <StateView state={state} copy={copy} onAction={retry} /> : (
-        <SystemWindow key={index} visible kicker={step.kicker} title={step.title}>
-          <Text variant="caption" muted>{`Tutorial ${index + 1} of ${tutorial.length}: ${state.data.lines[0]}`}</Text>
-          <Text>{step.body}</Text>
-          {index < 3 ? lensLines.map((line) => <Text key={line} variant="caption" muted>{line}</Text>) : null}
-          {state.data.lines.slice(1).map((line) => <Text key={line} variant="caption" muted>{line}</Text>)}
-          {note && !state.data.lines.includes(note) ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
-          <Button label={step.action} disabled={busy} onPress={advance} />
-        </SystemWindow>
+        <ActionFooter>
+          <SystemWindow key={index} visible kicker={step.kicker} title={step.title}>
+            <Text variant="caption" muted>{`Tutorial ${index + 1} of ${tutorial.length}: ${state.data.lines[0]}`}</Text>
+            <Text>{step.body}</Text>
+            {index < 3 ? lensLines.map((line) => <Text key={line} variant="caption" muted>{line}</Text>) : null}
+            {state.data.lines.slice(1).map((line) => <Text key={line} variant="caption" muted>{line}</Text>)}
+            {note && !state.data.lines.includes(note) ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
+            <Button label={step.action} disabled={busy} onPress={advance} />
+          </SystemWindow>
+        </ActionFooter>
       )}
-    </ScrollView>
+    </ActionScroll>
   );
 }
-
-const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] } });

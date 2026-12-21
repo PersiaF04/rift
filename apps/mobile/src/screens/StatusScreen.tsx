@@ -81,7 +81,7 @@ export function StatusScreen({ navigation, route: nav }: NativeStackScreenProps<
           </View>
         )) : <Text variant="caption" muted>No cleared Rifts yet.</Text>}
       </View>
-      <View style={styles.section}>
+      <View style={[styles.section, styles.footer]}>
         <Button label={view.trialAction.label} disabled={!view.trialAction.enabled || !next} onPress={() => next && navigation.push(next.name, next.params)} />
         <Text variant="caption" muted>{view.trialAction.note}</Text>
       </View>
@@ -90,9 +90,10 @@ export function StatusScreen({ navigation, route: nav }: NativeStackScreenProps<
 }
 
 const styles = StyleSheet.create({
-  content: { gap: space[6], padding: space[4] },
+  content: { flexGrow: 1, gap: space[6], padding: space[4] },
   header: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   headerText: { flex: 1, gap: space[1] },
   section: { gap: space[3] },
+  footer: { marginTop: 'auto' },
   card: { borderWidth: border.thin, padding: space[3], gap: space[1] },
 });

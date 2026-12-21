@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, Verdict } from '../api/types.ts';
@@ -16,7 +16,7 @@ import {
 import type { ScreenState } from '../states/screenState.ts';
 import { StateView } from '../states/StateView.tsx';
 import { space } from '../theme/tokens.ts';
-import { useTheme } from '../theme/useTheme.ts';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
@@ -25,7 +25,6 @@ const newKey = createKeyFactory(randomUUID);
 
 // S8: the verdict, Seal signature moment on approval, one-tap appeal on rejection.
 export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
-  const { color } = useTheme();
   const { play } = useSfx();
   const screen = route(nav.name);
   const proofId = resolveProofId(nav.params?.proofId);
@@ -62,7 +61,7 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
   const view = appeal ? appealView(appeal) : null;
 
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+    <ActionScroll>
       <Text variant="title">{screen.title}</Text>
       {state.kind === 'ready' ? (
         <>
@@ -75,11 +74,13 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
               {view.action ? <Button label={view.action} variant="secondary" disabled={view.busy} onPress={sendAppeal} /> : null}
             </View>
           ) : null}
-          {screen.primary ? <Button label={screen.primary.label} onPress={() => navigation.push(nextAfterVerdict(state.data))} /> : null}
+          {screen.primary ? (
+            <ActionFooter><Button label={screen.primary.label} onPress={() => navigation.push(nextAfterVerdict(state.data))} /></ActionFooter>
+          ) : null}
         </>
       ) : <StateView state={state} copy={copyFor(nav.name)} onAction={load} />}
-    </ScrollView>
+    </ActionScroll>
   );
 }
 
-const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] }, box: { gap: space[2] } });
+const styles = StyleSheet.create({ box: { gap: space[2] } });
