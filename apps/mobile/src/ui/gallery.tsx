@@ -8,18 +8,23 @@ import { SystemWindow } from '../system-window/SystemWindow.tsx';
 import { colors, space, type Scheme } from '../theme/tokens.ts';
 import { ThemeOverride, useTheme } from '../theme/useTheme.ts';
 import { Button } from './Button.tsx';
+import { ListRow } from './ListRow.tsx';
 import { RankBadge } from './RankBadge.tsx';
+import { Sheet } from './Sheet.tsx';
 import { StatBar } from './StatBar.tsx';
 import { Text } from './Text.tsx';
+import { Toast } from './Toast.tsx';
 
 const ranks: Rank[] = ['E', 'D', 'C', 'B', 'A', 'S'];
 const none = () => {};
 const states = [{ kind: 'empty' }, { kind: 'loading', progress: 0.4 }, { kind: 'error', retryable: true }, { kind: 'offline' }] as const;
+const sheetStates = [{ kind: 'empty' }, { kind: 'loading', progress: 0.6 }, { kind: 'error', retryable: true }] as const;
 
 // Dev-only (rift://gallery): every kit component in every state, for screenshots and review.
 export function GalleryScreen() {
   const [scheme, setScheme] = useState<Scheme>(useTheme().scheme);
   const [large, setLarge] = useState(false);
+  const [sheetIdx, setSheetIdx] = useState(0);
   const copy = copyFor('Home');
   return (
     <ThemeOverride value={{ scheme, textScale: large ? 1.5 : 1 }}>
@@ -37,6 +42,26 @@ export function GalleryScreen() {
         <Section title="Stat bar">
           <StatBar name="Order" value={12} max={20} /><StatBar name="Focus" max={20} />
           <StatBar name="Vitality" max={20} status="loading" /><StatBar name="Knowledge" max={20} status="error" />
+        </Section>
+        <Section title="List row">
+          <ListRow title="Clear the desk" subtitle="Due tonight" trailing={<RankBadge rank="C" />} trailingLabel="Rank C" onPress={none} />
+          <ListRow title="Kitchen sink" status="loading" />
+          <ListRow title="Hallway floor" status="error" onRetry={none} />
+        </Section>
+        <Section title="Sheet (follows the OS reduced-motion setting)">
+          <Sheet visible modal={false} title="Rift details" kicker="Assigned" onClose={none}>
+            <Text>Proof stays on device until redacted.</Text>
+          </Sheet>
+          <View style={styles.row}>
+            {sheetStates.map((s, i) => (
+              <Button key={s.kind} variant={sheetIdx === i ? 'primary' : 'secondary'} label={`Sheet ${s.kind}`} onPress={() => setSheetIdx(i)} />
+            ))}
+          </View>
+          <Sheet visible modal={false} title="Rift details" state={sheetStates[sheetIdx]} onStateAction={none} />
+        </Section>
+        <Section title="Toast (announced live region)">
+          <Toast visible message="Rift sealed. +25 XP." actionLabel="View" onAction={none} />
+          <Toast visible tone="error" message="Upload paused. Waiting for signal." onDismiss={none} />
         </Section>
         <Section title="System window (follows the OS reduced-motion setting)">
           <SystemWindow visible modal={false} title="A Rift has opened" kicker="You have been assigned"><Text>Clear the desk.</Text></SystemWindow>
