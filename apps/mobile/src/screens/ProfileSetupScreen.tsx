@@ -7,7 +7,7 @@ import { createKeyFactory } from '../api/idempotency.ts';
 import type { EnergyPattern, IdempotencyKey, Rank } from '../api/types.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
-import { detectTimezone, energyPatterns, validateHandle, validateTimezone, type FieldCheck } from '../profile/profile.ts';
+import { detectTimezone, energyPatterns, showsProfileForm, validateHandle, validateTimezone, type FieldCheck } from '../profile/profile.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, radius, space, touchTarget } from '../theme/tokens.ts';
@@ -31,11 +31,14 @@ export function ProfileSetupScreen({ navigation, route: nav }: NativeStackScreen
   const key = useRef<IdempotencyKey | null>(null);
 
   useEffect(() => {
+    if (state.kind !== 'ready') return;
+    let live = true;
     provider.getProfile().then((r) => {
-      if (!r.ok || !r.value) return;
+      if (!live || !r.ok || !r.value) return;
       setRank(r.value.rank); setHandle(r.value.handle); setTimezone(r.value.timezone); setEnergy(r.value.energyPattern);
     });
-  }, []);
+    return () => { live = false; };
+  }, [state.kind]);
 
   const handleCheck = validateHandle(handle), tzCheck = validateTimezone(timezone);
   const edit = <T,>(set: (v: T) => void) => (v: T) => { key.current = null; set(v); };
@@ -52,8 +55,9 @@ export function ProfileSetupScreen({ navigation, route: nav }: NativeStackScreen
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       <Text variant="title">Profile setup</Text>
-      {state.kind !== 'ready' ? <StateView state={state} copy={copyFor(nav.name)} onAction={retry} /> : (
+      {!showsProfileForm(state) ? <StateView state={state} copy={copyFor(nav.name)} onAction={retry} /> : (
         <>
+          {state.kind === 'empty' && copyFor(nav.name).empty?.body ? <Text muted>{copyFor(nav.name).empty?.body}</Text> : null}
           <View style={styles.row}>
             <RankAvatar rank={rank} />
             <Text variant="caption" muted style={styles.flex}>Avatar is generated from your rank. No photo needed.</Text>

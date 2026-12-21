@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { createKeyFactory } from "../../apps/mobile/src/api/idempotency.ts";
-import { detectTimezone, rankAvatarSpec, ranks, validateHandle, validateTimezone } from "../../apps/mobile/src/profile/profile.ts";
+import { detectTimezone, rankAvatarSpec, ranks, showsProfileForm, validateHandle, validateTimezone } from "../../apps/mobile/src/profile/profile.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
 import { loadScreen } from "../../apps/mobile/src/screens/load.ts";
 
@@ -51,6 +51,30 @@ test("replay provider loads profile scenarios and saves idempotently while keepi
 
 test("ProfileSetup loader reaches ready, empty, offline and error states", async () => {
   const replay = (scenario) => createReplayProvider({ scenario, sleep: async () => {} });
-  assert.deepEqual((await loadScreen("ProfileSetup", replay("normal"))).data.lines, ["@persia", "Europe/London", "morning"]);
-  for (const s of ["empty", "offline", "error"]) assert.equal((await loadScreen("ProfileSetup", replay(s))).kind, s);
+  const ready = await loadScreen("ProfileSetup", replay("normal"));
+  assert.deepEqual(ready.data.lines, ["@persia", "Europe/London", "morning"]);
+  assert.equal(showsProfileForm(ready), true);
+  const empty = await loadScreen("ProfileSetup", replay("empty"));
+  assert.equal(empty.kind, "empty");
+  assert.equal(showsProfileForm(empty), true);
+  for (const s of ["offline", "error"]) {
+    const state = await loadScreen("ProfileSetup", replay(s));
+    assert.equal(state.kind, s);
+    assert.equal(showsProfileForm(state), false);
+  }
+  assert.equal(showsProfileForm({ kind: "loading" }), false);
+});
+
+test("empty ProfileSetup state allows creating and saving a first profile", async () => {
+  const replay = createReplayProvider({ scenario: "empty", sleep: async () => {} });
+  const state = await loadScreen("ProfileSetup", replay);
+  assert.equal(showsProfileForm(state), true);
+  const handle = validateHandle("first_player");
+  const tz = validateTimezone(detectTimezone());
+  assert.equal(handle.ok && tz.ok, true);
+  const key = createKeyFactory(() => "22222222-2222-4222-8222-222222222222")();
+  const saved = await replay.saveProfile({ handle: handle.value, timezone: tz.value, energyPattern: "morning" }, key);
+  assert.equal(saved.ok, true);
+  assert.equal(saved.value.handle, "first_player");
+  assert.equal(saved.value.rank, "E");
 });
