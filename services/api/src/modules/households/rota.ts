@@ -17,6 +17,8 @@ export type GenerateResult = { created: boolean; assignments: Record<string, str
 export async function generateWeek(d: Deps, a: { householdId: string; weekStart: string; chores?: readonly Chore[] }): Promise<GenerateResult> {
   const chores = a.chores ?? DEFAULT_CHORES;
   return d.db.tx(async (tx) => {
+    const h = await tx.query<{ closed_at: Date | null }>('SELECT closed_at FROM households WHERE id=$1 FOR SHARE', [a.householdId]);
+    if (!h.rows[0] || h.rows[0].closed_at) return { created: false, reason: 'no_members' } as const;
     const members = (await tx.query<{ player_id: string }>('SELECT player_id FROM members WHERE household_id=$1', [a.householdId])).rows.map((r) => r.player_id);
     if (members.length === 0) return { created: false, reason: 'no_members' } as const;
     const weekId = d.newId();
