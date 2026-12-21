@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, resultProofId, verdictLines } from "../../apps/mobile/src/result/verdict.ts";
+import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, verdictLines } from "../../apps/mobile/src/result/verdict.ts";
 import { sealMotion, triggerSealFeedback } from "../../apps/mobile/src/result/seal.ts";
 import { appealStatusLine, inboxLines, topAppealProofId } from "../../apps/mobile/src/result/inbox.ts";
 
@@ -13,6 +13,16 @@ test("the verdict reads plainly, and a pending proof shows only the server's est
   assert.match(verdictLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 45 })[1], /about 45 seconds$/);
   assert.match(verdictLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 61 })[1], /about 2 minutes$/);
   assert.doesNotMatch(verdictLines({ proofId: "p1", status: "pending_verification" }).join(" "), /second|minute/);
+});
+
+test("judging copy shows an ETA only when the server returns estimateSeconds", () => {
+  assert.equal(judgingLoading(), "The Keeper is checking");
+  assert.equal(judgingLoading({ proofId: "p1", status: "pending_verification" }), "The Keeper is checking");
+  assert.equal(judgingLoading({ proofId: "p1", status: "pending_verification", estimateSeconds: 0 }), "The Keeper is checking");
+  assert.equal(judgingLoading({ proofId: "p1", status: "pending_verification", estimateSeconds: 1 }), "The Keeper is checking, about 1 second");
+  assert.equal(judgingLoading({ proofId: "p1", status: "pending_verification", estimateSeconds: 30 }), "The Keeper is checking, about 30 seconds");
+  assert.equal(judgingLoading({ proofId: "p1", status: "pending_verification", estimateSeconds: 61 }), "The Keeper is checking, about 2 minutes");
+  assert.equal(judgingLoading({ proofId: "p1", status: "approved", xpAwarded: 40 }), "The Keeper is checking");
 });
 
 test("only a rejection offers Appeal, and an open appeal is its own designed state", () => {
@@ -37,6 +47,7 @@ test("Continue goes to RankUp only on an approved rank-up, otherwise Home; proof
   assert.equal(nextAfterVerdict(rejected), "Home");
   assert.equal(nextAfterVerdict({ proofId: "p1", status: "pending_verification" }), "Home");
   assert.equal(resolveProofId("proof-9"), "proof-9");
+  assert.equal(resolveProofId(["proof-9", "proof-10"]), "proof-9");
   assert.equal(resolveProofId("  "), resultProofId);
   assert.equal(resolveProofId(undefined), resultProofId);
 });

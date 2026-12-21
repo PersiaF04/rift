@@ -15,10 +15,11 @@ test("the first screen opens on step 1 of onboarding, not a blank or a login", (
   assert.match(first.step, /^Step 1 of \d$/);
 });
 
-test("what is it: real chores with real proof, opened by the Keeper as Rifts", () => {
+test("what is it: a real-life game of real chores and real proof, opened by the Keeper as Rifts", () => {
   const { title, body } = firstScreen();
   assert.match(title, /chores/i);
   assert.match(title, /proof/i);
+  assert.match(body, /\bgame\b/i);
   assert.match(body, /\bKeeper\b/);
   assert.match(body, /\bRifts?\b/);
 });

@@ -1,0 +1,63 @@
+{
+  "spec": "docs/specs/rota-fairness.md",
+  "windowWeeks": 4,
+  "cases": [
+    {
+      "id": "equal-availability-tie-break",
+      "weekIndex": 1,
+      "members": [{ "id": "ali", "availableDays": 7, "history": [] }, { "id": "ben", "availableDays": 7, "history": [] }, { "id": "cora", "availableDays": 7, "history": [] }],
+      "chores": [{ "id": "desk", "effort": 1 }, { "id": "floor", "effort": 2 }, { "id": "bins", "effort": 2 }, { "id": "sink", "effort": 3 }],
+      "expected": { "status": "ok", "roundedTargets": { "ali": 2, "ben": 3, "cora": 3 }, "assignments": { "sink": "ben", "bins": "cora", "floor": "ali", "desk": "cora" }, "loadsAfter": { "ali": 2, "ben": 3, "cora": 3 } }
+    },
+    {
+      "id": "holiday-availability-target",
+      "weekIndex": 2,
+      "members": [
+        { "id": "ali", "availableDays": 7, "history": [{ "week": 1, "load": 4, "availableDays": 7 }] },
+        { "id": "ben", "availableDays": 0, "history": [{ "week": 1, "load": 4, "availableDays": 7 }] },
+        { "id": "cora", "availableDays": 4, "history": [{ "week": 1, "load": 4, "availableDays": 7 }] },
+        { "id": "dan", "availableDays": 7, "history": [{ "week": 1, "load": 4, "availableDays": 7 }] }
+      ],
+      "chores": [{ "id": "bath", "effort": 3 }, { "id": "kitchen", "effort": 3 }, { "id": "bins", "effort": 2 }, { "id": "hall", "effort": 1 }],
+      "expected": { "status": "ok", "roundedTargets": { "ali": 7, "ben": 4, "cora": 6, "dan": 8 }, "assignments": { "bath": "dan", "kitchen": "ali", "bins": "cora", "hall": "dan" }, "loadsAfter": { "ali": 7, "ben": 4, "cora": 6, "dan": 8 } }
+    },
+    {
+      "id": "rolling-window-expiry",
+      "weekIndex": 4,
+      "members": [
+        { "id": "ali", "availableDays": 7, "history": [{ "week": 0, "load": 9, "availableDays": 7 }, { "week": 1, "load": 3, "availableDays": 7 }, { "week": 2, "load": 3, "availableDays": 7 }, { "week": 3, "load": 3, "availableDays": 7 }] },
+        { "id": "ben", "availableDays": 7, "history": [{ "week": 0, "load": 0, "availableDays": 7 }, { "week": 1, "load": 5, "availableDays": 7 }, { "week": 2, "load": 5, "availableDays": 7 }, { "week": 3, "load": 5, "availableDays": 7 }] }
+      ],
+      "chores": [{ "id": "dishes", "effort": 3 }, { "id": "floor", "effort": 3 }],
+      "expected": { "status": "ok", "roundedTargets": { "ali": 15, "ben": 15 }, "assignments": { "dishes": "ali", "floor": "ali" }, "loadsAfter": { "ali": 15, "ben": 15 } }
+    },
+    {
+      "id": "rounding-largest-remainder",
+      "weekIndex": 2,
+      "members": [{ "id": "ali", "availableDays": 7, "history": [] }, { "id": "ben", "availableDays": 7, "history": [] }, { "id": "cora", "availableDays": 7, "history": [] }],
+      "chores": [{ "id": "c1", "effort": 3 }, { "id": "c2", "effort": 3 }, { "id": "c3", "effort": 2 }, { "id": "c4", "effort": 2 }],
+      "expected": { "status": "ok", "roundedTargets": { "ali": 3, "ben": 3, "cora": 4 }, "assignments": { "c1": "cora", "c2": "ali", "c3": "ben", "c4": "ben" }, "loadsAfter": { "ali": 3, "ben": 4, "cora": 3 } }
+    },
+    {
+      "id": "infeasible-no-members",
+      "weekIndex": 0,
+      "members": [],
+      "chores": [{ "id": "bins", "effort": 1 }],
+      "expected": { "status": "infeasible", "reason": "no_members", "assignments": {} }
+    },
+    {
+      "id": "infeasible-all-away",
+      "weekIndex": 0,
+      "members": [{ "id": "ali", "availableDays": 0, "history": [] }, { "id": "ben", "availableDays": 0, "history": [] }],
+      "chores": [{ "id": "bins", "effort": 2 }],
+      "expected": { "status": "infeasible", "reason": "no_available_members", "assignments": {} }
+    },
+    {
+      "id": "infeasible-capacity",
+      "weekIndex": 0,
+      "members": [{ "id": "ali", "availableDays": 3, "maxEffort": 2, "history": [] }, { "id": "ben", "availableDays": 7, "maxEffort": 2, "history": [] }],
+      "chores": [{ "id": "deep-clean", "effort": 3 }, { "id": "bins", "effort": 2 }],
+      "expected": { "status": "infeasible", "reason": "capacity_exceeded", "unassigned": ["deep-clean"], "assignments": {} }
+    }
+  ]
+}
