@@ -47,6 +47,7 @@ export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32, 12: 48 } as const
 export const radius = { none: 0, sm: 2, md: 4, lg: 6 } as const;
 export const border = { thin: 1, thick: 2 } as const;
 export const touchTarget = 44;
+export const rankMarkSize = { sm: touchTarget, md: 56, hero: 112 } as const;
 
 export const motion = {
   duration: { instant: 0, fast: 110, base: 180, slow: 300 },
