@@ -49,13 +49,14 @@ export type ClaimResult =
  */
 export async function claimSlot(d: Deps, a: Actor & { slotId: string; key: string }) {
   return withIdempotency<ClaimResult>(d.db, `rota.claim:${a.playerId}`, a.key, async (tx) => {
-    const s = await tx.query<{ status: string; owner_id: string | null; household_id: string }>(
-      'SELECT s.status, s.owner_id, w.household_id FROM rota_slots s JOIN rota_weeks w ON w.id = s.week_id WHERE s.id=$1 FOR UPDATE OF s',
-      [a.slotId],
-    );
+    const ref = await tx.query<{ household_id: string }>('SELECT w.household_id FROM rota_slots s JOIN rota_weeks w ON w.id = s.week_id WHERE s.id=$1', [a.slotId]);
+    const householdId = ref.rows[0]?.household_id;
+    if (!householdId) return { ok: false, reason: 'not_found' } as const;
+    await tx.query('SELECT 1 FROM households WHERE id=$1 FOR SHARE', [householdId]);
+    const s = await tx.query<{ status: string; owner_id: string | null }>('SELECT status, owner_id FROM rota_slots WHERE id=$1 FOR UPDATE', [a.slotId]);
     const slot = s.rows[0];
     if (!slot) return { ok: false, reason: 'not_found' } as const;
-    const m = await tx.query('SELECT 1 FROM members WHERE household_id=$1 AND player_id=$2', [slot.household_id, a.playerId]);
+    const m = await tx.query('SELECT 1 FROM members WHERE household_id=$1 AND player_id=$2', [householdId, a.playerId]);
     if ((m.rowCount ?? 0) === 0) return { ok: false, reason: 'forbidden' } as const;
     const taken = async () => {
       const by = slot.owner_id ?? (await tx.query<{ player_id: string }>('SELECT player_id FROM claims WHERE slot_id=$1 AND released_at IS NULL', [a.slotId])).rows[0]?.player_id ?? null;
