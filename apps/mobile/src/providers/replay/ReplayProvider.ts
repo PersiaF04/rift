@@ -40,6 +40,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   let household = recordings.household;
   let profile: PlayerProfile | null = scenario === 'empty' ? null : recordings.profile;
   let social = recordings.social;
+  let keeperSettings = recordings.keeperSettings;
   let notificationSettings = recordings.notificationSettings;
   let account = recordings.account;
   const authApplied = new Map<IdempotencyKey, AuthResult>();
@@ -87,6 +88,8 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
         return (social = { ...social, duels: [...social.duels, duel] }), duel;
       });
     },
+    getKeeperSettings: () => reply(() => keeperSettings),
+    saveKeeperSettings: (next, key) => once(key, () => (keeperSettings = { ...next, updatedAt: new Date().toISOString() })),
     getInbox: () => reply(() => (scenario === 'empty' ? [] : recordings.inbox)),
     getNotificationSettings: () => reply(() => notificationSettings),
     saveNotificationSettings: (settings, key) => once(key, () => (notificationSettings = settings)),

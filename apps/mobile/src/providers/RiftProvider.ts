@@ -1,5 +1,5 @@
 import type {
-  AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, Duel, IdempotencyKey, InboxItem, Ledger, LedgerShare,
+  AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, Duel, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare,
   NotificationSettings, PlayerProfile, PlayerStatus, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
   QuestBoard, Rift, SocialBoard, Verdict, Household,
 } from '../api/types.ts';
@@ -27,6 +27,8 @@ export interface RiftProvider {
   shareLedger(ledgerId: string, key: IdempotencyKey): Promise<ApiResult<LedgerShare>>;
   getProfile(): Promise<ApiResult<PlayerProfile | null>>;
   saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
+  getKeeperSettings(): Promise<ApiResult<KeeperSettings>>;
+  saveKeeperSettings(settings: KeeperSettingsInput, key: IdempotencyKey): Promise<ApiResult<KeeperSettings>>;
   getSocial(): Promise<ApiResult<SocialBoard>>;
   challengeDuel(opponentId: string, key: IdempotencyKey): Promise<ApiResult<Duel>>;
   getInbox(): Promise<ApiResult<InboxItem[]>>;
