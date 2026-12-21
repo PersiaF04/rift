@@ -39,7 +39,7 @@ export function ProofCaptureScreen({ navigation, route: nav }: Props) {
     setPhase({ kind: 'loading', progress: 0.5 });
     const res = await sealAndSend({ riftId: defaultRiftId, before: before?.frame ?? null, after: after?.frame ?? null, provider, queue: proofQueue, key: key.current, nonce });
     if (res.ok && !res.queued) { key.current = null; navigation.push('Judging'); return; }
-    setPhase(res.ok || res.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: true });
+    setPhase(res.ok ? { kind: 'offline' } : { kind: 'error', retryable: true });
   };
   const flush = async () => {
     setPhase({ kind: 'loading', progress: 0.5 });
