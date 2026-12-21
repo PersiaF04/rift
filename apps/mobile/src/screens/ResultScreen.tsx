@@ -63,7 +63,6 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">{screen.title}</Text>
       {state.kind === 'ready' ? (
         <>
           <SealStamp status={state.data.status} />
