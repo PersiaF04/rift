@@ -81,6 +81,21 @@ export const en = {
   'route.Invite.title': 'Join the house', 'route.Invite.primary': 'Join house', 'route.Invite.emptyTitle': 'No invite yet', 'route.Invite.emptyBody': 'Ask a housemate to send you their link.', 'route.Invite.loading': 'Checking the invite',
   'route.SpotCheck.title': 'Spot-check', 'route.SpotCheck.primary': 'Confirm', 'route.SpotCheck.emptyTitle': 'Nothing to check', 'route.SpotCheck.emptyBody': 'When a housemate clears a Rift, it shows here for you to confirm.', 'route.SpotCheck.loading': 'Loading spot-checks',
   'route.Gallery.title': 'Component gallery',
+  'welcome.offlinePlay': 'Play the tutorial Rift',
+  'tutorial.progress': 'Tutorial {n} of {m}: {line}',
+  'household.chatLabel': 'The Keeper posts in the house chat',
+  'household.chatFailed': "That didn't save. Try again.",
+  'household.chatOn': 'On. Posting starts once your house chat is linked. Never proof photos.',
+  'household.chatOff': 'Off. Nothing is posted.',
+  'stat.loading': '{name}, loading',
+  'stat.error': "{name} didn't load",
+  'stat.order': 'Order', 'stat.focus': 'Focus', 'stat.vitality': 'Vitality', 'stat.knowledge': 'Knowledge',
+  'gallery.lightTheme': 'Light theme', 'gallery.darkTheme': 'Dark theme',
+  'gallery.defaultType': 'Default type', 'gallery.largeType': 'Large type',
+  'gallery.text': 'Text', 'gallery.button': 'Button', 'gallery.primary': 'Primary', 'gallery.secondary': 'Secondary', 'gallery.disabled': 'Disabled',
+  'gallery.rankBadge': 'Rank badge', 'gallery.statBar': 'Stat bar',
+  'gallery.systemWindow': 'System window (follows the OS reduced-motion setting)',
+  'gallery.specimenBody': 'Clear the desk.', 'gallery.states': 'States',
 } as const satisfies Record<string, string | PluralForms>;
 
 export type MessageKey = keyof typeof en;
