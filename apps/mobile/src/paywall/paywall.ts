@@ -29,14 +29,18 @@ const darkPatterns: readonly [string, RegExp][] = [
   ['confirmshaming', /\b(no thanks,?\s+i|i don'?t want|lose your|give up|stay stuck|miss out)\b/i],
 ];
 
+const namesPrice = (line: string, o: PaywallOffer) => line.includes(o.priceDisplay) && line.includes(o.period);
+const copyChecks: readonly [string, (v: PaywallView, o: PaywallOffer) => boolean][] = [
+  ['priceLine must name price and period', (v, o) => namesPrice(v.priceLine, o)],
+  ['trialTerms must name renewal price and period', (v, o) => namesPrice(v.trialTerms, o)],
+  ['trialTerms must explain how to cancel', (v) => /cancel/i.test(v.trialTerms)],
+  ['trialTerms must name the trial length', (v, o) => o.trialDays <= 0 || v.trialTerms.includes(String(o.trialDays))],
+  ['both free and paid tiers must be listed', (v) => v.freeItems.length > 0 && v.paidItems.length > 0],
+];
+
 // Copy-review gate for E12.R4: returns an empty list only when price, terms and tone pass.
 export function auditPaywallCopy(view: PaywallView, offer: PaywallOffer): string[] {
-  const issues: string[] = [];
-  if (!view.priceLine.includes(offer.priceDisplay) || !view.priceLine.includes(offer.period)) issues.push('priceLine must name price and period');
-  if (!view.trialTerms.includes(offer.priceDisplay) || !view.trialTerms.includes(offer.period)) issues.push('trialTerms must name renewal price and period');
-  if (!/cancel/i.test(view.trialTerms)) issues.push('trialTerms must explain how to cancel');
-  if (offer.trialDays > 0 && !view.trialTerms.includes(String(offer.trialDays))) issues.push('trialTerms must name the trial length');
-  if (!view.freeItems.length || !view.paidItems.length) issues.push('both free and paid tiers must be listed');
+  const issues = copyChecks.filter(([, ok]) => !ok(view, offer)).map(([issue]) => issue);
   const text = [view.headline, view.priceLine, view.trialTerms, view.primaryAction, view.secondaryAction, view.restoreAction].join(' ');
   for (const [label, pattern] of darkPatterns) if (pattern.test(text)) issues.push(`dark pattern: ${label}`);
   return issues;
