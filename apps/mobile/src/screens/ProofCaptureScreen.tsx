@@ -31,7 +31,7 @@ export function ProofCaptureScreen({ navigation, route: nav }: Props) {
   const shoot = async (slot: 'before' | 'after') => {
     const shot = await captureStep(lens);
     if (!shot) return setPhase({ kind: 'error', retryable: true });
-    if (slot === 'before') setBefore(shot); else setAfter(shot);
+    if (slot === 'before') { setBefore(shot); setAfter(null); key.current = null; } else setAfter(shot);
     setPhase({ kind: 'ready', data: null });
   };
   const seal = async () => {
