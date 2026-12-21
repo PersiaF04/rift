@@ -70,7 +70,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
       return once(key, () => {
         const open = duels.find((d) => d.opponentId === friendId && (d.status === 'pending' || d.status === 'active'));
         if (open) return open;
-        const created = { id: `duel-${++sequence}`, opponentId: friend.id, opponentName: friend.name, myXp: 0, opponentXp: 0, endsAt: social.resetsAt, status: 'pending' as const };
+        const created = { id: `duel-replay-${++sequence}`, opponentId: friend.id, opponentName: friend.name, myXp: 0, opponentXp: 0, endsAt: social.resetsAt, status: 'pending' as const };
         duels = [...duels, created];
         return created;
       });

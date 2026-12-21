@@ -57,5 +57,7 @@ test("ReplayProvider getSocial and challengeDuel honour empty, offline, not_foun
   const second = await p.challengeDuel("m-sam", key);
   assert.equal(first.ok && second.ok, true);
   assert.equal(first.value.id, second.value.id);
-  assert.equal((await p.getSocial()).value.duels.filter((d) => d.opponentId === "m-sam").length, 1);
+  const allDuels = (await p.getSocial()).value.duels;
+  assert.equal(allDuels.filter((d) => d.opponentId === "m-sam").length, 1);
+  assert.equal(new Set(allDuels.map((d) => d.id)).size, allDuels.length);
 });
