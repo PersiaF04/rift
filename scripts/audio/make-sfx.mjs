@@ -3,6 +3,9 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { HERO_CUES, renderHero } from './cues-v2.mjs';
+import { SR as SR_V2 } from './dsp.mjs';
+import { encodeWav as encodeStereoWav } from './space.mjs';
 
 export const SAMPLE_RATE = 44100;
 const OUT_DIR = resolve('apps/mobile/assets/sfx'), TARGET_RMS = 0.16, PEAK_CEIL = 0.89;
@@ -127,7 +130,11 @@ export const CUES = {
   ], noises: [[0, 0.02, 0.3, 3600, true, [0.001, 0.006, 0.15, 0.01], 73]] },
 };
 
+// SFX v2 (#470): hero cues render 48 kHz interleaved stereo; the rest stay v1 mono until stage 2.
+export const isV2 = (name) => name in HERO_CUES;
+
 export function synthesiseCue(name) {
+  if (isV2(name)) return renderHero(name);
   const spec = CUES[name];
   const buf = new Float32Array(Math.round(spec.dur * SAMPLE_RATE));
   for (const t of spec.tones) addTone(buf, t);
@@ -140,8 +147,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   let m4a = 0;
   for (const name of Object.keys(CUES)) {
     const wav = join(OUT_DIR, `${name}.wav`);
-    writeFileSync(wav, encodeWav(synthesiseCue(name)));
-    const enc = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', wav, '-c:a', 'aac', '-b:a', '96k', join(OUT_DIR, `${name}.m4a`)]);
+    writeFileSync(wav, isV2(name) ? encodeStereoWav(synthesiseCue(name), SR_V2, 2) : encodeWav(synthesiseCue(name)));
+    const kbps = isV2(name) ? '160k' : '96k';
+    const enc = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', wav, '-c:a', 'aac', '-b:a', kbps, join(OUT_DIR, `${name}.m4a`)]);
     if (enc.status === 0) m4a++;
   }
   console.log(`Generated ${Object.keys(CUES).length} WAV${m4a ? ` + ${m4a} M4A` : ' (WAV only)'} cues in ${OUT_DIR}`);
