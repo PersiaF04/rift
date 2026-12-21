@@ -1,4 +1,5 @@
 import type { EnergyPattern, Rank } from '../api/types.ts';
+import type { ScreenState } from '../states/screenState.ts';
 import { border, colors, type Scheme } from '../theme/tokens.ts';
 import { rankTier, type RankTier } from '../ui/meters.ts';
 
@@ -46,4 +47,8 @@ export function rankAvatarSpec(rank: Rank, scheme: Scheme): RankAvatarSpec {
     borderColor: filled ? c.action : c.border, borderWidth: tier === 'plain' ? border.thin : border.thick,
     label: `Rank ${rank} avatar`,
   };
+}
+
+export function showsProfileForm<T>(state: ScreenState<T>): state is Extract<ScreenState<T>, { kind: 'ready' | 'empty' }> {
+  return state.kind === 'ready' || state.kind === 'empty';
 }
