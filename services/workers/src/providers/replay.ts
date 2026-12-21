@@ -15,7 +15,7 @@ export function createReplayVendors(recordings: ReplayRecording, config: VendorC
       costCents: 1,
       async judge(req) {
         if (!Object.prototype.hasOwnProperty.call(entries, req.proofId)) {
-          throw new Error(`No replay recording for proof "${req.proofId}"`);
+          return { approved: false, confidence: 0, reason: 'missing_recording' };
         }
         return entries[req.proofId];
       },

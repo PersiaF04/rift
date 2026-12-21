@@ -53,12 +53,16 @@ test('lease-safe redelivery after crash: stale worker cannot ack newer claim', a
   assert.equal(rows[0].acked, true);
 });
 
-test('RIFT_PROVIDERS=replay serves recorded responses and unknown provider throws', async () => {
+test('RIFT_PROVIDERS=replay serves recorded responses, misses do not trip breaker, unknown throws', async () => {
   const clock = { t: 1000 }, { queue } = createMemoryJobQueue({ now: () => clock.t, visibilityMs: 5000 });
   const vendors = selectProofProviders('replay', { p1: { approved: true, confidence: 0.91 } });
   const router = createModelRouter({ vendors, confidenceThreshold: 0.8, now: () => clock.t });
   const delivered = [];
-  await queue.enqueue(mkJob({ skipOnDevice: true, onDeviceScore: 0.99 }));
+  for (const id of ['m1', 'm2', 'm3', 'm4']) {
+    await queue.enqueue(mkJob({ id, proofId: id, skipOnDevice: true }));
+    assert.equal((await judgeProof(await queue.claim(), { queue, router, sink: { async deliver(m) { delivered.push(m); } } })).kind, 'pending');
+  }
+  await queue.enqueue(mkJob({ id: 'j-ok', proofId: 'p1', skipOnDevice: true, onDeviceScore: 0.99 }));
   const res = await judgeProof(await queue.claim(), { queue, router, sink: { async deliver(m) { delivered.push(m); } } });
   assert.deepEqual(res, { kind: 'delivered', vendorId: 'replay-vision', approved: true });
   assert.equal(delivered[0].vendorId, 'replay-vision');
