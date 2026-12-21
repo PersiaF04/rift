@@ -18,7 +18,7 @@ type Options = {
 export function createVoiceSession({
   provider, speechIn = unavailableSpeechIn, speechOut = silentSpeechOut, newKey, muted = false, onUpdate,
 }: Options) {
-  let state: VoiceSnapshot = { phase: 'idle', handsBusy: false, accepted: false, recallStep: 0, answers: [], captions: [] };
+  let state: VoiceSnapshot = { phase: 'idle', handsBusy: false, accepted: false, recallStep: 0, answers: [], captions: [] }, stopped = false;
   const keys: { accept?: IdempotencyKey; proof?: IdempotencyKey; appeal?: IdempotencyKey } = {};
   const emit = (patch: Partial<VoiceSnapshot>) => { state = { ...state, ...patch }; onUpdate?.(state); return state; };
   const out = createCaptionedSpeechOut(speechOut, { muted, onCaption: (line) => emit({ captions: [...state.captions, line] }) });
@@ -60,13 +60,12 @@ export function createVoiceSession({
   }
 
   async function proveByRecall() {
-    const rift = state.activeRift;
+    stopped = false; const rift = state.activeRift;
     if (!rift) return say('No active Rift. Say start rift first.', 'empty');
     const questions = recallQuestions(rift), answers: string[] = [];
     for (let i = 0; i < questions.length; i++) {
-      emit({ recallStep: (i + 1) as 1 | 2 }); await say(questions[i]);
-      const heard = await listenOnce();
-      if (heard === null) return state;
+      emit({ recallStep: (i + 1) as 1 | 2 }); await say(questions[i]); if (stopped) return state;
+      const heard = await listenOnce(); if (stopped || heard === null) return state;
       const cmd = parseVoiceCommand(heard, 'ActiveRift');
       if (!heard.trim() || cmd.kind === 'repeat') { i--; continue; }
       if (cmd.kind === 'hands_busy' && !cmd.on) { emit({ handsBusy: false }); return say('Hands-busy mode off.'); }
@@ -93,27 +92,27 @@ export function createVoiceSession({
   }
 
   async function runHandsBusy(maxTurns = 8) {
-    emit({ handsBusy: true }); await startTopRift();
-    if (state.phase !== 'idle') return state;
-    for (let turn = 0; turn < maxTurns && state.handsBusy; turn++) {
+    stopped = false; emit({ handsBusy: true }); await startTopRift();
+    if (stopped || state.phase !== 'idle') return emit({ handsBusy: false });
+    for (let turn = 0; turn < maxTurns && state.handsBusy && !stopped; turn++) {
       const heard = await listenOnce();
-      if (heard === null) break;
+      if (stopped || heard === null) break;
       const route = state.lastVerdict ? 'Result' : state.accepted ? 'ActiveRift' : state.activeRift ? 'RiftWindow' : 'Home';
       const cmd = parseVoiceCommand(heard, route);
       if (cmd.kind === 'stop' || (cmd.kind === 'hands_busy' && !cmd.on)) { emit({ handsBusy: false }); await say('Hands-busy mode off.'); break; }
       if (cmd.kind === 'repeat') { await say(state.captions.at(-1) ?? 'Nothing to repeat.'); continue; }
       if (cmd.kind === 'primary' && route === 'RiftWindow') { await acceptActive(); continue; }
-      if (cmd.kind === 'recall' || (cmd.kind === 'primary' && route === 'ActiveRift')) { await proveByRecall(); if (state.lastVerdict?.status !== 'rejected') break; continue; }
+      if (cmd.kind === 'recall' || (cmd.kind === 'primary' && route === 'ActiveRift')) { await proveByRecall(); if (stopped || state.lastVerdict?.status !== 'rejected') break; continue; }
       if (cmd.kind === 'appeal') { await appealLast(); break; }
       await say(cmd.kind === 'unknown' ? cmd.hint : 'Say accept, recall, or stop.');
     }
-    return state;
+    return emit({ handsBusy: false });
   }
 
   return {
     snapshot: () => state,
     setHandsBusy: (on: boolean) => { emit({ handsBusy: on }); return say(on ? 'Hands-busy mode on.' : 'Hands-busy mode off.'); },
     startTopRift, acceptActive, proveByRecall, appealLast, runHandsBusy,
-    stop() { speechIn.stop(); out.stop(); emit({ handsBusy: false, phase: 'idle' }); },
+    stop() { stopped = true; speechIn.stop(); out.stop(); emit({ handsBusy: false, phase: 'idle' }); },
   };
 }
