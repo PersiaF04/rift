@@ -1,7 +1,7 @@
 export const MODULE = 'learning';
 
 // Public port of the learning module; other modules import only this file.
-export interface Port {}
+export type Port = Record<string, never>;
 
 export { OFFICIAL_PROVIDERS, replayKey, verifyCodingSubmission, createFakeCodingService, createReplayCodingService } from './linked-service.ts';
 export type { LinkedCodingProvider, SubmissionQuery, AcceptedSubmission, SubmissionProofResult, LinkedCodingService } from './linked-service.ts';

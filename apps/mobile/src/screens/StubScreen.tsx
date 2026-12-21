@@ -14,6 +14,16 @@ import { useScreen } from './useScreen.ts';
 
 type Props = NativeStackScreenProps<ParamList, RouteName> & { children?: ReactNode };
 
+function StepHeader({ step, title }: { step: ReturnType<typeof onboardingStep>; title: string }) {
+  return (
+    <>
+      {step ? <Text variant="caption" muted accessibilityLabel={step.label}>{step.label}</Text> : null}
+      <Text variant="title">{step?.heading ?? title}</Text>
+      {step ? <Text muted>{step.body}</Text> : null}
+    </>
+  );
+}
+
 // A designed stub for S1–S11: the real flows replace the body in later issues.
 export function StubScreen({ navigation, route: nav, children }: Props) {
   const { color } = useTheme();
@@ -21,16 +31,15 @@ export function StubScreen({ navigation, route: nav, children }: Props) {
   const step = onboardingStep(nav.name, nav.params?.page);
   const next = destination(nav.name, nav.params);
   const { state, retry } = useScreen(nav.name, nav.params?.state);
+  const ready = state.kind === 'ready';
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      {step ? <Text variant="caption" muted accessibilityLabel={step.label}>{step.label}</Text> : null}
-      <Text variant="title">{step?.heading ?? screen.title}</Text>
-      {step ? <Text muted>{step.body}</Text> : null}
-      {state.kind === 'ready'
+      <StepHeader step={step} title={screen.title} />
+      {ready
         ? state.data.lines.map((line) => <Text key={line}>{line}</Text>)
         : <StateView state={state} copy={copyFor(nav.name)} onAction={retry} />}
-      {state.kind === 'ready' ? children : null}
-      {screen.primary && state.kind === 'ready' ? (
+      {ready ? children : null}
+      {screen.primary && ready ? (
         <Button label={screen.primary.label} disabled={!next}
           onPress={() => next && navigation.push(next.name, next.params)} />
       ) : null}

@@ -1,7 +1,7 @@
 export const MODULE = 'proof';
 
 // Public port of the proof module; other modules import only this file.
-export interface Port {}
+export type Port = Record<string, never>;
 
 export { issueNonce, consumeNonce, createMemoryNonceStore } from './nonce.ts';
 export type { NonceStore, NonceDeps } from './nonce.ts';

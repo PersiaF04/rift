@@ -19,7 +19,7 @@ const tags = (code) => [...code.matchAll(/<([A-Z][\w.]*)/g)].map((m) => {
   let depth = 0, quote = null, i = m.index + m[0].length;
   for (; i < code.length; i++) {
     const c = code[i];
-    if (quote) { if (c === quote) quote = null; } else if (c === "'" || c === '"' || c === "`") quote = c;
+    if (quote) { if (c === quote) quote = null; } else if ("'\"`".includes(c)) quote = c;
     else if (c === "{") depth++; else if (c === "}") depth--; else if (c === ">" && depth === 0) break;
   }
   return { name: m[1], props: code.slice(m.index, i), line: code.slice(0, m.index).split("\n").length };
