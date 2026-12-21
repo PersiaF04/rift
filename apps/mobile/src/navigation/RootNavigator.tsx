@@ -3,8 +3,10 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ComponentType } from 'react';
 
 import { CustomQuestScreen } from '../screens/CustomQuestScreen.tsx';
+import { FriendsScreen } from '../screens/FriendsScreen.tsx';
 import { HomeScreen } from '../screens/HomeScreen.tsx';
 import { HouseholdScreen } from '../screens/HouseholdScreen.tsx';
+import { ProofCaptureScreen } from '../screens/ProofCaptureScreen.tsx';
 import { QuestLibraryScreen } from '../screens/QuestLibraryScreen.tsx';
 import { ResultScreen } from '../screens/ResultScreen.tsx';
 import { StubScreen } from '../screens/StubScreen.tsx';
@@ -16,7 +18,7 @@ import { devScreens, initialParams, linking, type ParamList } from './linking.ts
 import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
-const screens: Partial<Record<RouteName, ComponentType<any>>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen, Home: HomeScreen, Household: HouseholdScreen, QuestLibrary: QuestLibraryScreen, CustomQuest: CustomQuestScreen, Result: ResultScreen };
+const screens: Partial<Record<RouteName, ComponentType<any>>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen, Home: HomeScreen, Household: HouseholdScreen, ProofCapture: ProofCaptureScreen, QuestLibrary: QuestLibraryScreen, CustomQuest: CustomQuestScreen, Result: ResultScreen, Friends: FriendsScreen };
 
 export function RootNavigator() {
   const { scheme, color } = useTheme();

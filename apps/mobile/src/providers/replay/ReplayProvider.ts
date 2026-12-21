@@ -37,6 +37,8 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
 
   let household = recordings.household;
   let profile = recordings.profile;
+  let social = recordings.social;
+  let notificationSettings = recordings.notificationSettings;
   const rifts = scenario === 'empty' ? [] : [...recordings.board.rifts];
   const appeals = new Map<string, string>(); // proof id → its open appeal
   const findRift = (riftId: string) => rifts.find((r) => r.id === riftId) ?? recordings.board.rifts.find((r) => r.id === riftId);
@@ -68,5 +70,19 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
     getProfile: () => reply(() => (scenario === 'empty' ? null : profile)),
     saveProfile: (input, key) => once(key, () => (profile = { ...profile, ...input })),
+    getSocial: () => reply(() => (scenario === 'empty' ? { ...social, friends: [], householdBoard: [], friendsBoard: [], duels: [] } : social)),
+    async challengeDuel(opponentId, key) {
+      const friend = social.friends.find((f) => f.id === opponentId);
+      if (!friend) return reply(() => null).then((r) => (r.ok ? { ok: false as const, error: { kind: 'not_found' as const } } : r));
+      return once(key, () => {
+        const open = social.duels.find((d) => d.opponentId === opponentId && (d.status === 'pending' || d.status === 'active'));
+        if (open) return open;
+        const duel = { duelId: `duel-${++sequence}`, opponentId, opponentName: friend.name, status: 'pending' as const, myXp: 0, opponentXp: 0, endsAt: social.resetsAt };
+        return (social = { ...social, duels: [...social.duels, duel] }), duel;
+      });
+    },
+    getInbox: () => reply(() => (scenario === 'empty' ? [] : recordings.inbox)),
+    getNotificationSettings: () => reply(() => notificationSettings),
+    saveNotificationSettings: (settings, key) => once(key, () => (notificationSettings = settings)),
   };
 }
