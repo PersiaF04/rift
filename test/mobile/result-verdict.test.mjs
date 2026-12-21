@@ -46,6 +46,7 @@ test("Continue goes to RankUp only on an approved rank-up, otherwise Home; proof
   assert.equal(nextAfterVerdict(rejected), "Home");
   assert.equal(nextAfterVerdict({ proofId: "p1", status: "pending_verification" }), "Home");
   assert.equal(resolveProofId("proof-9"), "proof-9");
+  assert.equal(resolveProofId(["proof-9", "proof-10"]), "proof-9");
   assert.equal(resolveProofId("  "), resultProofId);
   assert.equal(resolveProofId(undefined), resultProofId);
 });
