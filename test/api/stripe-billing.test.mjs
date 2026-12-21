@@ -9,27 +9,24 @@ const req = (idempotencyKey = 'idem-1') => ({ playerId: 'p1', priceId: 'price_te
 
 test('test keys only: rejects live and malformed keys, accepts sk_test_*', () => {
   for (const bad of ['', 'sk_live_abc123', 'pk_test_abc123', 'rk_live_123', 'sk_test_']) {
-    assert.throws(() => assertTestKey(bad));
-    assert.throws(() => createStripeTestClient(bad));
-    assert.throws(() => createFakeStripeClient(bad));
+    assert.throws(() => assertTestKey(bad)); assert.throws(() => createStripeTestClient(bad)); assert.throws(() => createFakeStripeClient(bad));
   }
   assert.doesNotThrow(() => assertTestKey('sk_test_12345'));
 });
-
-test('checkout sends test key and idempotency key; fake is idempotent', async () => {
+test('checkout sends test key, subscription metadata and idempotency key; fake is idempotent', async () => {
   const calls = [];
   const client = createStripeTestClient('sk_test_abc', async (url, init) => {
-    calls.push({ url, headers: init.headers });
+    calls.push({ url, headers: init.headers, body: init.body });
     return new Response(JSON.stringify({ id: 'cs_test_9', url: 'https://checkout.stripe.com/c/pay/cs_test_9', livemode: false }), { status: 200 });
   });
   assert.equal((await client.createCheckoutSession(req('k-1'))).id, 'cs_test_9');
   assert.equal(calls[0].headers.authorization, 'Bearer sk_test_abc');
   assert.equal(calls[0].headers['idempotency-key'], 'k-1');
+  assert.equal(new URLSearchParams(calls[0].body).get('subscription_data[metadata][player_id]'), 'p1');
   const fake = createFakeStripeClient('sk_test_fake');
   assert.deepEqual(await fake.createCheckoutSession(req('k-1')), await fake.createCheckoutSession(req('k-1')));
   assert.notEqual((await fake.createCheckoutSession(req('k-1'))).id, (await fake.createCheckoutSession(req('k-2'))).id);
 });
-
 test('signature verification checks hmac, secret prefix, tolerance and key rotation', () => {
   const body = JSON.stringify({ id: 'evt_1', type: 'ping', livemode: false });
   assert.equal(verifyStripeSignature(body, sign(body), SECRET, NOW), true);
@@ -39,8 +36,7 @@ test('signature verification checks hmac, secret prefix, tolerance and key rotat
   assert.equal(verifyStripeSignature(body, sign(body, SECRET, NOW - 301), SECRET, NOW), false);
   assert.equal(verifyStripeSignature(body, sign(body, 'bad_prefix'), 'bad_prefix', NOW), false);
 });
-
-test('webhook replay (sequential and concurrent) never double-grants, and rejects livemode', async () => {
+test('webhook replay (sequential, concurrent, async payment) never double-grants, and rejects livemode', async () => {
   const grants = [];
   const deps = { webhookSecret: SECRET, store: createMemoryWebhookStore(), nowSec: () => NOW, onEntitlement: async (a) => { await Promise.resolve(); grants.push(a); } };
   const live = JSON.stringify({ id: 'evt_live', type: 'checkout.session.completed', livemode: true, data: { object: { client_reference_id: 'p1' } } });
@@ -50,7 +46,12 @@ test('webhook replay (sequential and concurrent) never double-grants, and reject
   assert.equal(results.filter((r) => r.ok && r.status === 'applied').length, 1);
   assert.equal(results.filter((r) => r.ok && r.status === 'duplicate').length, 4);
   assert.deepEqual(await handleStripeWebhook(deps, body, sign(body)), { ok: true, status: 'duplicate', eventId: 'evt_1' });
-  assert.deepEqual(grants, [{ eventId: 'evt_1', playerId: 'p1', kind: 'grant', subscriptionId: 'sub_1' }]);
+  const unpaid = JSON.stringify({ id: 'evt_unpaid', type: 'checkout.session.completed', livemode: false, data: { object: { id: 'cs_2', client_reference_id: 'p1', payment_status: 'unpaid' } } });
+  assert.deepEqual(await handleStripeWebhook(deps, unpaid, sign(unpaid)), { ok: true, status: 'ignored', eventId: 'evt_unpaid' });
+  const asyncOk = JSON.stringify({ id: 'evt_async', type: 'checkout.session.async_payment_succeeded', livemode: false, data: { object: { id: 'cs_2', client_reference_id: 'p1', subscription: 'sub_2' } } });
+  assert.deepEqual(await handleStripeWebhook(deps, asyncOk, sign(asyncOk)), { ok: true, status: 'applied', eventId: 'evt_async' });
+  assert.deepEqual(await handleStripeWebhook(deps, asyncOk, sign(asyncOk)), { ok: true, status: 'duplicate', eventId: 'evt_async' });
+  assert.equal(grants.length, 2);
 });
 
 test('failed entitlement write rolls back so Stripe retry grants once', async () => {

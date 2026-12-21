@@ -51,7 +51,7 @@ export async function handleStripeWebhook(deps: WebhookDeps, rawBody: string, si
   if (!event.id || !event.type) return { ok: false, reason: 'invalid_payload' };
   if (event.livemode !== false) return { ok: false, reason: 'live_mode_rejected' };
   const obj = event.data?.object, playerId = obj?.client_reference_id ?? obj?.metadata?.player_id;
-  const kind = event.type === 'checkout.session.completed' && obj?.payment_status !== 'unpaid' ? 'grant'
+  const kind = (event.type === 'checkout.session.completed' && obj?.payment_status !== 'unpaid') || event.type === 'checkout.session.async_payment_succeeded' ? 'grant'
     : event.type === 'customer.subscription.deleted' ? 'revoke' : null;
   if (!kind || !playerId) return { ok: true, status: 'ignored', eventId: event.id };
   const subscriptionId = typeof obj?.subscription === 'string' ? obj.subscription : (obj?.id ?? null);
