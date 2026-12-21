@@ -7,7 +7,7 @@ export function DomainView({ profile, origin = "https://rift.game" }: { profile:
   const shareUrl = buildShareUrl(origin, profile.kind, profile.slug);
 
   return (
-    <main className="stack">
+    <div className="stack">
       <header className="panel stack-sm">
         <div className="row">
           <div>
@@ -35,7 +35,7 @@ export function DomainView({ profile, origin = "https://rift.game" }: { profile:
           <ul className="list">
             {STAT_ORDER.map((stat) => (
               <li key={stat} className="stack-sm">
-                <div className="row"><span>{stat[0].toUpperCase() + stat.slice(1)}</span><span>{profile.stats[stat]} / 10</span></div>
+                <div className="row"><span>{stat.charAt(0).toUpperCase() + stat.slice(1)}</span><span>{profile.stats[stat]} / 10</span></div>
                 <div className="bar" aria-hidden="true"><div className="bar-fill" style={{ width: `${Math.min(100, profile.stats[stat] * 10)}%` }} /></div>
               </li>
             ))}
@@ -63,6 +63,6 @@ export function DomainView({ profile, origin = "https://rift.game" }: { profile:
           ))}
         </ul>
       </section>
-    </main>
+    </div>
   );
 }

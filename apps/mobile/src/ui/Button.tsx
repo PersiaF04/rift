@@ -1,5 +1,7 @@
 import { Pressable, StyleSheet } from 'react-native';
 
+import type { SfxCue } from '../sound/sfx.ts';
+import { useSfx } from '../sound/useSfx.ts';
 import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Text } from './Text.tsx';
@@ -39,6 +41,15 @@ export function Button({ label, onPress, hint, variant = 'primary', disabled = f
       </Text>
     </Pressable>
   );
+}
+
+export function PrimaryButton({ label, onPress, sfx = 'button-tap', ...rest }: Omit<Props, 'variant'> & { sfx?: SfxCue | null }) {
+  const { play } = useSfx();
+  return <Button {...rest} label={label} variant="primary" onPress={() => { if (sfx) play(sfx, { userGesture: true }); onPress(); }} />;
+}
+
+export function GhostButton(props: Omit<Props, 'variant'>) {
+  return <Button {...props} variant="secondary" />;
 }
 
 const styles = StyleSheet.create({

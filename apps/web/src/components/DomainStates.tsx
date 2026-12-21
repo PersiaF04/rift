@@ -9,7 +9,7 @@ export function DomainStateView({ state, retryHref = "/" }: { state: Exclude<Dom
 
   if (state.kind === "loading") {
     return (
-      <main className="stack" aria-busy="true">
+      <div className="stack" aria-busy="true">
         <section className="panel stack-sm" role="status" aria-live="polite">
           <h1>{copy.title}</h1>
           <p className="muted">{copy.body}</p>
@@ -17,17 +17,17 @@ export function DomainStateView({ state, retryHref = "/" }: { state: Exclude<Dom
           <div className="skeleton" style={{ width: "100%" }} aria-hidden="true" />
           <div className="skeleton" style={{ width: "80%" }} aria-hidden="true" />
         </section>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="stack">
+    <div className="stack">
       <section className="panel stack" role={copy.role}>
         <h1>{copy.title}</h1>
         <p className="muted">{copy.body}</p>
         <Link className="btn primary" href={isRetry ? retryHref : "/"}>{action}</Link>
       </section>
-    </main>
+    </div>
   );
 }
