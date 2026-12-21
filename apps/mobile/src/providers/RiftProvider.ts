@@ -3,6 +3,7 @@ import type {
   ProofNonce, ProofReceipt, ProofSubmission, QuestBoard, Rift, SocialBoard, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
+import type { DataExportReceipt, DeleteReceipt, PrivacySummary } from '../privacy/data.ts';
 
 // Everything the app asks of the backend goes through this port. Implementations:
 // `replay` (recorded responses, no backend; RIFT_PROVIDERS=replay) and, later, `http`.
@@ -30,4 +31,8 @@ export interface RiftProvider {
   saveNotificationSettings(settings: NotificationSettings, key: IdempotencyKey): Promise<ApiResult<NotificationSettings>>;
   getAccount(): Promise<ApiResult<AccountSession>>;
   authenticate(req: AuthRequest, key: IdempotencyKey): Promise<AuthResult>;
+  // S24 (E14.R2): what RIFT holds, a JSON + images export, and a 30-day hard delete. Satisfies `PrivacyActions`.
+  getPrivacySummary(): Promise<ApiResult<PrivacySummary>>;
+  exportData(key: IdempotencyKey): Promise<ApiResult<DataExportReceipt>>;
+  deleteAccount(key: IdempotencyKey): Promise<ApiResult<DeleteReceipt>>;
 }
