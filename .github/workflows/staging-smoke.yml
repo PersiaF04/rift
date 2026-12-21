@@ -1,0 +1,29 @@
+# Post-deploy smoke test against Fly.io staging (#365, slice 5); skips cleanly only when staging env/secrets are absent.
+name: Staging smoke
+on:
+  workflow_call:
+    inputs:
+      staging_url: { description: Staging API base URL, type: string, required: false }
+  workflow_dispatch:
+    inputs:
+      staging_url: { description: Staging API base URL override, type: string, required: false }
+permissions:
+  contents: read
+concurrency:
+  group: staging-smoke-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: staging
+    env:
+      STAGING_API_URL: ${{ inputs.staging_url || vars.STAGING_API_URL }}
+      STAGING_ENV_READY: ${{ secrets.FLY_API_TOKEN != '' && 'true' || 'false' }}
+      STAGING_SMOKE_TOKEN: ${{ secrets.STAGING_SMOKE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Run post-deploy staging smoke journey
+        run: node scripts/ci/staging-smoke.mjs
