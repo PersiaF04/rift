@@ -9,7 +9,7 @@ const k = () => randomUUID();
 
 async function player(db, handle) {
   const id = randomUUID();
-  await db.query('INSERT INTO players (id, handle) VALUES ($1,$2)', [id, `${handle}-${id}`]);
+  await db.query("INSERT INTO players (id, status, created_at) VALUES ($1, 'anonymous', now())", [id]);
   return id;
 }
 
