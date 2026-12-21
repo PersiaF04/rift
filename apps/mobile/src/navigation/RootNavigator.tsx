@@ -2,6 +2,7 @@ import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { ComponentType } from 'react';
 
+import { CustomQuestScreen } from '../screens/CustomQuestScreen.tsx';
 import { FriendsScreen } from '../screens/FriendsScreen.tsx';
 import { HomeScreen } from '../screens/HomeScreen.tsx';
 import { HouseholdScreen } from '../screens/HouseholdScreen.tsx';
@@ -22,7 +23,7 @@ import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
 type ScreenComponent = ComponentType<NativeStackScreenProps<ParamList, RouteName>>;
-const screens: Partial<Record<RouteName, ScreenComponent>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen as ScreenComponent, Home: HomeScreen as ScreenComponent, RiftWindow: RiftWindowScreen, RankUp: RankUpScreen, Household: HouseholdScreen, ProofCapture: ProofCaptureScreen as ScreenComponent, QuestLibrary: QuestLibraryScreen as ScreenComponent, Result: ResultScreen, Friends: FriendsScreen as ScreenComponent, ProfileSetup: ProfileSetupScreen as ScreenComponent, Status: StatusScreen, Privacy: PrivacyRoute };
+const screens: Partial<Record<RouteName, ScreenComponent>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen as ScreenComponent, Home: HomeScreen as ScreenComponent, RiftWindow: RiftWindowScreen, RankUp: RankUpScreen, Household: HouseholdScreen, ProofCapture: ProofCaptureScreen as ScreenComponent, QuestLibrary: QuestLibraryScreen as ScreenComponent, CustomQuest: CustomQuestScreen as ScreenComponent, Result: ResultScreen, Friends: FriendsScreen as ScreenComponent, ProfileSetup: ProfileSetupScreen as ScreenComponent, Status: StatusScreen, Privacy: PrivacyRoute };
 
 export function RootNavigator() {
   const { scheme, color } = useTheme();
