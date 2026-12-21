@@ -3,10 +3,9 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "RIFT — Account",
-  description: "Manage your RIFT account, subscription, and data rights.",
+  title: "RIFT",
+  description: "View a RIFT Domain and manage your account, subscription, and data rights.",
 };
-
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">

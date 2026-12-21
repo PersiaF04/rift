@@ -10,7 +10,7 @@ const mk = (opts = {}) => {
   const mem = createMemoryIntakeStore();
   let seq = 0;
   const deps = {
-    intake: mem.store, nonces, verifier: opts.verifier ?? createFakeVerifier(),
+    intake: mem.store, nonces, verifier: opts.verifier ?? createFakeVerifier(), attestationMode: 'replay',
     rateLimiter: createMemoryRateLimiter({ limit: opts.limit ?? 10, windowMs: 60_000, now: () => clock.t }),
     now: () => clock.t, newId: () => `id-${++seq}`,
   };
