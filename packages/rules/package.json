@@ -6,6 +6,6 @@
   "main": "src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=**/rules/src/rank.ts --test-coverage-branches=100 --test-coverage-lines=100 \"../../test/rules/*.test.mjs\""
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=**/rules/src/rank.ts --test-coverage-include=**/rules/src/trial.ts --test-coverage-branches=100 --test-coverage-lines=100 \"../../test/rules/*.test.mjs\""
   }
 }
