@@ -5,14 +5,14 @@ import { useTheme } from '../theme/useTheme.ts';
 import { statMeter } from './meters.ts';
 import { Text } from './Text.tsx';
 
-type Props = { name: string; value?: number; max: number; status?: 'loading' | 'error'; compact?: boolean };
+type Props = { name: string; value?: number; max: number; status?: 'loading' | 'error'; compact?: boolean; accessibilityLabel?: string };
 
-export function StatBar({ name, value, max, status, compact = false }: Props) {
+export function StatBar({ name, value, max, status, compact = false, accessibilityLabel }: Props) {
   const { color } = useTheme();
   const meter = statMeter(name, value, max);
   const label = status === 'loading' ? `${name}, loading` : status === 'error' ? `${name} didn't load` : meter.label;
   return (
-    <View accessible accessibilityLabel={label} style={styles.root}>
+    <View accessible accessibilityLabel={accessibilityLabel ?? label} style={styles.root}>
       {compact ? null : <Text variant="label">{label}</Text>}
       {meter.fraction !== null && !status ? (
         <View style={[styles.track, { borderColor: color.border }]}>
