@@ -41,6 +41,14 @@ export function Button({ label, onPress, hint, variant = 'primary', disabled = f
   );
 }
 
+export function PrimaryButton(props: Omit<Props, 'variant'>) {
+  return <Button {...props} variant="primary" />;
+}
+
+export function GhostButton(props: Omit<Props, 'variant'>) {
+  return <Button {...props} variant="secondary" />;
+}
+
 const styles = StyleSheet.create({
   base: {
     minHeight: touchTarget,

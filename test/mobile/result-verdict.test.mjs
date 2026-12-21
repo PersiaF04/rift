@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { afterSend, appealView, initialAppeal, judgingLoading, verdictLines } from "../../apps/mobile/src/result/verdict.ts";
+import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, verdictLines } from "../../apps/mobile/src/result/verdict.ts";
+import { sealMotion, triggerSealFeedback } from "../../apps/mobile/src/result/seal.ts";
 
 const rejected = { proofId: "p1", status: "rejected", reason: "Wrong desk.", appealable: true };
 
@@ -37,4 +38,29 @@ test("sending is busy, a receipt replaces the button, and a failed send can be r
   assert.equal(open.action, undefined);
   assert.match(appealView(afterSend({ ok: false, error: { kind: "offline" } })).note, /offline/);
   assert.equal(appealView(afterSend({ ok: false, error: { kind: "unavailable" } })).action, "Try again");
+});
+
+test("Continue goes to RankUp only on an approved rank-up, otherwise Home; proofId falls back to replay", () => {
+  assert.equal(nextAfterVerdict({ proofId: "p1", status: "approved", xpAwarded: 40, rankUp: "D" }), "RankUp");
+  assert.equal(nextAfterVerdict({ proofId: "p1", status: "approved", xpAwarded: 40 }), "Home");
+  assert.equal(nextAfterVerdict(rejected), "Home");
+  assert.equal(nextAfterVerdict({ proofId: "p1", status: "pending_verification" }), "Home");
+  assert.equal(resolveProofId("proof-9"), "proof-9");
+  assert.equal(resolveProofId(["proof-9", "proof-10"]), "proof-9");
+  assert.equal(resolveProofId("  "), resultProofId);
+  assert.equal(resolveProofId(undefined), resultProofId);
+});
+
+test("the Seal signature moment stamps only approved proofs, with a reduced-motion version and mute-aware feedback", () => {
+  const full = sealMotion("approved", false);
+  const reduced = sealMotion("approved", true);
+  assert.ok(full.from.scale > 1 && full.from.translateY < 0 && full.to.scale === 1);
+  assert.equal(reduced.from.scale, 1);
+  assert.equal(reduced.from.translateY, 0);
+  assert.equal(sealMotion("rejected", false), null);
+  assert.equal(sealMotion("pending_verification", false), null);
+  const cues = [];
+  triggerSealFeedback({ sound: { play: (c) => cues.push(`s:${c}`) }, haptics: { impact: (c) => cues.push(`h:${c}`) } });
+  triggerSealFeedback({ sound: { play: (c) => cues.push(`s:${c}`) }, haptics: { impact: (c) => cues.push(`h:${c}`) }, muted: true });
+  assert.deepEqual(cues, ["s:seal.stamp", "h:seal.stamp", "h:seal.stamp"]);
 });
