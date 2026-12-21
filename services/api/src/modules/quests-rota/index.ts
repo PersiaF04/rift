@@ -8,3 +8,6 @@ export type { Room, Cadence, Chore, RotaChore, CatalogueFs } from './catalogue.t
 
 export { TASK_TYPES, PROOF_KINDS, MAX_TITLE_LENGTH, createVerificationGate, allowedProofKinds, validateCustomQuest, createMemoryCustomQuestStore, createCustomQuest } from './custom-quests.ts';
 export type { VerificationGate, CustomQuestErrorReason, CreateCustomQuestInput, CustomQuest, ValidationResult, CustomQuestStore, CustomQuestDeps, CreateCustomQuestResult } from './custom-quests.ts';
+
+export { suggestRifts } from './suggestions.ts';
+export type { SuggestionStore } from './suggestions.ts';
