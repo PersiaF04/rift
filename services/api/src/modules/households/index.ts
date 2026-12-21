@@ -9,3 +9,5 @@ export { DEFAULT_SAMPLE_RATE, assertSampleRate, createMemorySpotCheckStore, conf
 export type { HouseholdRole, HouseholdMember, SpotCheckStatus, SpotCheckDecision, SpotCheckRecord, DecideSpotCheckResult, SpotCheckStore, SpotCheckDeps } from './spot-checks.ts';
 export { createMemoryDisputeStore } from './dispute-store.ts';
 export type { DisputeOutcome, DisputeStatus, DisputeEvidence, DisputeLogAction, DisputeLogEntry, DisputeRecord, DisputeStore } from './dispute-store.ts';
+export { raiseDispute, addDisputeEvidence, voteOnDispute, decideDisputeAsLead, getDisputeLog } from './disputes.ts';
+export type { DisputeDeps } from './disputes.ts';
