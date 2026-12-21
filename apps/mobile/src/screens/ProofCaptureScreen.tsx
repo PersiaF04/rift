@@ -9,11 +9,13 @@ import { captureStep, captureSummary, flushQueue, sealAndSend, type CapturedFram
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor } from '../navigation/routes.ts';
 import { lens, proofQueue, provider } from '../providers/index.ts';
+import { useSfx } from '../sound/useSfx.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
 import { space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
-import { Button } from '../ui/Button.tsx';
+import { GhostButton, PrimaryButton } from '../ui/Button.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
@@ -23,6 +25,7 @@ const newKey = createKeyFactory(randomUUID), defaultRiftId = 'rift-desk';
 // S6: before/after capture wired to on-device redaction, sealProof/submitProof and the offline queue.
 export function ProofCaptureScreen({ navigation, route: nav }: Props) {
   const { color } = useTheme();
+  const { play } = useSfx();
   const [before, setBefore] = useState<CapturedFrame | null>(null), [after, setAfter] = useState<CapturedFrame | null>(null);
   const [nonce, setNonce] = useState<ProofNonce | undefined>(), [phase, setPhase] = useState<ScreenState<null>>({ kind: 'ready', data: null });
   const key = useRef<IdempotencyKey | null>(null);
@@ -38,7 +41,8 @@ export function ProofCaptureScreen({ navigation, route: nav }: Props) {
     key.current ??= newKey();
     setPhase({ kind: 'loading', progress: 0.5 });
     const res = await sealAndSend({ riftId: defaultRiftId, before: before?.frame ?? null, after: after?.frame ?? null, provider, queue: proofQueue, key: key.current, nonce });
-    if (res.ok && !res.queued) { key.current = null; navigation.push('Judging'); return; }
+    if (res.ok && !res.queued) { play('proof-accepted'); key.current = null; navigation.push('Judging'); return; }
+    if (!res.ok) play('proof-rejected');
     setPhase(res.ok ? { kind: 'offline' } : { kind: 'error', retryable: true });
   };
   const flush = async () => {
@@ -51,21 +55,22 @@ export function ProofCaptureScreen({ navigation, route: nav }: Props) {
   const view = previewState(nav.params?.state) ?? phase;
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Before and after</Text>
-      {view.kind !== 'ready' ? (
-        <>
-          <StateView state={view} copy={copyFor('ProofCapture')} onAction={() => setPhase({ kind: 'ready', data: null })} />
-          {view.kind === 'offline' && proofQueue.list().length > 0 ? <Button label="Send queued proof" variant="secondary" onPress={flush} /> : null}
-        </>
-      ) : (
-        <>
-          <Text muted>{captureSummary(before, 'Before')}</Text>
-          <Button label={before ? 'Retake before' : 'Capture before'} variant="secondary" onPress={() => shoot('before')} />
-          <Text muted>{captureSummary(after, 'After')}</Text>
-          <Button label={after ? 'Retake after' : 'Capture after'} variant="secondary" onPress={() => shoot('after')} />
-          <Button label="Seal proof" disabled={!before || !after} onPress={seal} />
-        </>
-      )}
+      <SystemPanel kicker="S6 // PROOF CAPTURE" title="Before and after" accent={view.kind === 'ready'}>
+        {view.kind !== 'ready' ? (
+          <>
+            <StateView state={view} copy={copyFor('ProofCapture')} onAction={() => setPhase({ kind: 'ready', data: null })} />
+            {view.kind === 'offline' && proofQueue.list().length > 0 ? <GhostButton label="Send queued proof" onPress={flush} /> : null}
+          </>
+        ) : (
+          <>
+            <Text muted>{captureSummary(before, 'Before')}</Text>
+            <GhostButton label={before ? 'Retake before' : 'Capture before'} onPress={() => shoot('before')} />
+            <Text muted>{captureSummary(after, 'After')}</Text>
+            <GhostButton label={after ? 'Retake after' : 'Capture after'} onPress={() => shoot('after')} />
+            <PrimaryButton label="Seal proof" disabled={!before || !after} onPress={seal} />
+          </>
+        )}
+      </SystemPanel>
     </ScrollView>
   );
 }

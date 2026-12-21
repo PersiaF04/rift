@@ -1,16 +1,20 @@
 export const MODULE = 'proof';
 
 // Public port of the proof module; other modules import only this file.
-export interface Port {}
+export type Port = Record<string, never>;
 
-export { issueNonce, consumeNonce, createMemoryNonceStore } from './nonce.ts';
-export type { NonceStore, NonceDeps } from './nonce.ts';
-export { createFakeVerifier } from './attestation.ts';
-export type { AttestationVerifier, AttestationResult } from './attestation.ts';
+export { issueNonce, consumeNonce, pruneNonces, createMemoryNonceStore, NonceLimitError, DEFAULT_MAX_ACTIVE_NONCES } from './nonce.ts';
+export type { NonceStore, NonceDeps, CappedInsert } from './nonce.ts';
+export { createFakeVerifier, attestationModeFromEnv, clientDataHash, checkAttestation } from './attestation.ts';
+export type { AttestationVerifier, AttestationResult, AttestationMode, AttestationBinding } from './attestation.ts';
 export { createMemoryRateLimiter } from './rate-limit.ts';
 export type { RateLimiter, RateLimitResult } from './rate-limit.ts';
 export { submitProof, createMemoryIntakeStore } from './submit.ts';
+export { createPgProofIntake } from './pg-intake.ts';
 export type { ProofIntakeStore, SubmitDeps, SubmitResult, SubmitError, OutboxRow } from './submit.ts';
 export type { ProofNonce, Attestation, ProofReceipt, ProofStatus, ProofSubmission, ProofRecord, JudgeJob, AppealReceipt } from './types.ts';
+export { LINKED_SERVICE_PROVIDERS, MIN_RECALL_PROMPTS, PROOF_STRENGTH_FACTOR, strengthFactorFor, effectiveXpForKind, validateNonCameraSubmission } from './kinds.ts';
+export type { NonCameraProofKind, LinkedServiceProvider, LinkedServiceProof, HousemateTapProof, SpokenRecallProof, NonCameraProofInput, NonCameraSubmission, NonCameraProofReceipt, ValidationResult } from './kinds.ts';
 export { canTransition, createMemoryAppealStore, raiseAppeal, queueAppeals, decideAppeal, explainAppeal } from './appeals.ts';
 export type { AppealRoute, AppealStatus, AppealOutcome, AppealProof, AppealRecord, XpAward, QueueFilter, RaiseResult, DecideResult, AppealExplanation, AppealStore, AppealDeps } from './appeals.ts';
+export { createPgAppealStore, APPEAL_DECIDE_ISOLATION } from './appeal-store-pg.ts';
