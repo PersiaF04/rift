@@ -10,6 +10,9 @@ const replay = (scenario, recordings) => createReplayProvider({ scenario, record
 
 test("the welcome flow walks its steps; finishing or skipping lands in the tutorial Rift", () => {
   assert.deepEqual(welcomeNext("Welcome", 1), { name: "Welcome", params: { page: 2 } });
+  assert.deepEqual(welcomeNext("Welcome", undefined), { name: "Welcome", params: { page: 2 } });
+  assert.deepEqual(welcomeNext("Welcome", Number.NaN), { name: "Welcome", params: { page: 2 } });
+  assert.equal(welcomeNext("Welcome", 99), undefined);
   assert.deepEqual(welcomeNext("Welcome", 2), { name: "CameraPriming", params: undefined });
   assert.deepEqual(welcomeNext("CameraPriming"), skipTarget);
   assert.equal(welcomeNext("Home"), undefined);

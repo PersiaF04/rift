@@ -1,72 +1,107 @@
-import { test } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID, randomBytes } from 'node:crypto';
-import { freshDb, skip } from './helper.mjs';
-import {
-  createHousehold, createInvite, revokeInvite, joinHousehold, leaveHousehold,
-} from '../../services/api/src/modules/households/index.ts';
+import { MIN_INVITE_TOKEN_CHARS, assertStrongInviteToken, createMemoryHouseholdStore, createInvite, revokeInvite, joinByInvite, setRole, leaveHousehold } from '../../services/api/src/modules/households/index.ts';
 
-const T0 = Date.UTC(2026, 0, 5);
-const k = () => randomUUID();
+const mk = (turns = []) => {
+  const clock = { t: 1_000_000 };
+  const store = createMemoryHouseholdStore(turns);
+  return { clock, store, deps: { store, now: () => clock.t, ttlMs: 1000 } };
+};
 
-async function player(db, handle) {
-  const id = randomUUID();
-  await db.query('INSERT INTO players (id, handle) VALUES ($1,$2)', [id, `${handle}-${id}`]);
-  return id;
-}
-
-async function house(t, n) {
-  const clock = { t: T0 };
-  const d = { db: t.db, now: () => new Date(clock.t), newId: randomUUID, newToken: () => randomBytes(16).toString('base64url') };
-  const ps = [];
-  for (let i = 0; i < n; i++) ps.push(await player(t.db, `p${i}`));
-  const { response: { householdId } } = await createHousehold(d, { playerId: ps[0], name: 'Flat', key: k() });
-  for (const p of ps.slice(1)) {
-    const inv = await createInvite(d, { playerId: ps[0], householdId });
-    assert.equal((await joinHousehold(d, { playerId: p, token: inv.token, key: k() })).response.ok, true);
-    clock.t += 1000;
-  }
-  return { d, clock, ps, householdId };
-}
-
-test('invite: expiring, hashed, same error for unknown/expired/revoked, concurrent retry joins once', { skip }, async () => {
-  const t = await freshDb();
-  try {
-    const { d, clock, ps, householdId } = await house(t, 1);
-    const [b, c] = [await player(t.db, 'b'), await player(t.db, 'c')];
-    const inv = await createInvite(d, { playerId: ps[0], householdId, ttlMs: 1000, maxUses: 2 });
-    assert.equal((await t.db.query('SELECT token_hash FROM invites')).rows[0].token_hash.includes(inv.token), false);
-    const key = k();
-    const [r1, r2] = await Promise.all([
-      joinHousehold(d, { playerId: b, token: inv.token, key }),
-      joinHousehold(d, { playerId: b, token: inv.token, key }),
-    ]);
-    assert.deepEqual([r1.replayed, r2.replayed].sort(), [false, true]);
-    assert.equal((await t.db.query('SELECT 1 FROM members WHERE player_id=$1', [b])).rowCount, 1);
-    assert.equal((await t.db.query('SELECT uses FROM invites')).rows[0].uses, 1);
-    clock.t += 1000;
-    const bad = { ok: false, reason: 'invalid_invite' };
-    assert.deepEqual((await joinHousehold(d, { playerId: c, token: inv.token, key: k() })).response, bad);
-    assert.deepEqual((await joinHousehold(d, { playerId: b, token: inv.token, key: k() })).response, bad);
-    assert.deepEqual((await joinHousehold(d, { playerId: c, token: 'nope', key: k() })).response, bad);
-    const inv2 = await createInvite(d, { playerId: ps[0], householdId });
-    assert.equal(await revokeInvite(d, { playerId: ps[0], householdId, token: inv2.token }), true);
-    assert.deepEqual((await joinHousehold(d, { playerId: c, token: inv2.token, key: k() })).response, bad);
-    assert.equal((await createInvite(d, { playerId: b, householdId })).ok, false);
-  } finally { await t.done(); }
+test('lead creates single-household invite with link and QR; member joins once', async () => {
+  const { store, deps } = mk();
+  await store.createHousehold('h1', 'p1');
+  await store.createHousehold('h2', 'p9');
+  const res = await createInvite(deps, 'h1', 'p1');
+  assert.equal(res.ok, true);
+  assert.equal(res.invite.link, `https://rift.app/invite/${res.invite.token}`);
+  assert.equal(res.invite.qrPayload, `rift://invite/${res.invite.token}`);
+  assert.deepEqual(await joinByInvite(deps, 'p2', res.invite.token), { ok: true, householdId: 'h1', role: 'member' });
+  assert.equal(await store.getRole('h2', 'p2'), null);
+  assert.deepEqual(await joinByInvite(deps, 'p2', res.invite.token), { ok: false, reason: 'already_member' });
+  assert.deepEqual(await joinByInvite(deps, 'p3', 'unknown'), { ok: false, reason: 'not_found' });
+  assert.deepEqual(await createInvite(deps, 'h1', 'p2'), { ok: false, reason: 'forbidden' });
 });
 
-test('leave: lead hands over to longest-standing member and last member closes the house', { skip }, async () => {
-  const t = await freshDb();
-  try {
-    const { d, ps, householdId } = await house(t, 3);
-    await leaveHousehold(d, { playerId: ps[0], householdId, key: k() });
-    const roles = (await t.db.query('SELECT player_id, role FROM members WHERE household_id=$1', [householdId])).rows;
-    assert.equal(roles.find((r) => r.role === 'lead').player_id, ps[1]);
-    assert.deepEqual((await leaveHousehold(d, { playerId: ps[0], householdId, key: k() })).response, { ok: false, reason: 'not_member' });
-    await leaveHousehold(d, { playerId: ps[1], householdId, key: k() });
-    const last = await leaveHousehold(d, { playerId: ps[2], householdId, key: k() });
-    assert.deepEqual(last.response, { ok: true, closed: true });
-    assert.notEqual((await t.db.query('SELECT closed_at FROM households')).rows[0].closed_at, null);
-  } finally { await t.done(); }
+test('expired invite link is rejected', async () => {
+  const { store, deps, clock } = mk();
+  await store.createHousehold('h1', 'p1');
+  const res = await createInvite(deps, 'h1', 'p1');
+  clock.t += 1000;
+  assert.deepEqual(await joinByInvite(deps, 'p2', res.invite.token), { ok: false, reason: 'expired' });
+});
+
+test('revoked invite link is rejected and scoped to household lead', async () => {
+  const { store, deps } = mk();
+  await store.createHousehold('h1', 'p1');
+  await store.createHousehold('h2', 'p9');
+  const res = await createInvite(deps, 'h1', 'p1');
+  await joinByInvite(deps, 'p2', res.invite.token);
+  assert.deepEqual(await revokeInvite(deps, 'h1', 'p2', res.invite.token), { ok: false, reason: 'forbidden' });
+  assert.deepEqual(await revokeInvite(deps, 'h2', 'p9', res.invite.token), { ok: false, reason: 'not_found' });
+  assert.deepEqual(await revokeInvite(deps, 'h1', 'p1', res.invite.token), { ok: true });
+  assert.deepEqual(await joinByInvite(deps, 'p3', res.invite.token), { ok: false, reason: 'revoked' });
+});
+
+test('last lead cannot leave or demote without handing over', async () => {
+  const { store, deps } = mk([{ id: 't1', householdId: 'h1', assigneeId: 'p1', status: 'open' }]);
+  await store.createHousehold('h1', 'p1');
+  const inv = await createInvite(deps, 'h1', 'p1');
+  await joinByInvite(deps, 'p2', inv.invite.token);
+  assert.deepEqual(await leaveHousehold(deps, 'h1', 'p1'), { ok: false, reason: 'last_lead' });
+  assert.deepEqual(await setRole(deps, 'h1', 'p1', 'p1', 'member'), { ok: false, reason: 'last_lead' });
+  assert.deepEqual(await setRole(deps, 'h1', 'p2', 'p2', 'lead'), { ok: false, reason: 'forbidden' });
+  assert.equal(store.turns[0].assigneeId, 'p1');
+  assert.deepEqual(await setRole(deps, 'h1', 'p1', 'p2', 'lead'), { ok: true });
+  assert.deepEqual(await leaveHousehold(deps, 'h1', 'p1'), { ok: true, releasedTurnIds: ['t1'] });
+  assert.equal(await store.getRole('h1', 'p1'), null);
+  assert.equal(await store.getRole('h1', 'p2'), 'lead');
+});
+
+test('leaving moves only open turns of the leaving member back into the rota', async () => {
+  const { store, deps } = mk([
+    { id: 't-open', householdId: 'h1', assigneeId: 'p2', status: 'open' },
+    { id: 't-closed', householdId: 'h1', assigneeId: 'p2', status: 'closed' },
+    { id: 't-other', householdId: 'h1', assigneeId: 'p1', status: 'open' },
+  ]);
+  await store.createHousehold('h1', 'p1');
+  const inv = await createInvite(deps, 'h1', 'p1');
+  await joinByInvite(deps, 'p2', inv.invite.token);
+  assert.deepEqual(await leaveHousehold(deps, 'h1', 'p2'), { ok: true, releasedTurnIds: ['t-open'] });
+  assert.deepEqual(store.turns.map((t) => [t.id, t.assigneeId]), [['t-open', null], ['t-closed', 'p2'], ['t-other', 'p1']]);
+});
+
+const limiter = (limit) => {
+  const hits = new Map();
+  return { allow(k) { const n = (hits.get(k) ?? 0) + 1; hits.set(k, n); return n > limit ? { ok: false, retryAfterSeconds: 60 } : { ok: true }; } };
+};
+
+test('invite tokens are >= 128-bit base64url and weak tokens are refused', async () => {
+  const { store, deps } = mk();
+  await store.createHousehold('h1', 'p1');
+  const res = await createInvite(deps, 'h1', 'p1');
+  assert.match(res.invite.token, /^[A-Za-z0-9_-]{22,}$/);
+  assert.ok(Buffer.from(res.invite.token, 'base64url').length >= 16);
+  await assert.rejects(createInvite({ ...deps, random: () => 'abc123' }, 'h1', 'p1'), /128-bit/);
+  assert.throws(() => assertStrongInviteToken('a'.repeat(21)));
+  assert.throws(() => assertStrongInviteToken(`${'a'.repeat(22)}/`));
+  assertStrongInviteToken('a'.repeat(MIN_INVITE_TOKEN_CHARS));
+});
+
+test('join is rate limited per user and per IP before the token is looked up', async () => {
+  const { store, deps } = mk();
+  await store.createHousehold('h1', 'p1');
+  const joinLimiters = { user: limiter(2), ip: limiter(3) };
+  const d = { ...deps, joinLimiters };
+  const res = await createInvite(d, 'h1', 'p1');
+  assert.equal((await joinByInvite(d, 'p2', 'guess-1', '10.0.0.1')).reason, 'not_found');
+  assert.equal((await joinByInvite(d, 'p2', 'guess-2', '10.0.0.1')).reason, 'not_found');
+  assert.deepEqual(await joinByInvite(d, 'p2', res.invite.token, '10.0.0.9'), { ok: false, reason: 'rate_limited', retryAfterSeconds: 60 });
+  assert.equal(await store.getRole('h1', 'p2'), null);
+  assert.equal((await joinByInvite(d, 'p3', 'guess-3', '10.0.0.1')).reason, 'not_found');
+  assert.deepEqual(await joinByInvite(d, 'p4', res.invite.token, '10.0.0.1'), { ok: false, reason: 'rate_limited', retryAfterSeconds: 60 });
+  assert.equal(await store.getRole('h1', 'p4'), null);
+  assert.deepEqual(await joinByInvite(d, 'p5', res.invite.token, '10.0.0.2'), { ok: true, householdId: 'h1', role: 'member' });
+  for (const p of ['p6', 'p7', 'p8']) await joinByInvite(d, p, 'guess');
+  assert.equal((await joinByInvite(d, 'p9', res.invite.token)).reason, 'rate_limited');
 });
