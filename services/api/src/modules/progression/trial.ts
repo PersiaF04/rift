@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { evaluateTrial, nextRank, trialEligibility, trialSetFor } from '@rift/rules';
+import { applyTrialPass, evaluateTrial, nextRank, trialEligibility, trialSetFor } from '@rift/rules';
 import type { TargetRank, TrialEligibility } from '@rift/rules';
 import type { TrialRecord, TrialStore } from './trial-store.ts';
 
 export type StartTrialResult = { ok: true; trial: TrialRecord } | { ok: false; reason: TrialEligibility['reason'] };
+export type RecordProofResult =
+  | { ok: true; trial: TrialRecord; promoted: boolean }
+  | { ok: false; reason: 'not_found' | 'not_open' | 'expired' | 'unknown_task' | 'proof_reused' };
 export type TrialDeps = { store: TrialStore; now: () => number; ttlMs?: number; newId?: () => string };
 export const DEFAULT_TRIAL_TTL_MS = 7 * 24 * 60 * 60_000;
 
@@ -39,4 +42,45 @@ export function startTrial(deps: TrialDeps, playerId: string, startKey: string):
     await deps.store.saveTrial(trial);
     return { ok: true, trial };
   });
+}
+
+/** Records a verified proof for one trial task; promotes rank and writes outbox event when all pass. */
+export async function recordTrialProof(
+  deps: TrialDeps,
+  playerId: string,
+  trialId: string,
+  taskId: string,
+  proofId: string,
+): Promise<RecordProofResult> {
+  const trial = await deps.store.findById(trialId);
+  if (!trial || trial.playerId !== playerId) return { ok: false, reason: 'not_found' };
+  if (trial.status !== 'open') return { ok: false, reason: 'not_open' };
+  const now = deps.now();
+  if (evaluateTrial(trial.tasks, trial.expiresAt, now) === 'expired') {
+    await deps.store.saveTrial({ ...trial, status: 'expired' });
+    return { ok: false, reason: 'expired' };
+  }
+  const task = trial.tasks.find((t) => t.id === taskId);
+  if (!task) return { ok: false, reason: 'unknown_task' };
+  if (task.proofId === proofId) return { ok: true, trial, promoted: false };
+  if (trial.tasks.some((t) => t.proofId === proofId && t.id !== taskId)) return { ok: false, reason: 'proof_reused' };
+
+  const tasks = trial.tasks.map((t) => (t.id === taskId ? { ...t, status: 'approved' as const, proofId } : t));
+  const status = evaluateTrial(tasks, trial.expiresAt, now);
+  const updated: TrialRecord = { ...trial, tasks, status, passedAt: status === 'passed' ? now : null };
+  if (status === 'passed') {
+    const player = (await deps.store.getPlayer(playerId))!;
+    const promoted = applyTrialPass(player, trial.targetRank);
+    await deps.store.commitPass(updated, promoted, {
+      kind: 'progression.rank_promoted',
+      playerId,
+      trialId: trial.id,
+      fromRank: trial.fromRank,
+      toRank: promoted.rank,
+      at: now,
+    });
+    return { ok: true, trial: updated, promoted: true };
+  }
+  await deps.store.saveTrial(updated);
+  return { ok: true, trial: updated, promoted: false };
 }

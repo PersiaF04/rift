@@ -1,6 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMemoryTrialStore, getActiveTrial, startTrial } from '../../services/api/src/modules/progression/index.ts';
+import {
+  createMemoryTrialStore,
+  getActiveTrial,
+  recordTrialProof,
+  startTrial,
+} from '../../services/api/src/modules/progression/index.ts';
 
 const mk = (players) => {
   const clock = { t: 1_000_000 };
@@ -46,4 +51,42 @@ test('open trial resumes after app is closed and expires at deadline', async () 
   assert.equal(await getActiveTrial(reopened, 'p1'), null);
   const fresh = await startTrial(reopened, 'p1', 'k2');
   assert.equal(fresh.ok && fresh.trial.id !== started.trial.id, true);
+});
+
+test('server-decided pass resumes mid-trial after close, blocks proof reuse, and promotes with outbox event', async () => {
+  const { clock, store, deps } = mk({ p1: { rank: 'E', totalXp: 550 } });
+  const { trial } = await startTrial(deps, 'p1', 'k1');
+  const [first, second] = trial.tasks;
+
+  // Partial approval keeps trial open and does not promote.
+  const r1 = await recordTrialProof(deps, 'p1', trial.id, first.id, 'proof-1');
+  assert.equal(r1.ok && !r1.promoted && r1.trial.status === 'open', true);
+  assert.equal((await store.getPlayer('p1')).rank, 'E');
+  // Retrying the same (taskId, proofId) is idempotent; reusing proofId on another task is rejected.
+  assert.equal((await recordTrialProof(deps, 'p1', trial.id, first.id, 'proof-1')).ok, true);
+  assert.deepEqual(await recordTrialProof(deps, 'p1', trial.id, second.id, 'proof-1'), { ok: false, reason: 'proof_reused' });
+
+  // Simulate app close + reopen: task 1 remains approved and task 2 pending.
+  const reopened = { store, now: () => clock.t, ttlMs: 10_000 };
+  const resumed = await getActiveTrial(reopened, 'p1');
+  assert.equal(resumed.tasks[0].status, 'approved');
+  assert.equal(resumed.tasks[1].status, 'pending');
+
+  // Approving final task passes trial, promotes E -> D, and records outbox event.
+  const r2 = await recordTrialProof(reopened, 'p1', resumed.id, second.id, 'proof-2');
+  assert.equal(r2.ok && r2.promoted && r2.trial.status === 'passed', true);
+  assert.deepEqual(await store.getPlayer('p1'), { rank: 'D', totalXp: 550 });
+  assert.equal(store.outbox.length, 1);
+  assert.equal(store.outbox[0].kind, 'progression.rank_promoted');
+  assert.equal(store.outbox[0].toRank, 'D');
+  assert.deepEqual(await recordTrialProof(reopened, 'p1', resumed.id, second.id, 'proof-3'), { ok: false, reason: 'not_open' });
+});
+
+test('recordTrialProof rejects expired trials, wrong player, and unknown tasks', async () => {
+  const { clock, deps } = mk({ p1: { rank: 'E', totalXp: 500 } });
+  const { trial } = await startTrial(deps, 'p1', 'k1');
+  assert.deepEqual(await recordTrialProof(deps, 'other', trial.id, 't1', 'p'), { ok: false, reason: 'not_found' });
+  assert.deepEqual(await recordTrialProof(deps, 'p1', trial.id, 'nope', 'p'), { ok: false, reason: 'unknown_task' });
+  clock.t += 10_000;
+  assert.deepEqual(await recordTrialProof(deps, 'p1', trial.id, 't1', 'p'), { ok: false, reason: 'expired' });
 });
