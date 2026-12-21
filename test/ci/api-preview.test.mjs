@@ -51,7 +51,8 @@ test('upsertApiPreviewComment creates, updates, and handles PR close cleanly', a
 
 test('api-preview workflow deploys per-PR Fly app, posts link, and destroys on close', () => {
   const yml = readFileSync('.github/workflows/api-preview.yml', 'utf8');
-  assert.match(yml, /types:\s*\[opened, synchronize, reopened, ready_for_review, closed\]/);
+  assert.match(yml, /types:\s*\[opened, synchronize, reopened, ready_for_review, labeled, closed\]/);
+  assert.match(yml, /ENABLE_API_PREVIEWS == 'true'/);
   assert.match(yml, /head\.repo\.full_name == github\.repository/);
   assert.match(yml, /flyctl deploy --app "\$APP_NAME"/);
   assert.match(yml, /flyctl apps destroy "\$APP_NAME" --yes/);

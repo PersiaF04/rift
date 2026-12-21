@@ -4,13 +4,11 @@ import { fileURLToPath } from 'node:url';
 
 export const API_PREVIEW_MARKER = '<!-- rift-api-preview -->';
 const AUTHOR = 'github-actions[bot]';
-
 export function apiPreviewAppName(prNumber) {
   const n = Number(prNumber);
   if (!Number.isInteger(n) || n <= 0) throw new Error(`Invalid PR number: ${prNumber}`);
   return `rift-pr-${n}-api`;
 }
-
 export const apiPreviewUrl = (prNumber) => `https://${apiPreviewAppName(prNumber)}.fly.dev`;
 
 export function checkApiPreviewEnv({ env = {}, requireDb = true } = {}) {
