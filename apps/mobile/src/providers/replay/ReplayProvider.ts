@@ -1,4 +1,4 @@
-import type { ApiError, ApiResult, AuthErrorKind, AuthResult, IdempotencyKey, PlayerProfile, Rift } from '../../api/types.ts';
+import type { ApiError, ApiResult, AuthErrorKind, AuthResult, Household, IdempotencyKey, PlayerProfile, Rift } from '../../api/types.ts';
 import { buildAuditQueue } from '../../audit/sample.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
 import { recordings as defaults, type Recordings } from './recordings.ts';
@@ -37,7 +37,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     return result;
   }
 
-  let household = recordings.household;
+  let household: Household | null = scenario === 'empty' ? null : recordings.household;
   let profile: PlayerProfile | null = scenario === 'empty' ? null : recordings.profile;
   let social = recordings.social;
   let keeperSettings = recordings.keeperSettings;
@@ -68,8 +68,8 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     }),
     getStatus: () => reply(() => recordings.status),
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
-    getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
-    setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    getHousehold: () => reply(() => household),
+    setChatOptIn: (on, key) => once(key, () => (household = { ...(household ?? recordings.household), chatOptIn: on })),
     async saveHouseholdRota(name, members, chores, key) {
       if (!name.trim() || members.length < 2 || chores.length === 0)
         return { ok: false, error: { kind: 'invalid', message: 'Add a house name, at least 2 housemates, and 1 chore.' } };
@@ -119,7 +119,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     getPrivacySummary: () => reply(() => ({
       profile: profile ? `@${profile.handle}, Rank ${profile.rank}` : 'none',
       redactedProofCount: recordings.redactions.filter((r) => r.redactionVerdict === 'passed').length,
-      householdName: scenario === 'empty' ? undefined : household.name,
+      householdName: household?.name,
       auditRowCount: buildAuditQueue(recordings.redactions, auditRate).rows.length,
     })),
     exportData: (key) => once(key, () => ({ exportId: `export-${++sequence}`, expiresAt: new Date(now().getTime() + 7 * DAY_MS).toISOString(), formats: ['json', 'images'] as const })),

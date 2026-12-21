@@ -4,14 +4,11 @@ export type WeightedChore = { name: string; effort: 1 | 2 | 3 };
 export type FairAssignment = { chore: string; effort: 1 | 2 | 3; member: Member };
 
 export const DEFAULT_CHORES: readonly WeightedChore[] = [
-  { name: 'Bathroom', effort: 3 }, { name: 'Floors', effort: 2 },
-  { name: 'Dishes', effort: 2 }, { name: 'Bins', effort: 1 },
+  { name: 'Bathroom', effort: 3 }, { name: 'Floors', effort: 2 }, { name: 'Dishes', effort: 2 }, { name: 'Bins', effort: 1 },
 ];
-export const MAX_SETUP_MS = 180_000;
 
-export function parseMembers(raw: string, leadName = 'Persia'): Member[] {
-  const seen = new Set<string>();
-  const out: Member[] = [];
+export function parseMembers(raw: string, leadName: string): Member[] {
+  const seen = new Set<string>(), out: Member[] = [];
   for (const name of [leadName, ...raw.split(/[,\n]+/)].map((s) => s.trim()).filter(Boolean)) {
     const id = `m-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
     if (!seen.has(id)) { seen.add(id); out.push({ id, name }); }
