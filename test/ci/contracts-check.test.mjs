@@ -42,6 +42,7 @@ test("additive changes require at least a minor bump", () => {
   assert.equal(noBump.ok, false);
   assert.equal(noBump.requiredBump, "minor");
   assert.equal(checkContracts({ baseVersion: "1.0.0", headVersion: "1.1.0", baseFiles: { "p.ts": BASE }, headFiles: { "p.ts": headSrc } }).ok, true);
+  assert.equal(checkContracts({ baseVersion: "1.0.0", headVersion: "1.1.0", baseFiles: { "i.ts": `export { A } from "./a.ts"` }, headFiles: { "i.ts": `export { A } from "./a.ts"\nexport { B } from "./b.ts"` } }).ok, true);
 });
 
 test("protocol rules: no-contracts, initial scaffold, invalid version, and lane isolation", () => {
