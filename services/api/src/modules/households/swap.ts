@@ -33,6 +33,12 @@ type SwapRow = { slot_a: string; slot_b: string; proposer_id: string; status: st
  */
 export async function acceptSwap(d: Deps, a: Actor & { swapId: string; accept: boolean; key: string }) {
   return withIdempotency<SwapResult>(d.db, `rota.swap.answer:${a.playerId}`, a.key, async (tx) => {
+    const ref = await tx.query<{ household_id: string }>(
+      'SELECT w.household_id FROM swaps sw JOIN rota_slots s ON s.id = sw.slot_a JOIN rota_weeks w ON w.id = s.week_id WHERE sw.id=$1',
+      [a.swapId],
+    );
+    if (!ref.rows[0]) return { ok: false, reason: 'not_found' } as const;
+    await tx.query('SELECT 1 FROM households WHERE id=$1 FOR SHARE', [ref.rows[0].household_id]);
     const sw = (await tx.query<SwapRow>('SELECT slot_a, slot_b, proposer_id, status, expires_at FROM swaps WHERE id=$1 FOR UPDATE', [a.swapId])).rows[0];
     if (!sw) return { ok: false, reason: 'not_found' } as const;
     if (sw.status !== 'pending') return { ok: false, reason: 'stale' } as const;
