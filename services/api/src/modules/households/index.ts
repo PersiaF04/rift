@@ -5,3 +5,4 @@ export interface Port {}
 
 export { systemDeps, type Deps, type Actor } from './deps.ts';
 export { createHousehold, createInvite, revokeInvite, joinHousehold, leaveHousehold } from './household.ts';
+export { generateWeek, claimSlot, DEFAULT_CHORES } from './rota.ts';
