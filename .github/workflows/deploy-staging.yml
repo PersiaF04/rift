@@ -1,5 +1,4 @@
-# Staging deploy to Fly.io (lhr) with Neon Postgres + Upstash Redis (part of #365).
-# Reads secrets ONLY from the 'staging' GitHub environment; skips cleanly when unset.
+# Staging deploy to Fly.io (personal org, lhr) with Neon Postgres + Upstash Redis (part of #365).
 name: Deploy staging
 on:
   push:
@@ -28,7 +27,7 @@ jobs:
         run: |
           missing=""
           for name in FLY_API_TOKEN DATABASE_URL DATABASE_URL_DIRECT REDIS_URL; do
-            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+            [ -n "${!name}" ] || missing="$missing $name"
           done
           if [ -n "$missing" ]; then
             echo "Skipping staging deploy: missing staging environment secrets:$missing"
@@ -50,13 +49,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@master
-      - name: Sync runtime secrets and deploy api (with migrations), workers, notifier, realtime
+      - name: Ensure Fly apps exist (personal org), sync secrets, deploy to lhr, and verify health
         run: |
-          flyctl secrets set --app rift-staging-api --stage \
-            DATABASE_URL="$DATABASE_URL" DATABASE_URL_DIRECT="$DATABASE_URL_DIRECT" REDIS_URL="$REDIS_URL"
-          flyctl deploy --config services/api/fly.toml --dockerfile Dockerfile --build-target api --remote-only
-          for svc in workers notifier realtime; do
-            flyctl secrets set --app "rift-staging-$svc" --stage \
-              DATABASE_URL="$DATABASE_URL" REDIS_URL="$REDIS_URL"
-            flyctl deploy --config "services/$svc/fly.toml" --dockerfile Dockerfile --build-target "$svc" --remote-only
+          set -euo pipefail
+          apps_json="$(flyctl apps list --org personal --json)"
+          for svc in api workers notifier realtime; do
+            app="rift-staging-$svc"
+            echo "$apps_json" | grep -Eq "\"Name\"[[:space:]]*:[[:space:]]*\"$app\"" || flyctl apps create "$app" --org personal
+            args=(DATABASE_URL="$DATABASE_URL" REDIS_URL="$REDIS_URL")
+            [ "$svc" = "api" ] && args+=(DATABASE_URL_DIRECT="$DATABASE_URL_DIRECT")
+            flyctl secrets set --app "$app" --stage "${args[@]}"
+            flyctl deploy --config "services/$svc/fly.toml" --dockerfile Dockerfile --build-target "$svc" --region lhr --remote-only
+          done
+          for svc in api realtime; do
+            curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "https://rift-staging-$svc.fly.dev/readyz"
+          done
+          for svc in api workers notifier realtime; do
+            flyctl checks list --app "rift-staging-$svc" --json | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8'));const c=Array.isArray(d)?d:Object.values(d).flat();if(!c.length||c.some(x=>(x.status??x.Status)!=='passing'))process.exit(1)"
           done
