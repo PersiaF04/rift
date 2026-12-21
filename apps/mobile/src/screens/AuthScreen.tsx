@@ -35,6 +35,11 @@ export function AuthScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
   const [preview, setPreview] = useState(() => previewState(nav.params?.state));
 
   useEffect(() => {
+    setPreview(previewState(nav.params?.state));
+    setAuth(initialAuthState(nav.params?.state));
+  }, [nav.params?.state]);
+
+  useEffect(() => {
     provider.getAccount().then((r) => { if (r.ok && r.value.anonymous) setAnonId(r.value.playerId); });
   }, []);
 
