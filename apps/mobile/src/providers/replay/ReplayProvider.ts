@@ -84,6 +84,12 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     getLinkedServices: () => reply(() => (scenario === 'empty' ? [] : services.map((s) => ({ ...s })))),
     connectService: (id, key) => updateService(id, key, (s) => ({ ...s, status: 'connected', handle: s.handle ?? 'persia', note: undefined })),
     disconnectService: (id, key) => updateService(id, key, (s) => ({ id: s.id, name: s.name, status: 'disconnected' })),
+    linkHouseChat: (input, key) => once(key, () => {
+      const chatId = input.chatId.trim();
+      const same = household.chatLink?.channel === input.channel && household.chatLink?.chatId === chatId;
+      return (household = { ...household, chatOptIn: same ? household.chatOptIn : false, chatLink: { channel: input.channel, chatId, isTestChat: input.isTestChat ?? true } });
+    }),
+    unlinkHouseChat: (key) => once(key, () => (household = { ...household, chatOptIn: false, chatLink: null })),
     getLedger: () => reply(() => (scenario === 'empty' ? null : recordings.ledger)),
     shareLedger: (ledgerId, key) => once(key, () => {
       const shareId = `share-${++sequence}`;
