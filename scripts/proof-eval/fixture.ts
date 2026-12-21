@@ -1,10 +1,12 @@
 // Fixture and replay loading for the proof verification gate (issue #8, slice 1).
 // Pure parsing; file access goes through an injected reader so tests use fakes.
 import type { TaskType } from '../../packages/rules/src/types.ts';
+import { CHEAT_KINDS } from '../../packages/rules/src/gate.ts';
+import type { CheatKind } from '../../packages/rules/src/gate.ts';
 
+export { CHEAT_KINDS };
+export type { CheatKind };
 export const TASK_TYPES: readonly TaskType[] = ['chore', 'study', 'workout', 'reading', 'coding'];
-export const CHEAT_KINDS = ['reused-photo', 'wrong-room', 'staged-before-after'] as const;
-export type CheatKind = (typeof CHEAT_KINDS)[number];
 export type Scope = 'synthetic' | 'study';
 
 export interface Fixture {
