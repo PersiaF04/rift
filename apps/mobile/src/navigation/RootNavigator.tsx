@@ -2,6 +2,7 @@ import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ComponentType } from 'react';
 
+import { CustomQuestScreen } from '../screens/CustomQuestScreen.tsx';
 import { HomeScreen } from '../screens/HomeScreen.tsx';
 import { HouseholdScreen } from '../screens/HouseholdScreen.tsx';
 import { QuestLibraryScreen } from '../screens/QuestLibraryScreen.tsx';
@@ -15,7 +16,7 @@ import { devScreens, initialParams, linking, type ParamList } from './linking.ts
 import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
-const screens: Partial<Record<RouteName, ComponentType<any>>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen, Home: HomeScreen, Household: HouseholdScreen, QuestLibrary: QuestLibraryScreen, Result: ResultScreen };
+const screens: Partial<Record<RouteName, ComponentType<any>>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen, Home: HomeScreen, Household: HouseholdScreen, QuestLibrary: QuestLibraryScreen, CustomQuest: CustomQuestScreen, Result: ResultScreen };
 
 export function RootNavigator() {
   const { scheme, color } = useTheme();

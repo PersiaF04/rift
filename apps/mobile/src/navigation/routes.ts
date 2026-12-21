@@ -9,7 +9,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'QuestLibrary';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'QuestLibrary' | 'CustomQuest';
 
 export type Route = {
   id: `S${number}`;
@@ -65,6 +65,8 @@ export const routes: readonly Route[] = [
     copy: { empty: { title: 'Nothing to check', body: 'When a housemate clears a Rift, it shows here for you to confirm.' }, loading: 'Loading spot-checks' } },
   { id: 'S26', name: 'QuestLibrary', title: 'Quest library', primary: { label: 'Add quest', next: 'Home' },
     copy: { loading: 'Loading quests', offline: { title: "You're offline", body: 'Showing the quest library saved on this phone.' } } },
+  { id: 'S27', name: 'CustomQuest', title: 'Custom quest', primary: { label: 'Save quest', next: 'Home' },
+    copy: { offline: { title: "You're offline", body: 'Reconnect to save a custom quest.' } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
