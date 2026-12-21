@@ -1,6 +1,6 @@
 import type {
-  ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, LinkedService, PlayerStatus, ProofReceipt, ProofSubmission,
-  ProofNonce, QuestBoard, Rift, Verdict, Household,
+  ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, LinkedService, PlayerProfile, PlayerStatus, ProfileInput,
+  ProofNonce, ProofReceipt, ProofSubmission, QuestBoard, Rift, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
 
@@ -24,4 +24,6 @@ export interface RiftProvider {
   getLinkedServices(): Promise<ApiResult<LinkedService[]>>;
   connectService(serviceId: string, key: IdempotencyKey): Promise<ApiResult<LinkedService>>;
   disconnectService(serviceId: string, key: IdempotencyKey): Promise<ApiResult<LinkedService>>;
+  getProfile(): Promise<ApiResult<PlayerProfile | null>>;
+  saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
 }

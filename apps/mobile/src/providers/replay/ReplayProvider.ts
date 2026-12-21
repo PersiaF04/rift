@@ -37,6 +37,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
 
   let household = recordings.household;
   let services = (recordings.linkedServices ?? []).map((s) => ({ ...s }));
+  let profile = recordings.profile;
   const appeals = new Map<string, string>(); // proof id → its open appeal
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
   const updateService = async (id: string, key: IdempotencyKey, patch: (s: LinkedService) => LinkedService): Promise<ApiResult<LinkedService>> => {
@@ -70,5 +71,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     getLinkedServices: () => reply(() => (scenario === 'empty' ? [] : services.map((s) => ({ ...s })))),
     connectService: (id, key) => updateService(id, key, (s) => ({ ...s, status: 'connected', handle: s.handle ?? 'persia', note: undefined })),
     disconnectService: (id, key) => updateService(id, key, (s) => ({ id: s.id, name: s.name, status: 'disconnected' })),
+    getProfile: () => reply(() => (scenario === 'empty' ? null : profile)),
+    saveProfile: (input, key) => once(key, () => (profile = { ...profile, ...input })),
   };
 }
