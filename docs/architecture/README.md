@@ -179,15 +179,25 @@ flowchart TB
 flowchart TB
   subgraph g_api["<b>Game API</b><br/>[Container: TypeScript modular monolith]"]
     e_rules["<b>Game rules package</b><br/><i>[Component: TypeScript (pure, no<br/>I/O)]</i><br/>XP, ranks, proof scoring and fair<br/>rotation#59; shared by the app<br/>(previews) and the server (the<br/>authority)."]
+    e_limits["<b>Rate limits and AI budget</b><br/><i>[Component: TypeScript, Redis Lua,<br/>Postgres]</i><br/>Per-player and per-device token<br/>buckets and monthly AI cost<br/>ceiling."]
   end
+  e_mobile["<b>Mobile app</b><br/><i>[Container: React Native, Expo,<br/>TypeScript, native modules]</i><br/>The Lens (camera), on-device scene<br/>check and redaction, Rifts,<br/>proofs, the rota, ranks and the<br/>system windows."]
+  e_cache[("<b>Cache</b><br/><i>[Data store: Redis]</i><br/>Leaderboards fed from the outbox,<br/>rate limits and session presence#59;<br/>rebuildable from Postgres.")]
+  e_mobile -->|"previews rewards with<br/><i>[TypeScript import]</i>"| e_rules
+  e_limits -->|"consumes token buckets in<br/><i>[RESP]</i>"| e_cache
+  classDef container fill:#438DD5,stroke:#2E6295,color:#FFFFFF
+  classDef database fill:#2E7D6F,stroke:#1F574D,color:#FFFFFF
   classDef component fill:#85BBF0,stroke:#5D82A8,color:#0B2540
-  class e_rules component
+  class e_mobile container
+  class e_cache database
+  class e_rules,e_limits component
   style g_api fill:#FFFFFF,stroke:#444444,stroke-dasharray:6 4,color:#222222
 ```
 
 **Inside Game API:**
 
 - **Game rules package** [Component: TypeScript (pure, no I/O)]: XP, ranks, proof scoring and fair rotation; shared by the app (previews) and the server (the authority).
+- **Rate limits and AI budget** [Component: TypeScript, Redis Lua, Postgres]: Per-player and per-device token buckets and monthly AI cost ceiling.
 
 <a id="flow-proof"></a>
 

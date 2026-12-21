@@ -66,6 +66,12 @@ elements:
     name: Game rules package
     technology: TypeScript (pure, no I/O)
     description: XP, ranks, proof scoring and fair rotation; shared by the app (previews) and the server (the authority).
+  - id: limits
+    kind: component
+    parent: api
+    name: Rate limits and AI budget
+    technology: TypeScript, Redis Lua, Postgres
+    description: Per-player and per-device token buckets and monthly AI cost ceiling.
   - id: api
     kind: container
     parent: rift
@@ -122,6 +128,7 @@ relationships:
   - { from: api, to: rules, verb: decides rewards with, technology: TypeScript import }
   - { from: mobile, to: rules, verb: previews rewards with, technology: TypeScript import }
   - { from: api, to: cache, verb: checks rate limits and reads leaderboards, technology: RESP }
+  - { from: limits, to: cache, verb: consumes token buckets in, technology: RESP }
   - { from: api, to: payments, verb: starts checkouts and verifies purchases, technology: HTTPS }
   - { from: payments, to: api, verb: sends subscription webhooks, technology: HTTPS, async: true }
   - { from: api, to: realtime-ai, verb: issues short-lived session tokens for, technology: HTTPS }
