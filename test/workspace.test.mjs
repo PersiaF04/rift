@@ -28,6 +28,7 @@ test('root workspaces and strict tsconfig.base.json are configured', () => {
 test('each workspace resolves strict mode with its own module settings', () => {
   const cases = [
     ['apps/mobile/tsconfig.json', ts.ModuleKind.Preserve, ts.ModuleResolutionKind.Bundler],
+    ['packages/contracts/tsconfig.json', ts.ModuleKind.NodeNext, ts.ModuleResolutionKind.NodeNext],
     ['packages/rules/tsconfig.json', ts.ModuleKind.ESNext, ts.ModuleResolutionKind.Bundler],
     ['services/api/tsconfig.json', ts.ModuleKind.NodeNext, ts.ModuleResolutionKind.NodeNext],
     ['services/realtime/tsconfig.json', ts.ModuleKind.NodeNext, ts.ModuleResolutionKind.NodeNext],
