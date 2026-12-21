@@ -9,6 +9,8 @@ export function welcomeContent(name: RouteName, page?: number) {
   return {
     header: route(name).title,
     step: step?.label,
+    n: step?.n,
+    m: step?.m,
     title: step?.heading ?? route(name).title,
     body: step?.body,
     primary: route(name).primary?.label ?? 'Continue',
