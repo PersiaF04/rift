@@ -24,10 +24,12 @@ test("trialView formats tasks for VoiceOver and handles eligible, open, passed, 
 
 test("ReplayProvider starts a Rank Trial idempotently and supports empty/offline scenarios", async () => {
   const p = createReplayProvider({ sleep: async () => {} });
+  assert.equal((await p.getStatus()).value.trialEligible, true);
   const key = randomUUID();
   const first = await p.startRankTrial(key);
   assert.ok(first.ok && first.value.status === "open");
   assert.deepEqual(await p.startRankTrial(key), first);
+  assert.equal((await p.getStatus()).value.openTrial, true);
   assert.equal((await createReplayProvider({ scenario: "empty", sleep: async () => {} }).getRankTrial()).value, null);
   assert.deepEqual(await createReplayProvider({ scenario: "offline", sleep: async () => {} }).getRankTrial(), { ok: false, error: { kind: "offline" } });
 });

@@ -56,7 +56,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
       appeals.set(proofId, appealId);
       return { appealId, proofId };
     }),
-    getStatus: () => reply(() => recordings.status),
+    getStatus: () => reply(() => ({ ...recordings.status, trialEligible: trial.status === 'eligible', openTrial: trial.status === 'open' })),
     getRankTrial: () => reply(() => (scenario === 'empty' ? null : trial)),
     startRankTrial: (key) => once(key, () => (trial = { ...trial, status: 'open', expiresAt: trial.expiresAt ?? new Date(Date.now() + 7 * 86_400_000).toISOString() })),
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
