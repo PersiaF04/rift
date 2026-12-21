@@ -26,7 +26,9 @@ test('all three E19.R2 funnels anchor on step 0 and chain steps in order', () =>
   assert.deepEqual(FUNNELS.map((f) => f.id), ['install_to_first_clear', 'household_to_week2_rota', 'paywall_to_subscription']);
   for (const f of FUNNELS) assert.ok(f.steps.length >= 3 && f.sql.includes('JOIN s0') && f.sql.includes('JOIN s1'), f.id);
   assert.match(SUCCESS_METRICS.find((m) => m.id === 'day7_retention_rate').sql, /INTERVAL '8 days'/);
-  assert.match(SUCCESS_METRICS.find((m) => m.id === 'ai_cost_per_wap_usd').sql, /FROM analytics_events/);
+  const aiSql = SUCCESS_METRICS.find((m) => m.id === 'ai_cost_per_wap_usd').sql;
+  assert.match(aiSql, /date_trunc\('week'/);
+  assert.doesNotMatch(aiSql, /analytics_events/);
 });
 
 test('evaluateTarget handles <, >=, ==, boundaries and null', () => {

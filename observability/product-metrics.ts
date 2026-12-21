@@ -14,6 +14,7 @@ export interface FunnelResult { id: string; name: string; steps: FunnelStepResul
 export interface DashboardOptions { from: Date; to: Date; aiCostCeilingUsd?: number }
 export interface ProductMetricsDashboard { window: { from: string; to: string }; metrics: MetricResult[]; funnels: FunnelResult[] }
 
+/** Placeholder until #9 sets the per-WAP ceiling; callers override via opts.aiCostCeilingUsd. */
 export const DEFAULT_AI_COST_CEILING_USD = 0.5;
 
 const metric = (id: string, prdMetric: string, source: string, target: MetricTarget, sql: string): MetricDef =>
@@ -24,7 +25,7 @@ export const SUCCESS_METRICS: readonly MetricDef[] = [
     `SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (fc.cleared_at - e.occurred_at))) AS value
 FROM analytics_events e
 JOIN (SELECT player_id, MIN(cleared_at) AS cleared_at FROM proofs WHERE status = 'approved' GROUP BY player_id) fc
-  ON fc.player_id = e.player_id AND fc.cleared_at >= e.occurred_at
+  ON fc.player_id = e.subject_id AND fc.cleared_at >= e.occurred_at
 WHERE e.event_name = 'install' AND e.occurred_at >= $1 AND e.occurred_at < $2`),
   metric('day7_retention_rate', 'Day-7 retention (players with at least one cleared Rift)', 'proofs', { op: '>=', value: 0.35, unit: 'ratio' },
     `WITH cohort AS (
@@ -53,10 +54,12 @@ FROM design_test_runs WHERE suite = '10s-first-screen' AND run_at >= $1 AND run_
   metric('crash_free_session_rate', 'Crash-free sessions', 'crash_sessions', { op: '>=', value: 0.995, unit: 'ratio' },
     `SELECT COUNT(*) FILTER (WHERE NOT crashed)::double precision / NULLIF(COUNT(*), 0) AS value
 FROM crash_sessions WHERE started_at >= $1 AND started_at < $2`),
-  metric('ai_cost_per_wap_usd', 'AI cost per weekly active player', 'ai_cost_ledger, analytics_events', { op: '<', value: DEFAULT_AI_COST_CEILING_USD, unit: 'usd' },
-    `WITH wap AS (SELECT COUNT(DISTINCT subject_id)::double precision AS n FROM analytics_events WHERE occurred_at >= $1 AND occurred_at < $2),
-spend AS (SELECT COALESCE(SUM(cost_usd), 0)::double precision AS usd FROM ai_cost_ledger WHERE incurred_at >= $1 AND incurred_at < $2)
-SELECT spend.usd / NULLIF(wap.n, 0) AS value FROM wap, spend`),
+  metric('ai_cost_per_wap_usd', 'AI cost per weekly active player', 'ai_cost_ledger, proofs', { op: '<', value: DEFAULT_AI_COST_CEILING_USD, unit: 'usd' },
+    `WITH active AS (
+  SELECT date_trunc('week', cleared_at) AS wk, player_id FROM proofs WHERE cleared_at >= $1 AND cleared_at < $2
+  UNION SELECT date_trunc('week', incurred_at) AS wk, player_id FROM ai_cost_ledger WHERE incurred_at >= $1 AND incurred_at < $2
+), spend AS (SELECT COALESCE(SUM(cost_usd), 0)::double precision AS usd FROM ai_cost_ledger WHERE incurred_at >= $1 AND incurred_at < $2)
+SELECT spend.usd / NULLIF((SELECT COUNT(*) FROM active)::double precision, 0) AS value FROM spend`),
 ];
 
 const funnelSql = (steps: readonly string[]): string => {
