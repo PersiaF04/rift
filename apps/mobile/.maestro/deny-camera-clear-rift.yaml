@@ -1,0 +1,20 @@
+appId: app.rift.mobile
+---
+# E1.R2 / #22: deny camera permission on S2, then clear a Rift on the non-camera path.
+- launchApp:
+    clearState: true
+    permissions:
+      camera: deny
+- tapOn: "Start"
+- tapOn: "Start"
+- assertVisible: "The Lens sees your room."
+- tapOn: "Allow camera"
+- assertVisible: "Camera is off"
+- tapOn: "Play without the camera"
+- assertVisible: "Quest board"
+- tapOn: "Open the top Rift"
+- tapOn: "Accept"
+- tapOn: "Capture proof"
+- tapOn: "Seal proof"
+- tapOn: "See the result"
+- assertVisible: "Proof sealed"
