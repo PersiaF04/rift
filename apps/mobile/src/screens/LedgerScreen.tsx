@@ -82,12 +82,18 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
       {panels.map((panel, i) => (
         <PanelCard key={panel.id} panel={panel} index={i} total={panels.length} revealed={i < revealed} isBiggest={i === biggest} reducedMotion={reducedMotion} />
       ))}
-      <View style={styles.shareBox}>
-        {view.title ? <Text variant="label">{view.title}</Text> : null}
-        {view.note ? <Text variant="caption" muted selectable accessibilityLiveRegion="polite">{shareHint ? `${view.note} · ${shareHint}` : view.note}</Text> : null}
-        {view.action ? <Button label={view.action} disabled={view.busy} onPress={onShare} /> : null}
-      </View>
+      <ShareBox view={view} hint={shareHint} onShare={onShare} />
     </ScrollView>
+  );
+}
+
+function ShareBox({ view, hint, onShare }: { view: ReturnType<typeof shareView>; hint?: string; onShare: () => void }) {
+  return (
+    <View style={styles.shareBox}>
+      {view.title ? <Text variant="label">{view.title}</Text> : null}
+      {view.note ? <Text variant="caption" muted selectable accessibilityLiveRegion="polite">{hint ? `${view.note} · ${hint}` : view.note}</Text> : null}
+      {view.action ? <Button label={view.action} disabled={view.busy} onPress={onShare} /> : null}
+    </View>
   );
 }
 
