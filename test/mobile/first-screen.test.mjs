@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { firstScreen, welcomeContent } from "../../apps/mobile/src/screens/content.ts";
 import { initialRoute } from "../../apps/mobile/src/navigation/routes.ts";
@@ -15,10 +16,11 @@ test("the first screen opens on step 1 of onboarding, not a blank or a login", (
   assert.match(first.step, /^Step 1 of \d$/);
 });
 
-test("what is it: real chores with real proof, opened by the Keeper as Rifts", () => {
+test("what is it: a real-life game of real chores and real proof, opened by the Keeper as Rifts", () => {
   const { title, body } = firstScreen();
   assert.match(title, /chores/i);
   assert.match(title, /proof/i);
+  assert.match(body, /\bgame\b/i);
   assert.match(body, /\bKeeper\b/);
   assert.match(body, /\bRifts?\b/);
 });
@@ -43,4 +45,12 @@ test("one tap on names the E to S progression", () => {
   const second = welcomeContent("Welcome", 2);
   assert.match(second.title, /rank up/i);
   assert.match(second.body, /E to S/);
+});
+
+test("WelcomeScreen renders the Manhwa System game frame with RankMark, StatRow and primary/ghost actions", () => {
+  const src = readFileSync("apps/mobile/src/screens/WelcomeScreen.tsx", "utf8");
+  for (const sym of ["SystemPanel", "RankMark", "StatRow", "PrimaryButton", "GhostButton", "useReducedMotion", "useSafeAreaInsets", "heroRankReveal"]) {
+    assert.match(src, new RegExp(`\\b${sym}\\b`), `WelcomeScreen missing ${sym}`);
+  }
+  assert.match(src, /<RankMark\s+rank=\{rank\}\s+size="hero"\s+glowing\s*\/>/);
 });

@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "dataInventoryRef": "docs/data-inventory.md",
+  "commitments": {
+    "rawFramesLeaveDevice": false,
+    "zeroRetentionAiTiersOnly": true,
+    "modelsTrainedOnUserData": false,
+    "thirdPartyAdTracking": false,
+    "accountExportAvailable": true,
+    "accountHardDeleteMaxDays": 30,
+    "under13Excluded": true
+  },
+  "appStore": {
+    "dataUsedToTrackYou": [],
+    "dataLinkedToYou": [
+      {
+        "category": "User Content",
+        "types": ["Photos or Videos", "Audio Data"],
+        "purposes": ["App Functionality"],
+        "notes": "Redacted proof frames only when submitted (raw frames stay on device); optional ephemeral voice Keeper sessions on zero-retention AI tiers."
+      },
+      {
+        "category": "Identifiers",
+        "types": ["User ID"],
+        "purposes": ["App Functionality"],
+        "notes": "Account handle, auth subject, and passkey public keys."
+      },
+      {
+        "category": "Purchases",
+        "types": ["Purchase History"],
+        "purposes": ["App Functionality"],
+        "notes": "Subscription provider IDs and entitlements only; no raw payment card numbers."
+      },
+      {
+        "category": "Usage Data",
+        "types": ["Product Interaction"],
+        "purposes": ["Analytics", "App Functionality"],
+        "notes": "Consent-first, privacy-preserving gameplay events with no images or free text."
+      }
+    ],
+    "dataNotLinkedToYou": [
+      {
+        "category": "Diagnostics",
+        "types": ["Crash Data", "Performance Data"],
+        "purposes": ["App Functionality"],
+        "notes": "Privacy-scrubbed crash reports and OpenTelemetry traces/metrics; frames, tokens, and contact details are stripped."
+      }
+    ]
+  },
+  "googlePlayDataSafety": {
+    "collectsData": true,
+    "sharesDataWithThirdParties": false,
+    "encryptedInTransit": true,
+    "encryptedAtRest": true,
+    "accountDeletionInAppAndWeb": true,
+    "deletionWindowDays": 30,
+    "dataTypes": [
+      { "category": "Photos and videos", "type": "Photos", "optional": true, "ephemeral": false, "purposes": ["App functionality"] },
+      { "category": "Audio", "type": "Voice or sound recordings", "optional": true, "ephemeral": true, "purposes": ["App functionality"] },
+      { "category": "Personal info", "type": "User IDs", "optional": false, "ephemeral": false, "purposes": ["App functionality", "Account management"] },
+      { "category": "Financial info", "type": "Purchase history", "optional": true, "ephemeral": false, "purposes": ["App functionality"] },
+      { "category": "App activity", "type": "App interactions", "optional": true, "ephemeral": false, "purposes": ["Analytics", "App functionality"] },
+      { "category": "App info and performance", "type": "Crash logs", "optional": false, "ephemeral": false, "purposes": ["App functionality", "Analytics"] }
+    ]
+  }
+}
