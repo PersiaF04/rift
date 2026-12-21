@@ -29,7 +29,7 @@ export const EXPORT_INVENTORY = {
   included: ['db', 'media-store', 'payments'] as const,
   excluded: ['cache', 'mobile', 'vision-ai', 'realtime-ai', 'voice-ai', 'identity', 'telemetry'] as const,
 };
-export type ExportFileEntry = { path: string; contentType: string; bytes: number; sha256: string };
+export type ExportFileEntry = { path: string; contentType: string; bytes: number; sha256: string; createdAt?: string };
 export type ExportManifest = {
   schemaVersion: 1; exportedAt: string; playerId: string;
   inventory: typeof EXPORT_INVENTORY; files: ExportFileEntry[];
@@ -62,7 +62,9 @@ export async function exportPlayerData(deps: ExportDeps, playerId: string): Prom
     if (item.playerId !== playerId) throw new Error('export media ownership mismatch');
     const path = `media/${item.kind}/${safeToken(item.id)}.${EXT[item.contentType] ?? 'bin'}`;
     entries.push({ name: path, data: item.bytes });
-    files.push({ path, contentType: item.contentType, bytes: item.bytes.byteLength, sha256: sha256(item.bytes) });
+    files.push({
+      path, contentType: item.contentType, bytes: item.bytes.byteLength, sha256: sha256(item.bytes), createdAt: item.createdAt,
+    });
   }
 
   const manifest: ExportManifest = { schemaVersion: 1, exportedAt, playerId, inventory: EXPORT_INVENTORY, files };

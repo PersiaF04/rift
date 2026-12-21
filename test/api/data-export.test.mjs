@@ -57,13 +57,12 @@ test('export bundles all data-inventory JSON domains, kept images, and verified 
   ]);
   const data = JSON.parse(entries.get('data.json').toString('utf8'));
   assert.deepEqual(data.account.passkeyPublicKeyIds, ['pk_1']);
-  assert.equal(data.households.length, 1);
-  assert.equal(data.quests.length, 1);
-  assert.equal(data.proofs.length, 1);
+  assert.deepEqual([data.households.length, data.quests.length, data.proofs.length], [1, 1, 1]);
   assert.equal(data.progression[0].rank, 'D');
   assert.equal(data.subscriptions[0].entitlement, 'pro');
   const manifest = JSON.parse(entries.get('manifest.json').toString('utf8'));
   assert.deepEqual(manifest.inventory, EXPORT_INVENTORY);
+  assert.equal(manifest.files.find((f) => f.path === 'media/proof_frame/img-1.jpg').createdAt, '2026-12-10T00:00:00Z');
   for (const f of manifest.files) {
     assert.equal(createHash('sha256').update(entries.get(f.path)).digest('hex'), f.sha256);
   }
