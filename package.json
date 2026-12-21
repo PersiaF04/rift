@@ -13,7 +13,8 @@
   "scripts": {
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
-    "test": "node --test --test-concurrency=1 \"test/**/*.test.mjs\" && npm run coverage -w @rift/rules"
+    "test:root": "node --test --test-concurrency=1 \"test/**/*.test.mjs\"",
+    "test": "npm run test:root && npm test --workspaces --if-present"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
