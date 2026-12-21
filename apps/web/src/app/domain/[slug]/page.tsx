@@ -20,5 +20,5 @@ export default async function DomainPage({
   const { state } = await searchParams;
   const scenario = state && DOMAIN_SCENARIOS.has(state as DomainScenario) ? (state as DomainScenario) : undefined;
   const viewState = await selectDomainProvider(process.env, scenario).load(slug);
-  return <DomainViewer model={buildDomainViewModel(viewState)} />;
+  return <DomainViewer model={buildDomainViewModel(viewState, process.env.NEXT_PUBLIC_APP_URL)} />;
 }
