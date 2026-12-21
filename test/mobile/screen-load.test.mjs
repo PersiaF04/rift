@@ -72,3 +72,12 @@ test("the result reads the verdict; a rejection is ready content, never an error
   assert.match(rejected.data.lines[0], /^Rejected: /);
   assert.notEqual((await loadScreen("Result", replay("empty"))).kind, "empty");
 });
+
+test("the S21 inbox lists appeal outcomes and reaches empty and offline states", async () => {
+  const ready = await loadScreen("Inbox", replay("normal"));
+  assert.equal(ready.kind, "ready");
+  assert.match(ready.data.lines[0], /Appeal overturned, \+60 XP/);
+  assert.match(ready.data.lines[1], /Appeal upheld/);
+  assert.deepEqual(await loadScreen("Inbox", replay("empty")), { kind: "empty" });
+  assert.deepEqual(await loadScreen("Inbox", replay("offline")), { kind: "offline" });
+});

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, resultProofId, verdictLines } from "../../apps/mobile/src/result/verdict.ts";
 import { sealMotion, triggerSealFeedback } from "../../apps/mobile/src/result/seal.ts";
+import { appealStatusLine, inboxLines } from "../../apps/mobile/src/result/inbox.ts";
 
 const rejected = { proofId: "p1", status: "rejected", reason: "Wrong desk.", appealable: true };
 
@@ -52,4 +53,18 @@ test("the Seal signature moment stamps only approved proofs, with a reduced-moti
   triggerSealFeedback({ sound: { play: (c) => cues.push(`s:${c}`) }, haptics: { impact: (c) => cues.push(`h:${c}`) } });
   triggerSealFeedback({ sound: { play: (c) => cues.push(`s:${c}`) }, haptics: { impact: (c) => cues.push(`h:${c}`) }, muted: true });
   assert.deepEqual(cues, ["s:seal.stamp", "h:seal.stamp", "h:seal.stamp"]);
+});
+
+test("S21 inbox lines spell out open, overturned and upheld appeal outcomes plainly", () => {
+  const lines = inboxLines([
+    { appealId: "a1", proofId: "p1", riftTitle: "Clear the desk", status: "open", updatedAt: "2026-12-05T10:00:00Z" },
+    { appealId: "a2", proofId: "p2", riftTitle: "Empty the sink", status: "overturned", xpAwarded: 60, reason: "Same sink.", updatedAt: "2026-12-05T10:15:00Z" },
+    { appealId: "a3", proofId: "p3", riftTitle: "Clear the floor", status: "upheld", reason: "Still cluttered.", updatedAt: "2026-12-05T11:00:00Z" },
+  ]);
+  assert.deepEqual(lines, [
+    "Clear the desk: Appeal open, waiting for review",
+    "Empty the sink: Appeal overturned, +60 XP — Same sink.",
+    "Clear the floor: Appeal upheld — Still cluttered.",
+  ]);
+  assert.equal(appealStatusLine({ appealId: "a4", proofId: "p4", riftTitle: "Bins", status: "upheld", updatedAt: "2026-12-05T11:00:00Z" }), "Bins: Appeal upheld");
 });

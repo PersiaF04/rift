@@ -66,6 +66,7 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
               {view.title ? <Text variant="label">{view.title}</Text> : null}
               {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
               {view.action ? <Button label={view.action} variant="secondary" disabled={view.busy} onPress={sendAppeal} /> : null}
+              {appeal?.kind === 'open' ? <Button label="Open inbox" variant="secondary" onPress={() => navigation.push('Inbox')} /> : null}
             </View>
           ) : null}
           {screen.primary ? <Button label={screen.primary.label} onPress={() => navigation.push(nextAfterVerdict(state.data))} /> : null}

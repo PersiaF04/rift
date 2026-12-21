@@ -58,6 +58,11 @@ export type Household = { name: string; me: string; members: Member[]; chores: s
   invite: { code: string; expiresAt: string; expired: boolean }; spotChecks: SpotCheck[]; chatOptIn: boolean };
 
 export type AppealReceipt = { appealId: string; proofId: string };
+export type AppealStatus = 'open' | 'upheld' | 'overturned';
+export type AppealItem = {
+  appealId: string; proofId: string; riftTitle: string;
+  status: AppealStatus; reason?: string; xpAwarded?: number; updatedAt: string;
+};
 
 export type ApiError =
   | { kind: 'offline' }

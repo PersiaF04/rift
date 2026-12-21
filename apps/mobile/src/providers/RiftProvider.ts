@@ -1,5 +1,5 @@
 import type {
-  ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, PlayerStatus, ProofReceipt, ProofSubmission,
+  ActiveRift, ApiResult, AppealItem, AppealReceipt, IdempotencyKey, PlayerStatus, ProofReceipt, ProofSubmission,
   ProofNonce, QuestBoard, Rift, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
@@ -16,6 +16,7 @@ export interface RiftProvider {
   submitProof(proof: ProofSubmission, key: IdempotencyKey): Promise<ApiResult<ProofReceipt>>;
   getVerdict(proofId: string): Promise<ApiResult<Verdict>>;
   appeal(proofId: string, key: IdempotencyKey): Promise<ApiResult<AppealReceipt>>;
+  getAppeals(): Promise<ApiResult<AppealItem[]>>;
   getStatus(): Promise<ApiResult<PlayerStatus>>;
   // Sampled redaction audit rows (metadata only). Held locally until an audit worker exists.
   auditQueue(): Promise<ApiResult<AuditQueue>>;
