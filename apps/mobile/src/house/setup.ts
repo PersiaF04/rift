@@ -2,11 +2,9 @@ import type { Member } from '../api/types.ts';
 
 export type WeightedChore = { name: string; effort: 1 | 2 | 3 };
 export type FairAssignment = { chore: string; effort: 1 | 2 | 3; member: Member };
-
 export const DEFAULT_CHORES: readonly WeightedChore[] = [
   { name: 'Bathroom', effort: 3 }, { name: 'Floors', effort: 2 }, { name: 'Dishes', effort: 2 }, { name: 'Bins', effort: 1 },
 ];
-
 export function parseMembers(raw: string, leadName: string): Member[] {
   const seen = new Set<string>(), out: Member[] = [];
   for (const name of [leadName, ...raw.split(/[,\n]+/)].map((s) => s.trim()).filter(Boolean)) {
@@ -16,7 +14,6 @@ export function parseMembers(raw: string, leadName: string): Member[] {
   }
   return out;
 }
-
 // Effort-fair greedy least-loaded assignment (heaviest chore first), mirroring @rift/rules planWeek.
 export function fairAssignments(members: readonly Member[], chores: readonly WeightedChore[]): FairAssignment[] {
   if (!members.length || !chores.length) return [];

@@ -22,8 +22,6 @@ import { houseChatNote } from './houseChatNote.ts';
 import { previewState } from './load.ts';
 
 const newKey = createKeyFactory(randomUUID);
-const label = 'The Keeper posts in the house chat';
-
 const toHouseState = (r: Awaited<ReturnType<typeof provider.getHousehold>>): ScreenState<Household> =>
   !r.ok ? (r.error.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: true })
     : r.value && r.value.members.length >= 2 ? { kind: 'ready', data: r.value } : { kind: 'empty' };
@@ -42,21 +40,18 @@ export function HouseholdScreen({ navigation, route }: NativeStackScreenProps<Pa
     provider.getHousehold().then((r) => alive && setState(toHouseState(r)));
     return () => { alive = false; };
   }, [attempt, preview]);
-  if (state.kind !== 'ready' && state.kind !== 'empty')
-    return <StateView state={state} copy={copyFor('Household')} onAction={() => setAttempt((n) => n + 1)} />;
+  if (state.kind !== 'ready' && state.kind !== 'empty') return <StateView state={state} copy={copyFor('Household')} onAction={() => setAttempt((n) => n + 1)} />;
   return <HouseholdBody house={state.kind === 'ready' ? state.data : null} onHouse={(h) => setState({ kind: 'ready', data: h })} navigation={navigation} />;
 }
 
 function HouseholdBody({ house, onHouse, navigation }: { house: Household | null; onHouse: (h: Household) => void; navigation: NativeStackScreenProps<ParamList, RouteName>['navigation'] }) {
   const { color } = useTheme();
-  const [editing, setEditing] = useState(false), [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false), [busy, setBusy] = useState(false), [status, setStatus] = useState<string>();
   const [houseName, setHouseName] = useState(house?.name ?? 'Flat 3'), [mateText, setMateText] = useState(() => matesOf(house));
-  const [status, setStatus] = useState<string>();
   useAnnounce(status);
   const draft = parseMembers(mateText, leadOf(house));
   const planLine = fairAssignments(draft, DEFAULT_CHORES).map((p) => `${p.chore}: ${p.member.name}`).join(' · ');
-  const showForm = !house || editing;
-  const card = [styles.card, { backgroundColor: color.surface, borderColor: color.border }];
+  const showForm = !house || editing, card = [styles.card, { backgroundColor: color.surface, borderColor: color.border }];
   const save = async () => {
     if (busy) return;
     setBusy(true);
@@ -86,12 +81,10 @@ function HouseChatToggle({ house, onHouse }: { house: Household; onHouse: (h: Ho
     setFailed(!r.ok);
     onHouse(r.ok ? r.value : { ...house, chatOptIn: !next });
   };
-  return <SwitchRow label={label} value={house.chatOptIn} onValueChange={change} note={houseChatNote({ on: house.chatOptIn, failed, chatLink: house.chatLink ?? null })} />;
+  return <SwitchRow label="The Keeper posts in the house chat" value={house.chatOptIn} onValueChange={change} note={houseChatNote({ on: house.chatOptIn, failed, chatLink: house.chatLink ?? null })} />;
 }
-
 function RotaForm({ card, houseName, mateText, onName, onMates, preview }: { card: object[]; houseName: string; mateText: string; onName: (s: string) => void; onMates: (s: string) => void; preview?: string }) {
-  const { color } = useTheme();
-  const input = [styles.input, { color: color.text, borderColor: color.border }];
+  const { color } = useTheme(), input = [styles.input, { color: color.text, borderColor: color.border }];
   return (<View style={card}>
     <TextInput value={houseName} onChangeText={onName} placeholder="House name" placeholderTextColor={color.textMuted} accessibilityLabel="House name" style={input} />
     <TextInput value={mateText} onChangeText={onMates} placeholder="Sam, Ali, Jo" placeholderTextColor={color.textMuted} accessibilityLabel="Housemates, comma separated" style={input} />
