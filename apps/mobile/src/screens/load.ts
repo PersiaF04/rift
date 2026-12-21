@@ -1,7 +1,7 @@
 import type { ApiError, ApiResult, Household, Rift, Surface } from '../api/types.ts';
 import { tutorialRiftId } from '../flow/onboardingSteps.ts';
 import { claimConflict, rotaWeek } from '../house/rota.ts';
-import { formatDate, formatWeekday, t } from '../i18n/index.ts';
+import { formatDate, formatPercent, formatWeekday, t } from '../i18n/index.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import { gate } from '../lens/gates.ts';
@@ -34,6 +34,12 @@ export async function readTutorialRift(online: RiftProvider, phone: RiftProvider
     ({ lines: [t('load.riftPreview', { title: r.title, xp: r.xpPreview }), ...(offline ? [copyFor('Tutorial').offline.body] : [])] }));
 }
 
+export function formatSceneLine(surface: Surface, confidence?: number): string {
+  return confidence !== undefined && confidence >= 0 && confidence <= 1
+    ? t('load.lensSurfaceConfidence', { surface, confidence: formatPercent(confidence) })
+    : t('load.lensSurface', { surface });
+}
+
 // What each stub screen reads from the provider; `null` means a designed empty state.
 // Screens without a loader are ready at once (their flows land in later issues).
 export const loaders: Partial<Record<RouteName, Loader>> = {
@@ -41,7 +47,7 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     const [device, scan] = await Promise.all([lens.readDevice(), lens.capture().then((f) => redact(f, lens.detect))]).catch(() => []);
     if (!device || !scan) return { ok: false, error: { kind: 'unavailable' } };
     const { mode, reasons } = gate(device);
-    return { ok: true, value: scan.surface ? { lines: [t('load.lensSurface', { surface: scan.surface }),
+    return { ok: true, value: scan.surface ? { lines: [formatSceneLine(scan.surface, scan.confidence),
       scan.redacted.length ? t('load.lensRedacted', { kinds: scan.redacted.map((r) => r.kind).join(', ') }) : t('load.lensClean'),
       mode === 'ar' ? t('load.lensAr') : t('load.lensFlat', { reasons: reasons.join(', ') })] } : null };
   },

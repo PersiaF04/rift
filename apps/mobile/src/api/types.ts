@@ -68,9 +68,14 @@ export type Member = { id: string; name: string };
 export type Claim = { day: number; memberId: string; name: string; at: string };
 export type SpotCheck = { proofId: string; chore: string; by: string; confirmedBy?: string };
 
+export type HouseChatChannel = 'telegram' | 'whatsapp';
+export type HouseChatLinkInfo = { channel: HouseChatChannel; chatId: string; isTestChat: boolean };
+export type HouseChatLinkInput = { channel: HouseChatChannel; chatId: string; isTestChat?: boolean };
+
 // `null` from getHousehold means no house yet. `chatOptIn`: the Keeper posts to the house chat (E6.R6).
 export type Household = { name: string; me: string; members: Member[]; chores: string[]; claims: Claim[];
-  invite: { code: string; expiresAt: string; expired: boolean }; spotChecks: SpotCheck[]; chatOptIn: boolean };
+  invite: { code: string; expiresAt: string; expired: boolean }; spotChecks: SpotCheck[]; chatOptIn: boolean;
+  chatLink?: HouseChatLinkInfo | null };
 
 export type AppealReceipt = { appealId: string; proofId: string };
 

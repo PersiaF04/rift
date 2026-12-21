@@ -34,6 +34,7 @@ export const en = {
   'load.riftPreview': '{title}, about {xp} XP',
   'load.riftPreviewSample': '{title}, about {xp} XP, sample',
   'load.lensSurface': 'A {surface} is in view',
+  'load.lensSurfaceConfidence': 'A {surface} is in view ({confidence} confidence)',
   'load.lensRedacted': 'Hidden on this phone: {kinds}',
   'load.lensClean': 'Nothing private in view',
   'load.lensAr': 'Lens view',
