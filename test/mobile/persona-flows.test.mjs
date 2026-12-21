@@ -93,6 +93,26 @@ test("Housemate persona: walks Household, RotaWeek, SpotCheck and Invite (includ
   assert.match(expired.data.lines[0], /invite has expired/i);
 });
 
+test("Player persona: walks the main Rift loop from Lens through signature moments to Home", async () => {
+  const provider = createReplayProvider({ sleep: instant });
+  const lens = createReplayLens();
+  const visited = [];
+  let cur = { name: "Lens", params: undefined };
+  while (cur && cur.name !== "Home") {
+    const state = await loadScreen(cur.name, provider, lens);
+    assert.equal(state.kind, "ready", `${cur.name} failed to load`);
+    visited.push(cur.name);
+    cur = destination(cur.name, cur.params);
+  }
+  visited.push(cur?.name);
+  assert.deepEqual(visited, ["Lens", "RiftWindow", "ActiveRift", "ProofCapture", "Judging", "Result", "RankUp", "Home"]);
+
+  const nav = readFileSync("apps/mobile/src/navigation/RootNavigator.tsx", "utf8");
+  for (const name of ["Welcome", "Tutorial", "RiftWindow", "ProofCapture", "Result", "RankUp", "Status", "Household", "Ledger", "Friends", "Privacy"]) {
+    assert.match(nav, new RegExp(`\\b${name}:\\s*\\w+`), `RootNavigator missing real screen wiring for ${name}`);
+  }
+});
+
 test("first-playable checklist stays not passed while items are unticked and names every blocker", () => {
   const doc = readFileSync("docs/first-playable.md", "utf8");
   const items = [...doc.matchAll(/^- \[( |x)\] (.+)$/gm)].map((m) => ({ checked: m[1] === "x", text: m[2] }));
