@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function HomePage() {
   return (
-    <main className="stack">
+    <div className="stack">
       <header className="stack-sm">
         <h1>RIFT</h1>
         <p className="muted">Manage your RIFT account or inspect a player or household Domain in replay mode.</p>
@@ -21,6 +21,6 @@ export default function HomePage() {
           <Link className="btn" href="/domain/player/missing-player">Preview not-found Domain</Link>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

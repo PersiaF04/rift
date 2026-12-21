@@ -9,7 +9,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Privacy' | 'Ledger';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger';
 
 export type Route = {
   id: `S${number}`;
@@ -74,9 +74,13 @@ export const routes: readonly Route[] = [
   { id: 'S11', name: 'ProfileSetup', title: 'Profile setup', primary: { label: 'Save profile', next: 'Status' },
     copy: { empty: { title: 'Set up your profile', body: 'Choose a handle, timezone and energy pattern to tune your Rifts.' },
       loading: 'Loading your profile', offline: { title: "You're offline", body: 'Profile changes save when you are back online.' } } },
+  { id: 'S22', name: 'Settings', title: 'Settings', primary: { label: 'System sounds' }, copy: {} },
   { id: 'S24', name: 'Privacy', title: 'Privacy and data', primary: { label: 'Export my data' },
     copy: { loading: 'Loading what RIFT holds', error: { title: "Your data summary didn't load", body: 'Nothing was changed.', action: 'Try again' },
       offline: { title: "You're offline", body: 'Export and deletion need a connection. Nothing was changed.' } } },
+  { id: 'S23', name: 'KeeperSettings', title: 'Keeper settings', primary: { label: 'Save' },
+    copy: { loading: 'Loading Keeper settings',
+      offline: { title: "You're offline", body: 'Changes stay on this phone and sync when you are back.' } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';

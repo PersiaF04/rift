@@ -67,6 +67,10 @@ export type Household = { name: string; me: string; members: Member[]; chores: s
 
 export type AppealReceipt = { appealId: string; proofId: string };
 
+export type KeeperTone = 'strict' | 'encouraging';
+export type QuietHours = { enabled: boolean; startHour: number; endHour: number };
+export type KeeperSettings = { tone: KeeperTone; quietHours: QuietHours; updatedAt: string };
+export type KeeperSettingsInput = Omit<KeeperSettings, 'updatedAt'>;
 export type LedgerPanel = { id: string; kind: 'rift_clear' | 'rank_up' | 'house_win'; title: string; narration: string; impact?: string; redactedRef?: string };
 export type Ledger = { id: string; weekOf: string; status: 'ready' | 'pending'; panels: LedgerPanel[] };
 export type LedgerShare = { shareId: string; url: string; expiresAt: string };
@@ -94,7 +98,6 @@ export type InboxItem = {
   createdAt: string; read: boolean; target: NotificationTarget;
 };
 
-export type QuietHours = { enabled: boolean; startHour: number; endHour: number };
 export type NotificationSettings = {
   quietHours: QuietHours; kinds: Record<NotificationKind, boolean>; weeklyCap: number; smartSend: boolean;
 };
