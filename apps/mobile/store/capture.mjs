@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
 export const VIEWPORTS = [
-  { id: 'small-phone', width: 390, height: 844, scale: 2, target: 'Google Play & iPhone 6.1"' },
+  { id: 'small-phone', width: 390, height: 844, scale: 3, target: 'Google Play & iPhone 6.1"' },
   { id: 'large-phone', width: 430, height: 932, scale: 3, target: 'App Store 6.7"' },
 ];
 

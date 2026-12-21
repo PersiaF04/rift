@@ -18,6 +18,8 @@ test('store capture covers both small and large phone viewports', () => {
   const small = VIEWPORTS.find((v) => v.id === 'small-phone');
   const large = VIEWPORTS.find((v) => v.id === 'large-phone');
   assert.ok(large.width * large.scale > small.width * small.scale);
+  assert.equal(small.width * small.scale, 1170);
+  assert.equal(small.height * small.scale, 2532);
   assert.equal(large.width * large.scale, 1290);
   assert.equal(large.height * large.scale, 2796);
 });
@@ -43,7 +45,7 @@ test('chromeArgs and ffmpegPreviewArgs build deterministic capture commands', ()
   const args = chromeArgs('http://127.0.0.1:8765/home', '/tmp/home.png', VIEWPORTS[0]);
   assert.ok(args.includes('--headless=new'));
   assert.ok(args.includes('--window-size=390,844'));
-  assert.ok(args.includes('--force-device-scale-factor=2'));
+  assert.ok(args.includes('--force-device-scale-factor=3'));
   assert.ok(args.includes('--screenshot=/tmp/home.png'));
   assert.equal(args.at(-1), 'http://127.0.0.1:8765/home');
 
