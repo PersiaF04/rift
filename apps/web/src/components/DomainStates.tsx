@@ -24,10 +24,8 @@ export function DomainStateView({ state, retryHref = "/" }: { state: Exclude<Dom
   return (
     <main className="stack">
       <section className="panel stack" role={copy.role}>
-        <div className="stack-sm">
-          <h1>{copy.title}</h1>
-          <p className="muted">{copy.body}</p>
-        </div>
+        <h1>{copy.title}</h1>
+        <p className="muted">{copy.body}</p>
         <Link className="btn primary" href={isRetry ? retryHref : "/"}>{action}</Link>
       </section>
     </main>

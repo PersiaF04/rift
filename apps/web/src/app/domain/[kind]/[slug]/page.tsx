@@ -7,10 +7,7 @@ import type { DomainScenario } from "../../../../domain/types.ts";
 
 const SCENARIOS = new Set<DomainScenario>(["ready", "loading", "error", "offline"]);
 
-export default async function DomainPage({
-  params,
-  searchParams,
-}: {
+export default async function DomainPage({ params, searchParams }: {
   params: Promise<{ kind: string; slug: string }>;
   searchParams: Promise<{ state?: string }>;
 }) {
