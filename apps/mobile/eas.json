@@ -1,0 +1,31 @@
+{
+  "cli": {
+    "version": ">= 13.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "beta": {
+      "distribution": "store",
+      "channel": "beta",
+      "autoIncrement": true,
+      "ios": {
+        "resourceClass": "m-medium"
+      },
+      "android": {
+        "buildType": "app-bundle"
+      }
+    }
+  },
+  "submit": {
+    "beta": {
+      "ios": {
+        "bundleIdentifier": "app.rift.mobile"
+      },
+      "android": {
+        "applicationId": "app.rift.mobile",
+        "track": "internal",
+        "releaseStatus": "draft"
+      }
+    }
+  }
+}
