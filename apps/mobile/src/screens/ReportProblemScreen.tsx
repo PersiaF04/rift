@@ -42,7 +42,6 @@ export function ReportProblemScreen({ navigation, route: nav }: NativeStackScree
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Report a problem</Text>
       <Text muted>Screenshots are redacted on this phone before anything leaves it.</Text>
       {preview && preview.kind !== 'ready' ? <StateView state={preview} copy={copyFor('ReportProblem')} onAction={() => {}} /> : (
         <View style={styles.form}>
