@@ -8,7 +8,7 @@ import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import { gate } from '../lens/gates.ts';
 import { redact, type LensDevice } from '../lens/redact.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
-import { resultProofId, verdictLines } from '../result/verdict.ts';
+import { judgingLoading, resultProofId, verdictLines } from '../result/verdict.ts';
 import type { ScreenState } from '../states/screenState.ts';
 
 type Loaded = { lines: string[]; riftId?: string };
@@ -54,6 +54,7 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
       lines: [r.title, `Effort ${r.effort} of 3`, `About ${r.xpPreview} XP`, ...(r.proofKind !== 'camera' ? [proofLabel(r.proofKind)] : [])],
     } : null;
   }),
+  Judging: async (p, _l, params) => map(await p.getVerdict(params?.proofId ?? resultProofId), (v) => ({ lines: [judgingLoading(v)] })),
   Result: async (p, _l, params) => map(await p.getVerdict(params?.proofId ?? resultProofId), (v) => ({ lines: verdictLines(v) })),
   Tutorial: (p) => readTutorialRift(p),
   Status: async (p) => map(await p.getStatus(), (s) => s.xp === 0 ? null : {
