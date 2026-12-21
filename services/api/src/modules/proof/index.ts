@@ -11,4 +11,6 @@ export { createMemoryRateLimiter } from './rate-limit.ts';
 export type { RateLimiter, RateLimitResult } from './rate-limit.ts';
 export { submitProof, createMemoryIntakeStore } from './submit.ts';
 export type { ProofIntakeStore, SubmitDeps, SubmitResult, SubmitError, OutboxRow } from './submit.ts';
+export { recordVerdict, createMemoryAwardStore, toWireVerdict } from './award.ts';
+export type { AwardStore, AwardDeps, VerdictInput, AwardRecord, LedgerRow, RecordVerdictResult, WireVerdict } from './award.ts';
 export type { ProofNonce, Attestation, ProofReceipt, ProofStatus, ProofSubmission, ProofRecord, JudgeJob } from './types.ts';
