@@ -30,8 +30,11 @@ export const linking = {
 
 // Resolves notification deep links (including shorthand paths like /rift/<id>) into React Navigation state.
 export function resolveLinkPath(path: string) {
-  const dest = parseDeepLink(`rift://${path.replace(/^\/+/, '')}`);
-  return dest ? { routes: [{ name: dest.name, params: dest.params }] } : undefined;
+  const raw = `rift://${path.replace(/^\/+/, '')}`;
+  const dest = parseDeepLink(raw);
+  if (!dest) return undefined;
+  const state = new URL(raw).searchParams.get('state') ?? undefined;
+  return { routes: [{ name: dest.name, params: state ? { ...dest.params, state } : dest.params }] };
 }
 
 // The primary action's destination: the welcome flow while onboarding, else the route table.

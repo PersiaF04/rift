@@ -41,6 +41,7 @@ test("a /welcome?page=2 link parses page as a number so onboarding resumes there
 
 test("resolveLinkPath routes shorthand notification paths to their exact screens", () => {
   assert.deepEqual(resolveLinkPath("/rift/rift-desk"), { routes: [{ name: "RiftWindow", params: { riftId: "rift-desk" } }] });
+  assert.deepEqual(resolveLinkPath("/rift/rift-desk?state=offline"), { routes: [{ name: "RiftWindow", params: { riftId: "rift-desk", state: "offline" } }] });
   assert.deepEqual(resolveLinkPath("/proof/proof-replay"), { routes: [{ name: "Result", params: { proofId: "proof-replay" } }] });
   assert.deepEqual(resolveLinkPath("/ledger/2026-W49"), { routes: [{ name: "Ledger", params: { ledgerId: "2026-W49" } }] });
   assert.equal(resolveLinkPath("/welcome?page=2"), undefined);
