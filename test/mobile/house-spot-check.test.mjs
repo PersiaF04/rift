@@ -32,4 +32,11 @@ test("reviewSpotCheck records questions and honours offline/error scenarios", as
   const offline = createReplayProvider({ scenario: "offline", sleep: fast });
   const off = await offline.reviewSpotCheck("proof-floors", "confirm", "k-off");
   assert.deepEqual(off, { ok: false, error: { kind: "offline" } });
+
+  const race = createReplayProvider({ sleep: () => new Promise((r) => setTimeout(r, 10)) });
+  const [a, b] = await Promise.all([
+    race.reviewSpotCheck("proof-floors", "confirm", "k-r1"),
+    race.reviewSpotCheck("proof-floors", "question", "k-r2"),
+  ]);
+  assert.equal([a.ok, b.ok].filter(Boolean).length, 1);
 });

@@ -40,8 +40,10 @@ export function createReplayDomainProvider(defaultScenario: DomainScenario = "re
         return { kind: "error", message: "The Keeper could not reach this Domain right now. Try again shortly.", retryable: true };
       }
       const key = `${kind}:${slug}`;
-      if (Object.hasOwn(PRIVATE_DOMAINS, key)) return { kind: "private", targetKind: kind, slug, ownerLabel: PRIVATE_DOMAINS[key] };
-      if (Object.hasOwn(RECORDED_DOMAINS, key)) return { kind: "ready", profile: RECORDED_DOMAINS[key] };
+      const ownerLabel = Object.hasOwn(PRIVATE_DOMAINS, key) ? PRIVATE_DOMAINS[key] : undefined;
+      if (ownerLabel !== undefined) return { kind: "private", targetKind: kind, slug, ownerLabel };
+      const profile = Object.hasOwn(RECORDED_DOMAINS, key) ? RECORDED_DOMAINS[key] : undefined;
+      if (profile) return { kind: "ready", profile };
       return { kind: "not_found", targetKind: kind, slug };
     },
   };
