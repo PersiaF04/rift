@@ -61,6 +61,14 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    async saveHouseholdRota(name, members, chores, key) {
+      const seen = applied.get(key);
+      if (seen) return seen as ApiResult<typeof household>;
+      if (failures[scenario]) return { ok: false, error: failures[scenario]! };
+      if (!name.trim() || members.length < 2 || chores.length === 0)
+        return { ok: false, error: { kind: 'invalid', message: 'Add a house name, at least 2 housemates, and 1 chore.' } };
+      return once(key, () => (household = { ...household, name: name.trim(), me: members[0].id, members: [...members], chores: [...chores], claims: [] }));
+    },
     getProfile: () => reply(() => (scenario === 'empty' ? null : profile)),
     saveProfile: (input, key) => once(key, () => (profile = { ...profile, ...input })),
     getInbox: () => reply(() => (scenario === 'empty' ? [] : recordings.inbox)),
