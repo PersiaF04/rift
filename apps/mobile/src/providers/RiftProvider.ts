@@ -1,6 +1,6 @@
 import type {
-  ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, PlayerProfile, PlayerStatus, ProfileInput,
-  ProofNonce, ProofReceipt, ProofSubmission, QuestBoard, Rift, Verdict, Household,
+  AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, Duel, IdempotencyKey, InboxItem, NotificationSettings, PlayerProfile, PlayerStatus, ProfileInput,
+  ProofNonce, ProofReceipt, ProofSubmission, QuestBoard, Rift, SocialBoard, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
 
@@ -23,4 +23,11 @@ export interface RiftProvider {
   setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
   getProfile(): Promise<ApiResult<PlayerProfile | null>>;
   saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
+  getSocial(): Promise<ApiResult<SocialBoard>>;
+  challengeDuel(opponentId: string, key: IdempotencyKey): Promise<ApiResult<Duel>>;
+  getInbox(): Promise<ApiResult<InboxItem[]>>;
+  getNotificationSettings(): Promise<ApiResult<NotificationSettings>>;
+  saveNotificationSettings(settings: NotificationSettings, key: IdempotencyKey): Promise<ApiResult<NotificationSettings>>;
+  getAccount(): Promise<ApiResult<AccountSession>>;
+  authenticate(req: AuthRequest, key: IdempotencyKey): Promise<AuthResult>;
 }

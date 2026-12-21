@@ -1,0 +1,24 @@
+appId: app.rift.mobile
+tags:
+  - normal-scenario
+---
+- launchApp: { clearState: true }
+- assertVisible: "Step 1 of 3"
+- assertVisible: "Real chores. Real proof."
+- tapOn: "Start"
+- assertVisible: "Step 2 of 3"
+- assertVisible: "Clear them to rank up."
+- tapOn: "Start"
+- assertVisible: "Step 3 of 3"
+- assertVisible: "The Lens sees your room."
+- tapOn: "Allow camera"
+- assertVisible: "A Rift has opened on your desk"
+- tapOn: "Accept"
+- assertVisible: "Clear the desk"
+- tapOn: "It is clear"
+- assertVisible: "Seal your proof"
+- tapOn: "Seal proof"
+- assertVisible: "That is the loop"
+- tapOn: "Open the quest board"
+- assertVisible: "Quest board"
+- assertVisible: "Open the top Rift"
