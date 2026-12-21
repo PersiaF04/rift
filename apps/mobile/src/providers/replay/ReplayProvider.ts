@@ -36,6 +36,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   let household = recordings.household;
+  let keeperSettings = recordings.keeperSettings;
   const appeals = new Map<string, string>(); // proof id → its open appeal
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
 
@@ -59,5 +60,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    getKeeperSettings: () => reply(() => keeperSettings),
+    saveKeeperSettings: (next, key) => once(key, () => (keeperSettings = { ...next, updatedAt: new Date().toISOString() })),
   };
 }

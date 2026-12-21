@@ -59,6 +59,11 @@ export type Household = { name: string; me: string; members: Member[]; chores: s
 
 export type AppealReceipt = { appealId: string; proofId: string };
 
+export type KeeperTone = 'strict' | 'encouraging';
+export type QuietHours = { enabled: boolean; startHour: number; endHour: number };
+export type KeeperSettings = { tone: KeeperTone; quietHours: QuietHours; updatedAt: string };
+export type KeeperSettingsInput = Omit<KeeperSettings, 'updatedAt'>;
+
 export type ApiError =
   | { kind: 'offline' }
   | { kind: 'unavailable' }
