@@ -59,10 +59,13 @@ export function createRedisClient(url: string): RedisClient {
     }
   });
   sock.on('error', (e) => { while (queue.length) queue.shift()!.err(e); });
-  const cmd = (...args: (string | number)[]) => new Promise<unknown>((ok, err) => {
+  const send = (...args: (string | number)[]) => new Promise<unknown>((ok, err) => {
     queue.push({ ok, err });
     sock.write(encode(args));
   });
+  const db = u.pathname.replace(/^\//, '');
+  const ready = db ? send('SELECT', db) : Promise.resolve();
+  const cmd = async (...args: (string | number)[]) => { await ready; return send(...args); };
   return {
     cmd,
     evalsha: (sha, keys, args) => cmd('EVALSHA', sha, keys.length, ...keys, ...args) as Promise<[number, number]>,
