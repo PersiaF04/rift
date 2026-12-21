@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { DomainStateView } from "../../../../components/DomainStates.tsx";
 import { DomainView } from "../../../../components/DomainView.tsx";
 import { selectDomainProvider } from "../../../../domain/replay.ts";
@@ -15,11 +16,10 @@ export default async function DomainPage({
 }) {
   const { kind, slug } = await params;
   const { state: rawState } = await searchParams;
-  if (!isDomainKind(kind)) {
-    return <DomainStateView state={{ kind: "not_found", targetKind: "player", slug: `${kind}/${slug}` }} />;
-  }
+  if (!isDomainKind(kind)) notFound();
   const scenario = rawState && SCENARIOS.has(rawState as DomainScenario) ? (rawState as DomainScenario) : "ready";
   const result = await selectDomainProvider().load(kind, slug, scenario);
+  if (result.kind === "not_found") notFound();
   if (result.kind === "ready") return <DomainView profile={result.profile} />;
   return <DomainStateView state={result} retryHref={`/domain/${kind}/${encodeURIComponent(slug)}`} />;
 }
