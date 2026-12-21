@@ -1,6 +1,6 @@
 import type {
-  ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, PaywallOffer, PlayerStatus, ProofReceipt, ProofSubmission,
-  ProofNonce, QuestBoard, Rift, Verdict, Household,
+  ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, InboxItem, NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, ProfileInput,
+  ProofNonce, ProofReceipt, ProofSubmission, QuestBoard, Rift, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
 
@@ -22,4 +22,9 @@ export interface RiftProvider {
   getHousehold(): Promise<ApiResult<Household | null>>;
   setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
   getPaywallOffer(): Promise<ApiResult<PaywallOffer>>;
+  getProfile(): Promise<ApiResult<PlayerProfile | null>>;
+  saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
+  getInbox(): Promise<ApiResult<InboxItem[]>>;
+  getNotificationSettings(): Promise<ApiResult<NotificationSettings>>;
+  saveNotificationSettings(settings: NotificationSettings, key: IdempotencyKey): Promise<ApiResult<NotificationSettings>>;
 }
