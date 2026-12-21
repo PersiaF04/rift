@@ -59,3 +59,31 @@ jobs:
           script: |
             const { upsertPreviewComment } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/preview-comment.mjs`);
             await upsertPreviewComment({ github, context });
+  maestro-e2e:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    needs: web-preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Validate Maestro flows against mobile routes and copy
+        run: node --test test/mobile/maestro-flows.test.mjs
+      - name: Note missing native preview build
+        if: vars.MAESTRO_PREVIEW_APK_URL == ''
+        run: 'echo "Skipping emulator run: preview.yml builds web only until EAS native preview builds (#94) land."'
+      - name: Run Maestro flows on Android preview build
+        if: vars.MAESTRO_PREVIEW_APK_URL != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          script: |
+            curl -Ls "https://get.maestro.mobile.dev" | bash
+            export PATH="$PATH:$HOME/.maestro/bin"
+            curl -fsSL "${{ vars.MAESTRO_PREVIEW_APK_URL }}" -o /tmp/rift-preview.apk
+            adb install -r /tmp/rift-preview.apk
+            maestro test --include-tags=normal-scenario apps/mobile/.maestro
