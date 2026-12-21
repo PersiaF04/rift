@@ -22,7 +22,10 @@ export const RotaWeekSchema = z.strictObject({
   householdId: HouseholdIdSchema,
   /** Monday of the week, ISO date. */
   weekStart: z.iso.date(),
-  slots: z.array(RotaSlotSchema),
+  slots: z.array(RotaSlotSchema).refine(
+    (slots) => new Set(slots.map((s) => `${s.questId}:${s.day}`)).size === slots.length,
+    "duplicate (questId, day) slot in rota week",
+  ),
 });
 export type RotaWeek = z.infer<typeof RotaWeekSchema>;
 

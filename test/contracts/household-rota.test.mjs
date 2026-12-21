@@ -34,10 +34,11 @@ test("QuestSchema validates effort bounds and verification mode", () => {
 
 test("RotaSlotSchema, RotaWeekSchema and RotaActionSchema validate status and actions", () => {
   const base = { questId: uuid(20), day: "2026-12-07", effort: 2, spotCheck: false };
-  const open = { status: "open", ...base };
-  const claimed = { status: "claimed", assigneeId: uuid(1), ...base };
-  const done = { status: "done", assigneeId: uuid(1), completedAt: "2026-12-07T18:00:00Z", ...base };
+  const open = { status: "open", ...base, day: "2026-12-07" };
+  const claimed = { status: "claimed", assigneeId: uuid(1), ...base, day: "2026-12-08" };
+  const done = { status: "done", assigneeId: uuid(1), completedAt: "2026-12-09T18:00:00Z", ...base, day: "2026-12-09" };
   ok(c.RotaWeekSchema, { id: uuid(30), householdId: uuid(10), weekStart: "2026-12-07", slots: [open, claimed, done] });
+  bad(c.RotaWeekSchema, { id: uuid(30), householdId: uuid(10), weekStart: "2026-12-07", slots: [open, { ...claimed, day: "2026-12-07" }] });
   bad(c.RotaSlotSchema, { status: "claimed", ...base });
   bad(c.RotaSlotSchema, { status: "done", assigneeId: uuid(1), ...base });
   ok(c.RotaActionSchema, { type: "claim", rotaId: uuid(30), questId: uuid(20), day: "2026-12-10" });
