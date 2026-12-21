@@ -95,15 +95,26 @@ function grantFor(sub: SubscriptionRecord, now: number): { expiresAt: number; in
   return null;
 }
 
+function isBetterGrant(
+  grant: { expiresAt: number; inGrace: boolean },
+  best: { expiresAt: number; inGrace: boolean } | null,
+): boolean {
+  if (!best) return true;
+  if (best.inGrace !== grant.inGrace) return !grant.inGrace;
+  return grant.expiresAt > best.expiresAt;
+}
+
+function freeState(latest: SubscriptionRecord | null): Entitlement['state'] {
+  if (!latest) return 'none';
+  return latest.state === 'revoked' || latest.state === 'billing_retry' ? latest.state : 'expired';
+}
+
 /** Resolves one server-side entitlement across Stripe, StoreKit and Play Billing subscriptions. */
 export function resolveEntitlement(subscriptions: readonly SubscriptionRecord[], now: number): Entitlement {
   let best: { sub: SubscriptionRecord; expiresAt: number; inGrace: boolean } | null = null;
   for (const sub of subscriptions) {
     const grant = grantFor(sub, now);
-    if (!grant) continue;
-    if (!best || (best.inGrace && !grant.inGrace) || (best.inGrace === grant.inGrace && grant.expiresAt > best.expiresAt)) {
-      best = { sub, ...grant };
-    }
+    if (grant && isBetterGrant(grant, best)) best = { sub, ...grant };
   }
   if (best) {
     return {
@@ -114,10 +125,8 @@ export function resolveEntitlement(subscriptions: readonly SubscriptionRecord[],
   const latest = subscriptions.reduce<SubscriptionRecord | null>(
     (acc, s) => (!acc || s.lastEventAt > acc.lastEventAt ? s : acc), null,
   );
-  const state = !latest ? 'none'
-    : latest.state === 'revoked' || latest.state === 'billing_retry' ? latest.state : 'expired';
   return {
-    tier: 'free', active: false, state, provider: latest?.provider ?? null,
+    tier: 'free', active: false, state: freeState(latest), provider: latest?.provider ?? null,
     expiresAt: null, inGracePeriod: false, features: FREE_FEATURES,
   };
 }
