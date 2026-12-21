@@ -1,15 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-
 import {
   DEFAULT_CONSENT, acceptAll, analyticsAllowed, declineAll, loadConsent,
   persistConsent, saveChoice, shouldShowBanner, type CookieConsent,
 } from '../legal/cookies.ts';
 
 const EVENT = 'rift:consent-changed';
-const storage = () => (typeof window === 'undefined' ? null : window.localStorage);
+const storage = () => { try { return typeof window === 'undefined' ? null : window.localStorage; } catch { return null; } };
 
 function useConsent() {
   const [mounted, setMounted] = useState(false);
@@ -20,22 +20,20 @@ function useConsent() {
     window.addEventListener(EVENT, sync);
     return () => window.removeEventListener(EVENT, sync);
   }, []);
-  const apply = (next: CookieConsent) => {
-    persistConsent(storage(), next);
-    setConsent(next);
-    window.dispatchEvent(new Event(EVENT));
+  const apply = (next: CookieConsent): boolean => {
+    if (!persistConsent(storage(), next)) return false;
+    setConsent(next); window.dispatchEvent(new Event(EVENT)); return true;
   };
   return { mounted, consent, apply };
 }
 
 export function CookieBanner() {
+  const pathname = usePathname();
   const { mounted, consent, apply } = useConsent();
-  if (!mounted || !shouldShowBanner(consent)) return null;
+  if (!mounted || pathname === '/legal/cookies' || !shouldShowBanner(consent)) return null;
   return (
     <aside className="banner" role="region" aria-label="Cookie choices">
-      <p style={{ margin: 0 }}>
-        <strong>Cookies on RIFT.</strong> Optional analytics cookies are off by default. Necessary cookies keep sign-in and this choice working.
-      </p>
+      <p className="banner-copy"><strong>Cookies on RIFT.</strong> Optional analytics cookies are off by default. Necessary cookies keep sign-in and this choice working.</p>
       <div className="actions">
         <button type="button" className="btn btn-primary" onClick={() => apply(declineAll())}>Decline optional</button>
         <button type="button" className="btn" onClick={() => apply(acceptAll())}>Accept analytics</button>
@@ -48,12 +46,11 @@ export function CookieBanner() {
 export function CookieChoices() {
   const { consent, apply } = useConsent();
   const [analytics, setAnalytics] = useState(false);
-  const [saved, setSaved] = useState('');
+  const [status, setStatus] = useState('');
   useEffect(() => { setAnalytics(analyticsAllowed(consent)); }, [consent]);
-  const onSave = () => {
-    const next = saveChoice(analytics);
-    apply(next);
-    setSaved(next.analytics ? 'Saved: optional analytics enabled.' : 'Saved: optional analytics declined.');
+  const commit = (next: CookieConsent) => {
+    const ok = apply(next);
+    setStatus(ok ? (next.analytics ? 'Saved: optional analytics enabled.' : 'Saved: optional analytics declined.') : 'Could not save cookie choice; browser storage is unavailable.');
   };
   return (
     <section className="card" aria-label="Update cookie choices">
@@ -64,10 +61,10 @@ export function CookieChoices() {
         <span>Allow optional privacy-preserving analytics cookies</span>
       </label>
       <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={onSave}>Save choice</button>
-        <button type="button" className="btn" onClick={() => { apply(declineAll()); setSaved('Saved: optional analytics declined.'); }}>Decline optional</button>
+        <button type="button" className="btn btn-primary" onClick={() => commit(saveChoice(analytics))}>Save choice</button>
+        <button type="button" className="btn" onClick={() => commit(declineAll())}>Decline optional</button>
       </div>
-      <p className="muted" role="status" aria-live="polite" style={{ marginTop: 8 }}>{saved}</p>
+      <p className="muted status" role="status" aria-live="polite">{status}</p>
     </section>
   );
 }

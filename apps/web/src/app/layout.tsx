@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-
 import { CookieBanner } from '../components/CookieBanner.tsx';
 import { LEGAL_DOCS } from '../legal/pages.ts';
 import './globals.css';
@@ -23,9 +22,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             </nav>
           </header>
           <main>{children}</main>
-          <footer className="bar" style={{ marginTop: 32, borderBottom: 0, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+          <footer className="bar foot">
             <span className="muted">RIFT — Optional cookies are declined by default.</span>
-            <Link href="/legal/cookies" className="muted">Cookie choices</Link>
+            <Link href="/legal/cookies" className="muted nav-link">Cookie choices</Link>
           </footer>
         </div>
         <CookieBanner />
