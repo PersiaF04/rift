@@ -15,7 +15,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, ready_for_review, closed]
+    types: [opened, ready_for_review, reopened, closed]
 permissions:
   contents: read
 jobs:
@@ -29,7 +29,7 @@ jobs:
       cancel-in-progress: false
     permissions:
       contents: write
-      pages: read
+      pages: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,17 +48,34 @@ jobs:
           path: apps/mobile/dist
           retention-days: 14
       - name: Publish main to gh-pages root
+        id: publish
+        continue-on-error: true
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: apps/mobile/dist
           keep_files: true
           commit_message: "chore: web preview for main (${{ github.sha }})"
+      - name: Retry publish main to gh-pages root
+        if: steps.publish.outcome == 'failure'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: apps/mobile/dist
+          keep_files: true
+          commit_message: "chore: web preview for main (${{ github.sha }})"
+      - name: Request GitHub Pages rebuild
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            try { await github.rest.repos.requestPagesBuild({ owner, repo }); }
+            catch (e) { if (e.status !== 404) throw e; }
   web-preview:
     # Fork PRs get a read-only token, so they cannot push to gh-pages or comment.
     if: >-
       github.event_name == 'pull_request' &&
-      (github.event.action == 'opened' || github.event.action == 'ready_for_review') &&
+      (github.event.action == 'opened' || github.event.action == 'ready_for_review' || github.event.action == 'reopened') &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
