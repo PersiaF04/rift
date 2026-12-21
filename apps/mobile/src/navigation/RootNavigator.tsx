@@ -1,4 +1,4 @@
-import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
+import { NavigationContainer, DarkTheme, DefaultTheme, getStateFromPath } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ComponentType } from 'react';
 
@@ -11,7 +11,7 @@ import { TutorialScreen } from '../screens/TutorialScreen.tsx';
 import { WelcomeScreen } from '../screens/WelcomeScreen.tsx';
 import { useTheme } from '../theme/useTheme.ts';
 import { GalleryScreen } from '../ui/gallery.tsx';
-import { devScreens, initialParams, linking, type ParamList } from './linking.ts';
+import { devScreens, initialParams, linking, resolveLinkPath, type ParamList } from './linking.ts';
 import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
@@ -24,8 +24,9 @@ export function RootNavigator() {
   const { scheme, color } = useTheme();
   const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const theme = { ...base, colors: { ...base.colors, background: color.ground, card: color.surface, text: color.text, border: color.border } };
+  const navLinking = { ...linking, getStateFromPath: (path: string, opts?: Parameters<typeof getStateFromPath>[1]) => resolveLinkPath(path) ?? getStateFromPath(path, opts) };
   return (
-    <NavigationContainer theme={theme} linking={linking}>
+    <NavigationContainer theme={theme} linking={navLinking}>
       <Stack.Navigator initialRouteName={initialRoute}>
         {routes.map((r) => (
           <Stack.Screen key={r.name} name={r.name} component={screens[r.name] ?? StubScreen} options={{ title: r.title }}

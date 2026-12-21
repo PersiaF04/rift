@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { destination, linking, pathFor } from "../../apps/mobile/src/navigation/linking.ts";
+import { destination, linking, pathFor, resolveLinkPath } from "../../apps/mobile/src/navigation/linking.ts";
 import { routes } from "../../apps/mobile/src/navigation/routes.ts";
 
 test("every screen has a unique kebab-case deep link", () => {
@@ -37,4 +37,11 @@ test("a /welcome?page=2 link parses page as a number so onboarding resumes there
   const page = linking.config.screens.Welcome.parse.page("2");
   assert.equal(page, 2);
   assert.deepEqual(destination("Welcome", { page }), { name: "CameraPriming", params: undefined });
+});
+
+test("resolveLinkPath routes shorthand notification paths to their exact screens", () => {
+  assert.deepEqual(resolveLinkPath("/rift/rift-desk"), { routes: [{ name: "RiftWindow", params: { riftId: "rift-desk" } }] });
+  assert.deepEqual(resolveLinkPath("/proof/proof-replay"), { routes: [{ name: "Result", params: { proofId: "proof-replay" } }] });
+  assert.deepEqual(resolveLinkPath("/ledger/2026-W49"), { routes: [{ name: "Ledger", params: { ledgerId: "2026-W49" } }] });
+  assert.equal(resolveLinkPath("/welcome?page=2"), undefined);
 });

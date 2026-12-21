@@ -1,5 +1,6 @@
 import type { Rank } from '../api/types.ts';
 import { welcomeNext } from '../flow/onboardingSteps.ts';
+import { parseDeepLink } from '../notifications/deepLinks.ts';
 import { devRoutes, route, routes, type DevRouteName, type RouteName } from './routes.ts';
 
 // `state` previews a designed state on any screen: rift://welcome?state=offline
@@ -26,6 +27,12 @@ export const linking = {
     ...Object.fromEntries(devScreens.map((r) => [r.name, { path: pathFor(r.name) }])),
   } },
 };
+
+// Resolves notification deep links (including shorthand paths like /rift/<id>) into React Navigation state.
+export function resolveLinkPath(path: string) {
+  const dest = parseDeepLink(`rift://${path.replace(/^\/+/, '')}`);
+  return dest ? { routes: [{ name: dest.name, params: dest.params }] } : undefined;
+}
 
 // The primary action's destination: the welcome flow while onboarding, else the route table.
 export function destination(name: RouteName, params: Params): { name: RouteName; params: Params } | undefined {
