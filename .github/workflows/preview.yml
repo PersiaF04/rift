@@ -1,33 +1,35 @@
-# Per-PR web preview (issue #94). What runs here, honestly: an Expo *web* export of
-# apps/mobile, published to GitHub Pages under /pr-<number>/ on the gh-pages branch,
-# plus the same build as a run artifact. It is not a native build.
+# Web preview (issue #94). What runs here, honestly: an Expo *web* export of
+# apps/mobile, published to GitHub Pages on the gh-pages branch — at the root on
+# pushes to main, and under /pr-<number>/ for PRs (opened / ready_for_review, at
+# most once per 10 min per PR to avoid cancelling Pages builds) — plus the same
+# build as a run artifact. It is not a native build.
 #
 # Secrets: none. It uses only the built-in GITHUB_TOKEN. EAS builds for iOS/Android
 # (a follow-up on #94) will need an `EXPO_TOKEN` repository secret; never commit it.
 # One-time setup: Settings → Pages → Deploy from a branch → gh-pages / (root).
 #
-# Not a required check: the ruleset requires only `test` (ci.yml), and this job is
+# Not a required check: the ruleset requires only `test` (ci.yml), and these jobs are
 # continue-on-error, so a preview failure never blocks a merge.
 name: Preview
 on:
+  push:
+    branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, closed]
+    types: [opened, ready_for_review, reopened, closed]
 permissions:
   contents: read
-concurrency:
-  group: preview-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 jobs:
-  web-preview:
-    # Fork PRs get a read-only token, so they cannot push to gh-pages or comment.
-    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+  main-preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     continue-on-error: true
+    concurrency:
+      group: preview-main
+      cancel-in-progress: false
     permissions:
       contents: write
-      pages: read
-      pull-requests: write
+      pages: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,15 +41,88 @@ jobs:
         run: npx expo export --platform web --output-dir dist
         env:
           CI: 1
+          EXPO_BASE_URL: /${{ github.event.repository.name }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-preview-main
+          path: apps/mobile/dist
+          retention-days: 14
+      - name: Publish main to gh-pages root
+        id: publish
+        continue-on-error: true
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: apps/mobile/dist
+          keep_files: true
+          commit_message: "chore: web preview for main (${{ github.sha }})"
+      - name: Retry publish main to gh-pages root
+        if: steps.publish.outcome == 'failure'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: apps/mobile/dist
+          keep_files: true
+          commit_message: "chore: web preview for main (${{ github.sha }})"
+      - name: Request GitHub Pages rebuild
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            try { await github.rest.repos.requestPagesBuild({ owner, repo }); }
+            catch (e) { if (e.status !== 404) throw e; }
+  web-preview:
+    # Fork PRs get a read-only token, so they cannot push to gh-pages or comment.
+    if: >-
+      github.event_name == 'pull_request' &&
+      (github.event.action == 'opened' || github.event.action == 'ready_for_review' || github.event.action == 'reopened') &&
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+    concurrency:
+      group: preview-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: write
+      pages: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check 10-minute per-PR publish throttle
+        id: throttle
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { shouldPublishPreview } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/preview-throttle.mjs`);
+            const { owner, repo } = context.repo;
+            const result = await shouldPublishPreview({ github, owner, repo, number: context.payload.pull_request.number });
+            core.info(JSON.stringify(result));
+            core.setOutput('allow', String(result.allow));
+      - uses: actions/setup-node@v4
+        if: steps.throttle.outputs.allow == 'true'
+        with:
+          node-version: 22
+      - if: steps.throttle.outputs.allow == 'true'
+        run: npm install --no-audit --no-fund
+      - name: Expo web export
+        if: steps.throttle.outputs.allow == 'true'
+        working-directory: apps/mobile
+        run: npx expo export --platform web --output-dir dist
+        env:
+          CI: 1
           EXPO_BASE_URL: /${{ github.event.repository.name }}/pr-${{ github.event.pull_request.number }}
           EXPO_PUBLIC_API_URL: ${{ vars.STAGING_API_URL }}
           RIFT_PROVIDERS: ${{ vars.STAGING_API_URL != '' && 'http' || 'replay' }}
       - uses: actions/upload-artifact@v4
+        if: steps.throttle.outputs.allow == 'true'
         with:
           name: web-preview
           path: apps/mobile/dist
           retention-days: 14
       - name: Publish to gh-pages /pr-${{ github.event.pull_request.number }}
+        if: steps.throttle.outputs.allow == 'true'
         uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -56,16 +131,54 @@ jobs:
           keep_files: true
           commit_message: "chore: web preview for PR #${{ github.event.pull_request.number }}"
       - name: Post the preview link on the PR
+        if: steps.throttle.outputs.allow == 'true'
         uses: actions/github-script@v7
         with:
           script: |
             const { upsertPreviewComment } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/preview-comment.mjs`);
             await upsertPreviewComment({ github, context });
+  maestro-e2e:
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: web-preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Validate Maestro flows against mobile routes and copy
+        run: node --test test/mobile/maestro-flows.test.mjs
+      - name: Note missing native preview build
+        if: vars.MAESTRO_PREVIEW_APK_URL == ''
+        run: 'echo "Skipping emulator run: preview.yml builds web only until EAS native preview builds (#94) land."'
+      - name: Install Maestro (pinned)
+        if: vars.MAESTRO_PREVIEW_APK_URL != ''
+        run: |
+          curl -fsSL "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.14.0/maestro.zip" -o /tmp/maestro.zip
+          echo "8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  /tmp/maestro.zip" | sha256sum -c -
+          unzip -q /tmp/maestro.zip -d /tmp
+          echo "/tmp/maestro/bin" >> "$GITHUB_PATH"
+      - name: Run Maestro flows on Android preview build
+        if: vars.MAESTRO_PREVIEW_APK_URL != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          script: |
+            curl -fsSL "${{ vars.MAESTRO_PREVIEW_APK_URL }}" -o /tmp/rift-preview.apk
+            adb install -r /tmp/rift-preview.apk
+            maestro test --include-tags=normal-scenario apps/mobile/.maestro
   cleanup-preview:
-    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     continue-on-error: true
+    concurrency:
+      group: preview-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
     permissions:
       contents: write
       pages: write
