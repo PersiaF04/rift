@@ -48,6 +48,7 @@ test('an event for a receipt owned by another player is a conflict and rolls bac
     ingestSubscriptionEvent(deps, ev({ eventId: 'e9', playerId: 'p2', occurredAt: 1500 })),
     (err) => err instanceof BillingError && err.code === 'receipt_owned_by_another_player',
   );
+  await assert.rejects(ingestSubscriptionEvent(deps, ev({ playerId: 'p2' })), (e) => e.code === 'receipt_owned_by_another_player');
   assert.equal((await getPlayerEntitlement(deps, 'p2')).tier, 'free');
   // Rolled back: the event id is not burned, so a correct retry for the owner still applies.
   assert.equal((await ingestSubscriptionEvent(deps, ev({ eventId: 'e9', occurredAt: 1500, kind: 'renewed' }))).status, 'applied');

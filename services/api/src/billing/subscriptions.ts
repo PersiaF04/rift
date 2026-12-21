@@ -75,8 +75,8 @@ export async function ingestSubscriptionEvent(deps: SubscriptionDeps, event: Sub
   assertEvent(event);
   return deps.store.tx(async (tx) => {
     const current = await tx.getSubscription(event.provider, event.originalTransactionId);
+    const next = toBillingError(() => applySubscriptionEvent(current, event)); // ownership check before dedupe
     if (!(await tx.recordEvent(event, deps.now()))) return { status: 'duplicate', record: current };
-    const next = toBillingError(() => applySubscriptionEvent(current, event));
     if (!next.applied) return { status: 'stale', record: current };
     await tx.saveSubscription(next.record);
     return { status: 'applied', record: next.record };
