@@ -33,7 +33,6 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   ProfileSetup: ['save', 'save my profile'],
   Privacy: ['export', 'export my data'],
   QuestLibrary: ['add to board', 'add this quest'],
-  CustomQuest: ['save custom quest', 'save my quest'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
@@ -128,7 +127,6 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   ProfileSetup: ['save profile', 'save my profile'],
   Privacy: ['privacy', 'open privacy', 'my data'],
   QuestLibrary: ['add quest', 'add this quest'],
-  CustomQuest: ['save quest', 'save custom quest'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {

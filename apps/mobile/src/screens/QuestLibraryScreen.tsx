@@ -55,7 +55,6 @@ export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreen
               onPress={() => { setSelectedId(q.id); key.current = null; setNote(null); }} />
           ))}
           {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
-          <Button variant="secondary" label="Create custom quest" onPress={() => navigation.push('CustomQuest')} />
           <Button label="Add quest" disabled={busy} onPress={add} />
         </>
       )}
