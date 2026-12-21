@@ -64,8 +64,8 @@ export const routes: readonly Route[] = [
   { id: 'S16', name: 'SpotCheck', title: 'Spot-check', primary: { label: 'Confirm', next: 'Household' },
     copy: { empty: { title: 'Nothing to check', body: 'When a housemate clears a Rift, it shows here for you to confirm.' }, loading: 'Loading spot-checks' } },
   { id: 'S19', name: 'EchoGallery', title: 'Echo gallery', primary: { label: 'Open an Echo' },
-    copy: { empty: { title: 'No Echoes earned yet', body: 'Locked silhouettes unlock as you clear Rifts. Follow the hints to earn your first mark.' },
-      loading: 'Loading your Echoes', offline: { title: "You're offline", body: 'Showing your last saved Echoes.' } } },
+    copy: { empty: { title: 'No Echoes earned yet', body: 'Clear Rifts to unlock Echoes. Each mark holds the real moments behind it.' },
+      loading: 'Loading your Echoes', offline: { title: "You're offline", body: 'Your Echoes load when you are back online.' } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
