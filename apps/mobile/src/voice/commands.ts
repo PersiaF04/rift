@@ -30,6 +30,7 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   Invite: ['join'],
   SpotCheck: ['approve', 'yes'],
   Friends: ['start duel', 'challenge friend', 'duel'],
+  ProfileSetup: ['save', 'save my profile'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
