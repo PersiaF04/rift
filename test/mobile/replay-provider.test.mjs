@@ -71,3 +71,27 @@ test("a retried appeal with the same key returns the first receipt", async () =>
   assert.equal(verdict.appealId, first.value.appealId, "reopening Result shows the open appeal");
   assert.equal((await provider.appeal("proof-replay", randomUUID())).value.appealId, first.value.appealId);
 });
+
+test("claimSlot returns Sam's conflict on Wed, claims unclaimed days, and is idempotent", async () => {
+  const provider = replay();
+  const conflict = await provider.claimSlot(2, randomUUID());
+  assert.ok(conflict.ok && conflict.value.status === "conflict" && conflict.value.first.name === "Sam");
+  const key = randomUUID();
+  const claimed = await provider.claimSlot(0, key);
+  assert.ok(claimed.ok && claimed.value.status === "claimed");
+  assert.deepEqual(await provider.claimSlot(0, key), claimed);
+  assert.equal((await replay("offline").claimSlot(0, randomUUID())).error.kind, "offline");
+  assert.equal((await replay("empty").claimSlot(0, randomUUID())).error.kind, "not_found");
+  assert.equal((await provider.claimSlot(9, randomUUID())).error.kind, "invalid");
+});
+
+test("swapSlot reassigns a day to a housemate, validates peer, and is idempotent", async () => {
+  const provider = replay();
+  const key = randomUUID();
+  const swapped = await provider.swapSlot(0, "m-sam", key);
+  assert.ok(swapped.ok && swapped.value.claims.some((c) => c.day === 0 && c.memberId === "m-sam"));
+  assert.deepEqual(await provider.swapSlot(0, "m-sam", key), swapped);
+  assert.equal((await provider.swapSlot(0, "m-persia", randomUUID())).error.kind, "invalid");
+  assert.equal((await provider.swapSlot(2, "m-ali", randomUUID())).error.kind, "invalid");
+  assert.equal((await provider.swapSlot(0, "nobody", randomUUID())).error.kind, "invalid");
+});

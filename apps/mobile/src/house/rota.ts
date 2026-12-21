@@ -1,4 +1,4 @@
-import type { Claim, Member } from '../api/types.ts';
+import type { ApiResult, Claim, ClaimResult, Household, Member } from '../api/types.ts';
 
 export const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
@@ -13,12 +13,28 @@ export function rotaWeek(members: readonly Member[], chores: readonly string[], 
 
 const before = (a: Claim, b: Claim) => a.at < b.at || (a.at === b.at && a.memberId < b.memberId);
 
+export function firstClaim(claims: readonly Claim[]): Claim | undefined {
+  return claims.length ? claims.reduce((a, b) => (before(b, a) ? b : a)) : undefined;
+}
+
 // The first slot where `memberId` claimed too but someone else got there first.
 export function claimConflict(slots: readonly Slot[], memberId: string): { day: number; chore: string; first: Claim } | undefined {
   for (const slot of slots) {
     if (!slot.claims.some((c) => c.memberId === memberId)) continue;
-    const first = slot.claims.reduce((a, b) => (before(b, a) ? b : a));
+    const first = firstClaim(slot.claims)!;
     if (first.memberId !== memberId) return { day: slot.day, chore: slot.chore, first };
   }
   return undefined;
+}
+
+export const swapTarget = (members: readonly Member[], me: string): Member | undefined => members.find((m) => m.id !== me);
+
+export function claimFeedback(result: ApiResult<ClaimResult>, day: number, chore: string): string {
+  if (!result.ok) return "That didn't save. Try again.";
+  if (result.value.status === 'conflict') return `${result.value.first.name} claimed it first: ${days[day]}, ${chore}. Pick another day.`;
+  return `Claimed ${days[day]}: ${chore}.`;
+}
+
+export function swapFeedback(result: ApiResult<Household>, day: number, chore: string, withName: string): string {
+  return result.ok ? `Swapped ${days[day]} (${chore}) with ${withName}.` : "That didn't save. Try again.";
 }

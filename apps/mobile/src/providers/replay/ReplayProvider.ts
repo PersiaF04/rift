@@ -1,5 +1,6 @@
-import type { ApiError, ApiResult, IdempotencyKey, Rift } from '../../api/types.ts';
+import type { ApiError, ApiResult, ClaimResult, Household, IdempotencyKey, Rift } from '../../api/types.ts';
 import { buildAuditQueue } from '../../audit/sample.ts';
+import { firstClaim } from '../../house/rota.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
 import { recordings as defaults, type Recordings } from './recordings.ts';
 
@@ -39,6 +40,17 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   const appeals = new Map<string, string>(); // proof id → its open appeal
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
 
+  async function withHouse<T>(key: IdempotencyKey, run: (h: Household) => ApiResult<T>): Promise<ApiResult<T>> {
+    const seen = applied.get(key);
+    if (seen) return seen as ApiResult<T>;
+    const base = await reply(() => (scenario === 'empty' ? null : household));
+    if (!base.ok) return base;
+    if (!base.value) return { ok: false, error: { kind: 'not_found' } };
+    const res = run(base.value);
+    if (res.ok) applied.set(key, res);
+    return res;
+  }
+
   return {
     getQuestBoard: () => reply(() => (scenario === 'empty' ? { ...recordings.board, rifts: [] } : recordings.board)),
     async getRift(riftId) {
@@ -59,5 +71,24 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    claimSlot: (day, key) => withHouse<ClaimResult>(key, (h) => {
+      const me = h.members.find((m) => m.id === h.me);
+      if (!Number.isInteger(day) || day < 0 || day > 6 || !me) return { ok: false, error: { kind: 'invalid', message: 'Invalid claim' } };
+      const existing = firstClaim(h.claims.filter((c) => c.day === day));
+      if (existing && existing.memberId !== me.id) return { ok: true, value: { status: 'conflict', first: existing, household: h } };
+      if (!h.claims.some((c) => c.day === day && c.memberId === me.id)) {
+        household = { ...h, claims: [...h.claims, { day, memberId: me.id, name: me.name, at: new Date().toISOString() }] };
+      }
+      return { ok: true, value: { status: 'claimed', household } };
+    }),
+    swapSlot: (day, withMemberId, key) => withHouse(key, (h) => {
+      const peer = h.members.find((m) => m.id === withMemberId);
+      const owner = firstClaim(h.claims.filter((c) => c.day === day))?.memberId ?? h.members[day % h.members.length]?.id;
+      if (!Number.isInteger(day) || day < 0 || day > 6 || !peer || peer.id === h.me || owner !== h.me) {
+        return { ok: false, error: { kind: 'invalid', message: 'Invalid swap' } };
+      }
+      household = { ...h, claims: [...h.claims.filter((c) => c.day !== day), { day, memberId: peer.id, name: peer.name, at: new Date().toISOString() }] };
+      return { ok: true, value: household };
+    }),
   };
 }

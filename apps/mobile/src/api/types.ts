@@ -56,6 +56,7 @@ export type SpotCheck = { proofId: string; chore: string; by: string; confirmedB
 // `null` from getHousehold means no house yet. `chatOptIn`: the Keeper posts to the house chat (E6.R6).
 export type Household = { name: string; me: string; members: Member[]; chores: string[]; claims: Claim[];
   invite: { code: string; expiresAt: string; expired: boolean }; spotChecks: SpotCheck[]; chatOptIn: boolean };
+export type ClaimResult = { status: 'claimed'; household: Household } | { status: 'conflict'; first: Claim; household: Household };
 
 export type AppealReceipt = { appealId: string; proofId: string };
 
