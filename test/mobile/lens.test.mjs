@@ -19,6 +19,8 @@ async function replay() { // a replay provider that records every upload, and a 
 test("face pixels are pixelated into blocks, the rest and the input frame are untouched", async () => {
   const raw = await lens.capture(), scan = await redact(raw, lens.detect);
   assert.ok(isRedacted(scan.frame) && !isRedacted(raw));
+  assert.equal(scan.surface, "desk");
+  assert.equal(scan.confidence, 0.92);
   assert.deepEqual(px(scan.frame, 8, 8), px(scan.frame, 10, 10), "one block is one colour");
   assert.notDeepEqual(px(raw, 8, 8), px(raw, 10, 10));
   assert.deepEqual([px(scan.frame, 40, 30), px(scan.frame, 7, 7)], [px(raw, 40, 30), px(raw, 7, 7)]);

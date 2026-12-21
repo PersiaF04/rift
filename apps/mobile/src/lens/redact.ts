@@ -5,7 +5,7 @@ import type { DeviceReading } from './gates.ts';
 export type Box = { x: number; y: number; w: number; h: number };
 export type Region = { kind: 'face' | 'screen' | 'document'; box: Box };
 export type Frame = { id: string; width: number; height: number; rgba: Uint8ClampedArray; capturedAt: string };
-export type Detector = (frame: Frame) => Promise<{ surface?: Surface; regions: Region[] }>;
+export type Detector = (frame: Frame) => Promise<{ surface?: Surface; confidence?: number; regions: Region[] }>;
 export type LensDevice = { readDevice(): Promise<DeviceReading>; capture(): Promise<Frame>; detect: Detector };
 
 const verified = new WeakSet<Frame>();
@@ -32,7 +32,7 @@ function pixelate(rgba: Uint8ClampedArray, width: number, c: Box): boolean {
   }
   return at.every((p) => [0, 1, 2, 3].every((ch) => rgba[p + ch] === rgba[at[0] + ch]));
 }
-export async function redact(frame: Frame, detect: Detector): Promise<{ frame: Frame; surface?: Surface; redacted: Region[] } | null> {
+export async function redact(frame: Frame, detect: Detector): Promise<{ frame: Frame; surface?: Surface; confidence?: number; redacted: Region[] } | null> {
   try {
     if (frame.rgba.length !== frame.width * frame.height * 4) return null;
     const scene = await detect(frame), boxes = scene.regions.map((r) => clamp(r.box, frame));
@@ -40,6 +40,6 @@ export async function redact(frame: Frame, detect: Detector): Promise<{ frame: F
     const rgba = Uint8ClampedArray.from(frame.rgba);
     if (!boxes.flatMap((b) => cells(b as Box)).every((c) => pixelate(rgba, frame.width, c))) return null;
     const out = { ...frame, rgba }; verified.add(out);
-    return { frame: out, surface: scene.surface, redacted: scene.regions };
+    return { frame: out, surface: scene.surface, confidence: scene.confidence, redacted: scene.regions };
   } catch { return null; }
 }

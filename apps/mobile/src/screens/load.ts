@@ -1,4 +1,4 @@
-import type { ApiError, ApiResult, Household } from '../api/types.ts';
+import type { ApiError, ApiResult, Household, Surface } from '../api/types.ts';
 import { tutorialRiftId } from '../flow/onboardingSteps.ts';
 import { claimConflict, days, rotaWeek } from '../house/rota.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
@@ -27,6 +27,13 @@ export async function readTutorialRift(online: RiftProvider, phone: RiftProvider
     ({ lines: [`${r.title}, about ${r.xpPreview} XP`, ...(offline ? [copyFor('Tutorial').offline.body] : [])] }));
 }
 
+export function formatSceneLine(surface: Surface, confidence?: number): string {
+  if (typeof confidence === 'number' && Number.isFinite(confidence) && confidence >= 0 && confidence <= 1) {
+    return `A ${surface} is in view (${Math.round(confidence * 100)}% confidence)`;
+  }
+  return `A ${surface} is in view`;
+}
+
 // What each stub screen reads from the provider; `null` means a designed empty state.
 // Screens without a loader are ready at once (their flows land in later issues).
 export const loaders: Partial<Record<RouteName, Loader>> = {
@@ -34,7 +41,7 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     const [device, scan] = await Promise.all([lens.readDevice(), lens.capture().then((f) => redact(f, lens.detect))]).catch(() => []);
     if (!device || !scan) return { ok: false, error: { kind: 'unavailable' } };
     const { mode, reasons } = gate(device);
-    return { ok: true, value: scan.surface ? { lines: [`A ${scan.surface} is in view`,
+    return { ok: true, value: scan.surface ? { lines: [formatSceneLine(scan.surface, scan.confidence),
       scan.redacted.length ? `Hidden on this phone: ${scan.redacted.map((r) => r.kind).join(', ')}` : 'Nothing private in view',
       mode === 'ar' ? 'Lens view' : `Flat view: ${reasons.join(', ')}`] } : null };
   },
