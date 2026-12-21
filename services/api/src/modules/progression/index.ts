@@ -1,7 +1,7 @@
 export const MODULE = 'progression';
 
 // Public port of the progression module; other modules import only this file.
-export interface Port {}
+export type Port = Record<string, never>;
 
 export { createMemoryTrialStore } from './trial-store.ts';
 export type { RankPromotedEvent, TrialRecord, TrialStore, TrialTaskRecord } from './trial-store.ts';
