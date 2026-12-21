@@ -29,6 +29,7 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   RotaWeek: ['swap', 'claim'],
   Invite: ['join'],
   SpotCheck: ['approve', 'yes'],
+  Friends: ['start duel', 'challenge friend', 'duel'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
@@ -44,6 +45,7 @@ const globalRules: readonly [RegExp, () => VoiceCommand][] = [
   [/^(home|go home|quests)$/, () => ({ kind: 'navigate', target: 'Home' })],
   [/^(status|my rank|my stats)$/, () => ({ kind: 'navigate', target: 'Status' })],
   [/^(household|my house|rota)$/, () => ({ kind: 'navigate', target: 'Household' })],
+  [/^(friends|leaderboard|duels)$/, () => ({ kind: 'navigate', target: 'Friends' })],
 ];
 
 export function normalizeUtterance(text: string): string {
