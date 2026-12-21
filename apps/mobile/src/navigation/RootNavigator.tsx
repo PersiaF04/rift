@@ -10,6 +10,7 @@ import { RankUpScreen, RiftWindowScreen } from '../screens/MomentScreens.tsx';
 import { PrivacyRoute } from '../screens/PrivacyScreen.tsx';
 import { ProfileSetupScreen } from '../screens/ProfileSetupScreen.tsx';
 import { ProofCaptureScreen } from '../screens/ProofCaptureScreen.tsx';
+import { RankTrialScreen } from '../screens/RankTrialScreen.tsx';
 import { ReportProblemScreen } from '../screens/ReportProblemScreen.tsx';
 import { ResultScreen } from '../screens/ResultScreen.tsx';
 import { SettingsScreen } from '../screens/SettingsScreen.tsx';
@@ -24,7 +25,7 @@ import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
 type ScreenComponent = ComponentType<NativeStackScreenProps<ParamList, RouteName>>;
-const screens: Partial<Record<RouteName, ScreenComponent>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen as ScreenComponent, RiftWindow: RiftWindowScreen, RankUp: RankUpScreen, Household: HouseholdScreen, ProofCapture: ProofCaptureScreen as ScreenComponent, Result: ResultScreen, Friends: FriendsScreen as ScreenComponent, ProfileSetup: ProfileSetupScreen as ScreenComponent, Status: StatusScreen, Settings: SettingsScreen, Privacy: PrivacyRoute, KeeperSettings: KeeperSettingsScreen as ScreenComponent, Ledger: LedgerScreen as ScreenComponent, ReportProblem: ReportProblemScreen };
+const screens: Partial<Record<RouteName, ScreenComponent>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen as ScreenComponent, RiftWindow: RiftWindowScreen, RankUp: RankUpScreen, Household: HouseholdScreen, ProofCapture: ProofCaptureScreen as ScreenComponent, Result: ResultScreen, Friends: FriendsScreen as ScreenComponent, ProfileSetup: ProfileSetupScreen as ScreenComponent, Status: StatusScreen, RankTrial: RankTrialScreen, Settings: SettingsScreen, Privacy: PrivacyRoute, KeeperSettings: KeeperSettingsScreen as ScreenComponent, Ledger: LedgerScreen as ScreenComponent, ReportProblem: ReportProblemScreen };
 
 export function RootNavigator() {
   const { scheme, color } = useTheme();
