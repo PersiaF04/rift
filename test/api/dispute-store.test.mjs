@@ -11,6 +11,8 @@ test('dispute log is append-only, ordered, frozen at runtime, and trigger-guarde
     createdAt: '2026-12-21T00:00:00.000Z', resolvedAt: null,
   }, 'k-log-1');
   assert.equal(created.replayed, false);
+  assert.equal('_ev' in created.record || '_votes' in created.record, false);
+  assert.equal(Object.isFrozen(created.record.evidence) && Object.isFrozen(created.record.votes), true);
   await store.resolveByLead({ disputeId: 'd1', householdId: 'h1', leadId: 'ali', outcome: 'uphold', note: 'done', now: '2026-12-21T00:01:00.000Z' });
 
   const log = await store.getLog('d1');

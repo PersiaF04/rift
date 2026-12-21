@@ -21,13 +21,15 @@ export interface DisputeStore {
   getLog(disputeId: string): Promise<readonly DisputeLogEntry[]>;
 }
 
+type InternalRow = Omit<DisputeRecord, 'evidence' | 'votes'> & { evidence: DisputeEvidence[]; votes: Record<string, DisputeOutcome> };
+
 const freezeEntry = (e: DisputeLogEntry): DisputeLogEntry => Object.freeze({ ...e, detail: Object.freeze({ ...e.detail }) });
-const clone = (r: DisputeRecord): DisputeRecord => ({
-  ...r, evidence: r.evidence.map((e) => Object.freeze({ ...e })), votes: Object.freeze({ ...r.votes }),
+const clone = (r: InternalRow): DisputeRecord => ({
+  ...r, evidence: Object.freeze(r.evidence.map((e) => Object.freeze({ ...e }))), votes: Object.freeze({ ...r.votes }),
 });
 
 export function createMemoryDisputeStore(): DisputeStore {
-  const byId = new Map<string, DisputeRecord & { _ev: DisputeEvidence[]; _votes: Record<string, DisputeOutcome> }>();
+  const byId = new Map<string, InternalRow>();
   const byKey = new Map<string, string>();
   const logs = new Map<string, DisputeLogEntry[]>();
   const append = (disputeId: string, action: DisputeLogAction, actorId: string, detail: Record<string, unknown>, at: string) => {
@@ -39,18 +41,18 @@ export function createMemoryDisputeStore(): DisputeStore {
     async create(rec, idempotencyKey) {
       const existingId = byKey.get(idempotencyKey);
       if (existingId) return { record: clone(byId.get(existingId)!), replayed: true };
-      const _ev = rec.evidence.map((e) => Object.freeze({ ...e }));
-      const row = { ...rec, evidence: _ev, votes: {}, _ev, _votes: {} as Record<string, DisputeOutcome> };
+      const evidence = rec.evidence.map((e) => Object.freeze({ ...e }));
+      const row: InternalRow = { ...rec, evidence, votes: {} };
       byId.set(rec.id, row);
       byKey.set(idempotencyKey, rec.id);
-      append(rec.id, 'raised', rec.raisedBy, { proofId: rec.proofId, reason: rec.reason, evidenceCount: _ev.length }, rec.createdAt);
+      append(rec.id, 'raised', rec.raisedBy, { proofId: rec.proofId, reason: rec.reason, evidenceCount: evidence.length }, rec.createdAt);
       return { record: clone(row), replayed: false };
     },
     async addEvidence({ disputeId, householdId, item }) {
       const row = byId.get(disputeId);
       if (!row || row.householdId !== householdId) return { ok: false, reason: 'not_found' };
       if (row.status !== 'open') return { ok: false, reason: 'closed' };
-      row._ev.push(Object.freeze({ ...item }));
+      row.evidence.push(Object.freeze({ ...item }));
       append(disputeId, 'evidence_added', item.addedBy, { kind: item.kind, ref: item.ref }, item.at);
       return { ok: true, record: clone(row) };
     },
@@ -58,11 +60,10 @@ export function createMemoryDisputeStore(): DisputeStore {
       const row = byId.get(disputeId);
       if (!row || row.householdId !== householdId) return { ok: false, reason: 'not_found' };
       if (row.status !== 'open') return { ok: false, reason: 'closed' };
-      if (row._votes[voterId]) return { ok: false, reason: 'already_voted' };
-      row._votes[voterId] = vote;
-      row.votes = row._votes;
+      if (row.votes[voterId]) return { ok: false, reason: 'already_voted' };
+      row.votes[voterId] = vote;
       append(disputeId, 'voted', voterId, { vote }, now);
-      const count = Object.values(row._votes).filter((v) => v === vote).length;
+      const count = Object.values(row.votes).filter((v) => v === vote).length;
       let resolved = false;
       if (count >= majorityNeeded) {
         row.status = vote === 'uphold' ? 'upheld' : 'overturned';
