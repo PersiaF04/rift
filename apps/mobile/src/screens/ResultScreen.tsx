@@ -8,6 +8,7 @@ import type { IdempotencyKey, Verdict } from '../api/types.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
+import { useSfx } from '../sound/useSfx.ts';
 import { SealStamp } from '../result/SealStamp.tsx';
 import {
   afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, verdictLines, type Appeal,
@@ -25,12 +26,12 @@ const newKey = createKeyFactory(randomUUID);
 // S8: the verdict, Seal signature moment on approval, one-tap appeal on rejection.
 export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
   const { color } = useTheme();
+  const { play } = useSfx();
   const screen = route(nav.name);
   const proofId = resolveProofId(nav.params?.proofId);
   const [state, setState] = useState<ScreenState<Verdict>>({ kind: 'loading' });
   const [appeal, setAppeal] = useState<Appeal | null>(null);
   const key = useRef<IdempotencyKey | null>(null);
-
   const load = useCallback(() => {
     let live = true;
     key.current = null;
@@ -46,6 +47,11 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
     return () => { live = false; };
   }, [proofId, nav.params?.state]);
   useEffect(load, [load]);
+  useEffect(() => {
+    if (state.kind !== 'ready') return;
+    if (state.data.status === 'approved') play('proof-accepted');
+    else if (state.data.status === 'rejected') play('proof-rejected');
+  }, [state, play]);
 
   const sendAppeal = async () => {
     key.current ??= newKey(); // made on the first tap; every retry of this appeal reuses it

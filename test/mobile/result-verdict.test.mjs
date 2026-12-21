@@ -40,6 +40,7 @@ test("sending is busy, a receipt replaces the button, and a failed send can be r
   assert.match(appealView(afterSend({ ok: false, error: { kind: "offline" } })).note, /offline/);
   assert.equal(appealView(afterSend({ ok: false, error: { kind: "unavailable" } })).action, "Try again");
 });
+
 test("Continue goes to RankUp only on an approved rank-up, otherwise Home; proofId falls back to replay", () => {
   assert.equal(nextAfterVerdict({ proofId: "p1", status: "approved", xpAwarded: 40, rankUp: "D" }), "RankUp");
   assert.equal(nextAfterVerdict({ proofId: "p1", status: "approved", xpAwarded: 40 }), "Home");
