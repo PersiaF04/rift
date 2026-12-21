@@ -8,6 +8,7 @@ import { SystemWindow } from '../system-window/SystemWindow.tsx';
 import { colors, space, type Scheme } from '../theme/tokens.ts';
 import { ThemeOverride, useTheme } from '../theme/useTheme.ts';
 import { Button } from './Button.tsx';
+import { RankAvatar } from './RankAvatar.tsx';
 import { RankBadge } from './RankBadge.tsx';
 import { StatBar } from './StatBar.tsx';
 import { Text } from './Text.tsx';
@@ -34,6 +35,7 @@ export function GalleryScreen() {
           <Button label="Disabled" disabled onPress={none} />
         </Section>
         <Section title="Rank badge"><View style={styles.row}>{ranks.map((r) => <RankBadge key={r} rank={r} />)}</View></Section>
+        <Section title="Rank avatar"><View style={styles.row}>{ranks.map((r) => <RankAvatar key={r} rank={r} />)}</View></Section>
         <Section title="Stat bar">
           <StatBar name="Order" value={12} max={20} /><StatBar name="Focus" max={20} />
           <StatBar name="Vitality" max={20} status="loading" /><StatBar name="Knowledge" max={20} status="error" />
