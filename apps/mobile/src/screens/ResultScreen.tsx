@@ -63,7 +63,6 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
 
   return (
     <ActionScroll>
-      <Text variant="title">{screen.title}</Text>
       {state.kind === 'ready' ? (
         <>
           <ProofSeal status={state.data.status} xpAwarded={awardedXp(state.data)} />

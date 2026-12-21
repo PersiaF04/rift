@@ -52,7 +52,7 @@ export function ProofCaptureScreen({ navigation, route: nav }: Props) {
   const view = previewState(nav.params?.state) ?? phase;
   return (
     <ActionScroll>
-      <SystemPanel kicker="S6 // PROOF CAPTURE" title="Before and after" accent={view.kind === 'ready'}>
+      <SystemPanel kicker="S6 // PROOF CAPTURE" accent={view.kind === 'ready'}>
         {view.kind !== 'ready' ? (
           <>
             <StateView state={view} copy={copyFor('ProofCapture')} onAction={() => setPhase({ kind: 'ready', data: null })} />
