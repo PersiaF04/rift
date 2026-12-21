@@ -19,6 +19,12 @@ export interface DeletionStore {
 
 export const hashPlayerId = (playerId: string): string => createHash('sha256').update(playerId).digest('hex');
 
+function pickLeastLoaded(remaining: readonly string[], counts: Map<string, number>): string {
+  let pick = remaining[0];
+  for (const id of remaining) if ((counts.get(id) ?? 0) < (counts.get(pick) ?? 0)) pick = id;
+  return pick;
+}
+
 /** Pure household rebalance on member removal: transfers lead and balances freed rota slots across remaining members. */
 export function rebalanceHousehold(household: HouseholdState, removedPlayerId: string): RebalanceResult {
   const remaining = household.memberIds.filter((id) => id !== removedPlayerId);
@@ -33,8 +39,7 @@ export function rebalanceHousehold(household: HouseholdState, removedPlayerId: s
     else { nextSlots[slot] = owner; counts.set(owner, (counts.get(owner) ?? 0) + 1); }
   }
   for (const slot of freed) {
-    let pick = remaining[0];
-    for (const id of remaining) if ((counts.get(id) ?? 0) < (counts.get(pick) ?? 0)) pick = id;
+    const pick = pickLeastLoaded(remaining, counts);
     nextSlots[slot] = pick;
     counts.set(pick, (counts.get(pick) ?? 0) + 1);
   }
