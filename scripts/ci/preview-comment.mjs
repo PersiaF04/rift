@@ -19,6 +19,15 @@ export function previewBody({ url, pagesEnabled, runUrl, sha }) {
   ].join('\n');
 }
 
+export function closedPreviewBody({ number, sha }) {
+  return [
+    MARKER,
+    `**Web preview removed** (PR #${number} closed, commit ${sha.slice(0, 7)})`,
+    '',
+    `The \`pr-${number}/\` preview directory has been cleaned up from \`gh-pages\`. Reopen the PR to publish a fresh preview.`,
+  ].join('\n');
+}
+
 async function isPagesEnabled(github, owner, repo) {
   try {
     await github.rest.repos.getPages({ owner, repo });
@@ -29,15 +38,29 @@ async function isPagesEnabled(github, owner, repo) {
   }
 }
 
+async function findPreviewComment(github, owner, repo, issue_number) {
+  const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number, per_page: 100 });
+  return comments.find((c) => c.user?.login === AUTHOR && c.body?.includes(MARKER));
+}
+
 export async function upsertPreviewComment({ github, context }) {
   const { owner, repo } = context.repo;
   const { number, head } = context.payload.pull_request;
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
   const pagesEnabled = await isPagesEnabled(github, owner, repo);
   const body = previewBody({ url: pagesUrl({ owner, repo, number }), pagesEnabled, runUrl, sha: head.sha });
-  const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: number, per_page: 100 });
-  const existing = comments.find((c) => c.user?.login === AUTHOR && c.body?.includes(MARKER));
+  const existing = await findPreviewComment(github, owner, repo, number);
   if (existing) await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
   else await github.rest.issues.createComment({ owner, repo, issue_number: number, body });
+  return body;
+}
+
+export async function markPreviewClosed({ github, context }) {
+  const { owner, repo } = context.repo;
+  const { number, head } = context.payload.pull_request;
+  const existing = await findPreviewComment(github, owner, repo, number);
+  if (!existing) return null;
+  const body = closedPreviewBody({ number, sha: head.sha });
+  await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
   return body;
 }

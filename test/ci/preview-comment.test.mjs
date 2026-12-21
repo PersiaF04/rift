@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MARKER, pagesUrl, previewBody, upsertPreviewComment } from "../../scripts/ci/preview-comment.mjs";
+import {
+  MARKER,
+  closedPreviewBody,
+  markPreviewClosed,
+  pagesUrl,
+  previewBody,
+  upsertPreviewComment,
+} from "../../scripts/ci/preview-comment.mjs";
 
 const context = {
   repo: { owner: "PersiaF04", repo: "rift" },
@@ -75,4 +82,20 @@ test("a marker in someone else's comment is ignored, so the bot posts its own", 
   const github = fakeGithub({ comments: [{ id: 3, body: `${MARKER} quoted`, user: { login: "someone" } }] });
   await upsertPreviewComment({ github, context });
   assert.equal(github.calls[0][0], "create");
+});
+
+test("closing a PR updates the existing bot preview comment", async () => {
+  const github = fakeGithub({ comments: [{ id: 9, body: `${MARKER}\nold`, user: { login: "github-actions[bot]" } }] });
+  const body = await markPreviewClosed({ github, context });
+  assert.equal(body, closedPreviewBody({ number: 7, sha: "abcdef1234567" }));
+  assert.match(body, /pr-7\//);
+  assert.match(body, /removed/);
+  assert.deepEqual(github.calls.map(([kind, args]) => [kind, args.comment_id]), [["update", 9]]);
+});
+
+test("closing a PR with no bot preview comment does not create one", async () => {
+  const github = fakeGithub({ comments: [{ id: 3, body: `${MARKER} quoted`, user: { login: "someone" } }] });
+  const body = await markPreviewClosed({ github, context });
+  assert.equal(body, null);
+  assert.equal(github.calls.length, 0);
 });
