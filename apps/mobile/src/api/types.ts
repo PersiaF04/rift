@@ -1,8 +1,9 @@
 // Client view of the RIFT API, named after the PRD (epics E2–E4, screens S1–S11).
-// `packages/contracts` (Claude's lane) is the source of truth once it lands on main;
-// this file then becomes re-exports from it, and the app keeps importing from here.
+// Shared wire primitives and schemas live in `@rift/contracts` (see `./contracts.ts`).
 
-export type Rank = 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
+import type { Rank } from '@rift/contracts';
+
+export type { Rank };
 export type Stat = 'discipline' | 'focus' | 'order' | 'knowledge' | 'vitality';
 export type Surface = 'desk' | 'sink' | 'floor' | 'bed' | 'shelf';
 export type ProofKind = 'camera' | 'linked_service' | 'housemate' | 'recall';
@@ -50,6 +51,8 @@ export type Verdict =
   | { proofId: string; status: 'rejected'; reason: string; appealable: true; appealId?: string }; // appealId: an appeal is already open
 
 export type StatusHistoryItem = { id: string; title: string; detail: string; at: string };
+export type TrialTask = { id: string; taskType: 'chore' | 'coding' | 'reading' | 'study' | 'workout'; effort: 1 | 2 | 3; status: 'pending' | 'approved' };
+export type RankTrial = { id: string; fromRank: Rank; targetRank: Exclude<Rank, 'E'>; status: 'eligible' | 'open' | 'passed' | 'expired'; expiresAt?: string; tasks: TrialTask[] };
 
 export type PlayerStatus = {
   rank: Rank;
