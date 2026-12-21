@@ -42,6 +42,7 @@ test("player and household ready views render accessible meters, Share action, a
   const playerHtml = renderToStaticMarkup(createElement(DomainViewer, { model: buildDomainViewModel(playerState) }));
   assert.match(playerHtml, /Rank C/);
   assert.equal((playerHtml.match(/role="progressbar"/g) ?? []).length, 5);
+  assert.match(playerHtml, /<ul role="list"/);
   assert.match(playerHtml, /class="primary">Share<\/button>/);
 
   const emptyModel = buildDomainViewModel({ kind: "ready", domain: { ...playerState.domain, recentClears: [] } });

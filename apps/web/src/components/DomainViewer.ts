@@ -20,7 +20,7 @@ function renderMeter(label: string, value: number) {
 
 function renderClears(clears: readonly ClearedRift[]) {
   if (clears.length === 0) return h("p", { className: "muted" }, "No public Rifts cleared yet.");
-  return h("ul", { className: "stack", style: { listStyle: "none", padding: 0, margin: 0 } },
+  return h("ul", { role: "list", className: "stack", style: { listStyle: "none", padding: 0, margin: 0 } },
     ...clears.map((c) => h("li", { key: c.id, className: "stack", style: { gap: "var(--space-1)" } },
       h("strong", null, c.title),
       h("span", { className: "muted" }, `${c.by ? `${c.by} · ` : ""}${c.proofLabel} · Effort ${c.effort} · ${c.clearedAt}`),
