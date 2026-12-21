@@ -1,5 +1,4 @@
 import { createContext, useContext } from 'react';
-import { useColorScheme } from 'react-native';
 
 import { colors, type Scheme } from './tokens.ts';
 
@@ -10,7 +9,7 @@ export const ThemeOverride = OverrideContext.Provider;
 
 export function useTheme() {
   const override = useContext(OverrideContext);
-  const os: Scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const scheme = override.scheme ?? os;
+  // Manhwa System defaults to the dark field; ThemeOverride can preview light.
+  const scheme: Scheme = override.scheme ?? 'dark';
   return { scheme, color: colors[scheme], textScale: override.textScale ?? 1 };
 }

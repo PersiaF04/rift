@@ -9,11 +9,15 @@ import { StateView } from '../states/StateView.tsx';
 import { SystemWindow } from '../system-window/SystemWindow.tsx';
 import { colors, space, type Scheme } from '../theme/tokens.ts';
 import { ThemeOverride, useTheme } from '../theme/useTheme.ts';
-import { Button } from './Button.tsx';
+import { Button, GhostButton, PrimaryButton } from './Button.tsx';
 import { RankAvatar } from './RankAvatar.tsx';
 import { RankBadge } from './RankBadge.tsx';
+import { RankMark } from './RankMark.tsx';
 import { StatBar } from './StatBar.tsx';
+import { StatRow } from './StatRow.tsx';
 import { SwitchRow } from './SwitchRow.tsx';
+import { SystemAlert } from './SystemAlert.tsx';
+import { SystemPanel } from './SystemPanel.tsx';
 import { Text } from './Text.tsx';
 
 const ranks: Rank[] = ['E', 'D', 'C', 'B', 'A', 'S'];
@@ -32,6 +36,14 @@ export function GalleryScreen() {
           <Button variant="secondary" label={t(scheme === 'dark' ? 'gallery.lightTheme' : 'gallery.darkTheme')} onPress={() => setScheme(scheme === 'dark' ? 'light' : 'dark')} />
           <Button variant="secondary" label={t(large ? 'gallery.defaultType' : 'gallery.largeType')} onPress={() => setLarge(!large)} />
         </View>
+        <Section title="Manhwa System primitives">
+          <SystemPanel kicker="system" title="Quest panel" accent>
+            <View style={styles.row}>{ranks.map((r) => <RankMark key={r} rank={r} size="sm" />)}</View>
+            <StatRow name="Order" value={14} max={20} /><StatRow name="Focus" value={9} max={20} />
+            <PrimaryButton label="Accept Rift" onPress={none} /><GhostButton label="Later" onPress={none} />
+          </SystemPanel>
+          <SystemAlert kicker="RIFT OPENED" title="Clear the desk" body="Proof seals +40 XP." actionLabel="Accept" onAction={none} />
+        </Section>
         <Section title={t('gallery.text')}>{(['display', 'title', 'body', 'label', 'caption'] as const).map((v) => <Text key={v} variant={v}>{v}</Text>)}</Section>
         <Section title={t('gallery.button')}>
           <Button label={t('gallery.primary')} onPress={none} /><Button label={t('gallery.secondary')} variant="secondary" onPress={none} />
