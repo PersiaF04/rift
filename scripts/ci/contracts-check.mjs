@@ -108,11 +108,12 @@ function readContractsAt(ref, git, cwd) {
   return { exists: true, version, files: Object.fromEntries(list.map((f) => [f.replace(/^packages\/contracts\/src\//, ""), git(["show", `${ref}:${f}`], cwd)])) };
 }
 export function runContractsCheck({ baseRef, cwd = process.cwd(), git = defaultGit } = {}) {
+  const head = readContractsAt("HEAD", git, cwd);
   let hasBase = true;
   try { git(["rev-parse", "--verify", baseRef], cwd); } catch { hasBase = false; }
-  const base = hasBase ? readContractsAt(baseRef, git, cwd) : { exists: false, version: null, files: {} };
-  const head = readContractsAt("HEAD", git, cwd);
-  const changedFiles = hasBase ? git(["diff", "--name-only", `${baseRef}...HEAD`], cwd).split("\n").filter(Boolean) : [];
+  if (!hasBase) return head.exists ? { ok: false, requiredBump: "none", actualBump: "invalid", reasons: [`cannot resolve base ref "${baseRef}" (use fetch-depth: 0)`] } : { ok: true, requiredBump: "none", actualBump: "none", reasons: [] };
+  const base = readContractsAt(baseRef, git, cwd);
+  const changedFiles = git(["diff", "--name-only", `${baseRef}...HEAD`], cwd).split("\n").filter(Boolean);
   return checkContracts({ baseVersion: base.version, headVersion: head.version, baseExists: base.exists, headExists: head.exists, baseFiles: base.files, headFiles: head.files, changedFiles });
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

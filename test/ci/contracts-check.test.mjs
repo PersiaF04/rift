@@ -63,6 +63,7 @@ test("runContractsCheck detects breaking change in a real git repo", () => {
     writeFileSync(join(dir, "packages/contracts/src/a.ts"), `export const A = z.strictObject({ id: z.number() });\n`);
     git(["add", "."]); git(["commit", "-m", "break"]);
     assert.equal(runContractsCheck({ baseRef: "HEAD~1", cwd: dir }).ok, false);
+    assert.equal(runContractsCheck({ baseRef: "refs/heads/missing", cwd: dir }).ok, false);
     writeFileSync(join(dir, "packages/contracts/package.json"), JSON.stringify({ name: "@rift/contracts", version: "2.0.0" }));
     git(["add", "."]); git(["commit", "-m", "major"]);
     assert.equal(runContractsCheck({ baseRef: "HEAD~2", cwd: dir }).ok, true);
