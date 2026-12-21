@@ -15,7 +15,7 @@ export interface RecallPort { createCheck(ctx: RecallContext): Promise<RecallSes
 /** Port. SQL impl settles payouts in SERIALIZABLE tx via conditional UPDATE ... WHERE paid_at IS NULL. */
 export interface ReadingStore {
   insertBook(book: Book): Promise<void>; getBook(bookId: string): Promise<Book | null>;
-  upsertChapter(ch: Chapter): Promise<void>; getChapter(bookId: string, chapterNumber: number): Promise<Chapter | null>;
+  upsertChapter(ch: Chapter): Promise<Chapter | null>; getChapter(bookId: string, chapterNumber: number): Promise<Chapter | null>;
   linkRecall(bookId: string, chapterNumber: number, recallId: string): Promise<boolean>;
   findByRecallId(recallId: string): Promise<{ book: Book; chapter: Chapter } | null>;
   markRecallFailed(bookId: string, chapterNumber: number, recallId: string): Promise<void>;
@@ -31,7 +31,13 @@ export function createMemoryReadingStore(): ReadingStore {
   return {
     async insertBook(book) { books.set(book.id, { ...book }); },
     async getBook(bookId) { const b = books.get(bookId); return b ? { ...b } : null; },
-    async upsertChapter(ch) { chapters.set(chKey(ch.bookId, ch.chapterNumber), { ...ch }); },
+    async upsertChapter(ch) {
+      const key = chKey(ch.bookId, ch.chapterNumber), cur = chapters.get(key);
+      if (cur && cur.paidAt !== null) return null;
+      const next = { ...ch, recallId: cur?.recallId ?? ch.recallId };
+      chapters.set(key, next);
+      return { ...next };
+    },
     async getChapter(bookId, n) { const c = chapters.get(chKey(bookId, n)); return c ? { ...c } : null; },
     async linkRecall(bookId, n, recallId) {
       const c = chapters.get(chKey(bookId, n));
@@ -74,11 +80,8 @@ export async function logChapter(deps: Pick<ReadingDeps, 'store'>, input: { play
   const book = await deps.store.getBook(input.bookId);
   if (!book || book.playerId !== input.playerId) return { ok: false as const, reason: 'book_not_found' as const };
   if (!Number.isInteger(input.chapterNumber) || input.chapterNumber < 1 || input.chapterNumber > book.totalChapters) return { ok: false as const, reason: 'invalid_chapter' as const };
-  const existing = await deps.store.getChapter(book.id, input.chapterNumber);
-  if (existing && existing.paidAt !== null) return { ok: false as const, reason: 'already_paid' as const };
-  const chapter: Chapter = { bookId: book.id, chapterNumber: input.chapterNumber, title: input.title?.trim() || null, notes: input.notes?.trim() || null, status: 'logged', recallId: existing?.recallId ?? null, xpAwarded: null, paidAt: null, idempotencyKey: null };
-  await deps.store.upsertChapter(chapter);
-  return { ok: true as const, chapter };
+  const chapter = await deps.store.upsertChapter({ bookId: book.id, chapterNumber: input.chapterNumber, title: input.title?.trim() || null, notes: input.notes?.trim() || null, status: 'logged', recallId: null, xpAwarded: null, paidAt: null, idempotencyKey: null });
+  return chapter ? { ok: true as const, chapter } : { ok: false as const, reason: 'already_paid' as const };
 }
 
 export async function startRecallCheck(deps: Pick<ReadingDeps, 'store' | 'recall'>, input: { playerId: string; bookId: string; chapterNumber: number }) {

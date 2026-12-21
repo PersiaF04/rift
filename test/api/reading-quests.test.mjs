@@ -37,6 +37,7 @@ test('a chapter cannot pay twice: concurrent race, idempotent replay, re-recall 
   assert.equal(replay.ok && replay.replayed && replay.xpAwarded === xpFor('reading', 2), true);
   assert.deepEqual(await startRecallCheck(deps, { playerId: 'p1', bookId: book.id, chapterNumber: 1 }), { ok: false, reason: 'already_paid' });
   assert.deepEqual(await logChapter(deps, { playerId: 'p1', bookId: book.id, chapterNumber: 1 }), { ok: false, reason: 'already_paid' });
+  assert.equal(await deps.store.upsertChapter({ bookId: book.id, chapterNumber: 1, title: 'Overwrite', notes: null, status: 'logged', recallId: null, xpAwarded: null, paidAt: null, idempotencyKey: null }), null);
 });
 
 test('failed Recall pays 0 XP, allows retry, and invalidates stale recall links', async () => {
