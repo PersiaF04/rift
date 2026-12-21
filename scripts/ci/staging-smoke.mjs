@@ -2,12 +2,13 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
+export const DEFAULT_STAGING_API_URL = 'https://rift-staging-api.fly.dev';
 const RANKS = new Set(['E', 'D', 'C', 'B', 'A', 'S']);
 const posInt = (raw, fallback) => (Number.isInteger(Number(raw)) && Number(raw) > 0 ? Number(raw) : fallback);
 
 export function resolveSmokeConfig(env = {}) {
-  const rawUrl = env.STAGING_API_URL?.trim();
-  if (!rawUrl) return { skip: true, reason: 'STAGING_API_URL is not configured' };
+  const rawUrl = env.STAGING_API_URL?.trim() || (env.STAGING_ENV_READY === 'true' ? DEFAULT_STAGING_API_URL : '');
+  if (!rawUrl) return { skip: true, reason: 'staging environment/URL is not configured' };
   let parsed;
   try { parsed = new URL(rawUrl); } catch { throw new Error('Invalid STAGING_API_URL: must be an http(s) URL'); }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Invalid STAGING_API_URL: must use http or https');
@@ -25,13 +26,9 @@ export async function runStagingSmoke(env = {}, deps = {}) {
   const steps = [];
 
   const req = async (path, { method = 'GET', body, bearer = cfg.token, idempotent = false } = {}) => {
-    const headers = { accept: 'application/json' };
-    if (body !== undefined) headers['content-type'] = 'application/json';
-    if (bearer) headers.authorization = `Bearer ${bearer}`;
-    if (idempotent) headers['idempotency-key'] = uuid();
+    const headers = { accept: 'application/json', ...(body !== undefined && { 'content-type': 'application/json' }), ...(bearer && { authorization: `Bearer ${bearer}` }), ...(idempotent && { 'idempotency-key': uuid() }) };
     const res = await fetchFn(`${cfg.baseUrl}${path}`, {
-      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(cfg.timeoutMs),
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(cfg.timeoutMs),
     });
     if (!res.ok) throw new Error(`${method} ${path} failed with HTTP ${res.status}`);
     return res.json();
@@ -46,13 +43,13 @@ export async function runStagingSmoke(env = {}, deps = {}) {
   if (!auth?.playerId || !bearer) throw new Error('anonymous sign-in missing playerId or token');
   steps.push('sign_in_anonymous');
 
-  const riftId = (await req('/v1/rifts', { bearer }))?.rifts?.[0]?.id;
+  const riftId = (await req('/v1/quests/board', { bearer }))?.rifts?.[0]?.id;
   if (!riftId) throw new Error('quest board returned no rifts');
   const accepted = await req(`/v1/rifts/${encodeURIComponent(riftId)}/accept`, { method: 'POST', body: {}, bearer, idempotent: true });
   if (accepted?.riftId !== riftId) throw new Error('open rift response mismatch');
   steps.push('open_rift');
 
-  const nonce = await req(`/v1/rifts/${encodeURIComponent(riftId)}/proof-nonce`, { method: 'POST', body: {}, bearer });
+  const nonce = await req(`/v1/rifts/${encodeURIComponent(riftId)}/nonce`, { method: 'POST', body: {}, bearer });
   if (!nonce?.value) throw new Error('proof nonce missing value');
   const receipt = await req('/v1/proofs', {
     method: 'POST', bearer, idempotent: true,
@@ -71,7 +68,7 @@ export async function runStagingSmoke(env = {}, deps = {}) {
     if (i + 1 < cfg.maxPolls) await sleep(cfg.pollMs);
   }
   if (verdict?.status !== 'approved' || !(verdict.xpAwarded > 0)) throw new Error(`unexpected verdict: ${verdict?.status ?? 'missing'}`);
-  const status = await req('/v1/players/me/status', { bearer });
+  const status = await req('/v1/player/status', { bearer });
   if (!(status?.xp >= verdict.xpAwarded) || !RANKS.has(status?.rank)) throw new Error('player status did not reflect awarded XP');
   steps.push('see_xp');
 

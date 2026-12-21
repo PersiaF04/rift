@@ -42,6 +42,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: staging
+    outputs:
+      api_url: ${{ steps.deploy.outputs.api_url }}
     env:
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -50,7 +52,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@master
-      - name: Sync runtime secrets and deploy api (with migrations), workers, notifier, realtime
+      - id: deploy
+        name: Sync runtime secrets and deploy api (with migrations), workers, notifier, realtime
         run: |
           flyctl secrets set --app rift-staging-api --stage \
             DATABASE_URL="$DATABASE_URL" DATABASE_URL_DIRECT="$DATABASE_URL_DIRECT" REDIS_URL="$REDIS_URL"
@@ -60,3 +63,10 @@ jobs:
               DATABASE_URL="$DATABASE_URL" REDIS_URL="$REDIS_URL"
             flyctl deploy --config "services/$svc/fly.toml" --dockerfile Dockerfile --build-target "$svc" --remote-only
           done
+          echo "api_url=https://rift-staging-api.fly.dev" >> "$GITHUB_OUTPUT"
+  smoke:
+    needs: [check-secrets, deploy]
+    if: needs.check-secrets.outputs.ready == 'true'
+    uses: ./.github/workflows/staging-smoke.yml
+    with:
+      staging_url: ${{ needs.deploy.outputs.api_url }}
