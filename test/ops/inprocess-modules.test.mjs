@@ -4,7 +4,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { createConnection, createServer as createNetServer } from 'node:net';
 import { createPubSub } from '../../services/runtime.ts';
 import { createNotifierModule } from '../../services/notifier/src/main.ts';
-import { createRealtimeModule, REALTIME_CHANNEL } from '../../services/realtime/src/main.ts';
+import { createRealtimeModule, REALTIME_CHANNEL, startRealtime } from '../../services/realtime/src/main.ts';
 
 test('notifier and realtime modules share a PubSubBus, check readiness, and upgrade /ws', async () => {
   const dep = createNetServer();
@@ -41,8 +41,17 @@ test('notifier and realtime modules share a PubSubBus, check readiness, and upgr
   }
 });
 
-test('realtime checkReady fails when REDIS_URL is missing', async () => {
+test('realtime checkReady fails when REDIS_URL is missing and startRealtime stops with active /ws client', async () => {
   const mod = createRealtimeModule({});
   await assert.rejects(() => mod.checkReady());
   await mod.stop();
+  const rt = startRealtime({ PORT: '0', HOST: '127.0.0.1' });
+  await new Promise((r) => rt.server.once('listening', r));
+  const ws = createConnection({ host: '127.0.0.1', port: rt.server.address().port });
+  await new Promise((r) => ws.once('connect', r));
+  const hs = new Promise((r) => ws.once('data', (c) => r(c.toString('utf8'))));
+  ws.write('GET /ws HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n');
+  assert.match(await hs, /101 Switching Protocols/);
+  await rt.stop();
+  ws.destroy();
 });

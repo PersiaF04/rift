@@ -58,6 +58,6 @@ export function startRealtime(env: Env = process.env) {
   const mod = createRealtimeModule(env);
   const svc = startService({ name: mod.name, defaultPort: 3003, checkReady: () => mod.checkReady() }, env);
   mod.attach(svc.server);
-  return { server: svc.server, stop: async () => { await svc.stop(); await mod.stop(); } };
+  return { server: svc.server, stop: async () => { await mod.stop(); await svc.stop(); } };
 }
 bindSignals(import.meta.url, startRealtime);
