@@ -1,5 +1,5 @@
 import type {
-  ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, InboxItem, NotificationSettings, PlayerProfile, PlayerStatus, ProfileInput,
+  AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, IdempotencyKey, InboxItem, NotificationSettings, PlayerProfile, PlayerStatus, ProfileInput,
   ProofNonce, ProofReceipt, ProofSubmission, QuestBoard, Rift, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
@@ -26,4 +26,6 @@ export interface RiftProvider {
   getInbox(): Promise<ApiResult<InboxItem[]>>;
   getNotificationSettings(): Promise<ApiResult<NotificationSettings>>;
   saveNotificationSettings(settings: NotificationSettings, key: IdempotencyKey): Promise<ApiResult<NotificationSettings>>;
+  getAccount(): Promise<ApiResult<AccountSession>>;
+  authenticate(req: AuthRequest, key: IdempotencyKey): Promise<AuthResult>;
 }

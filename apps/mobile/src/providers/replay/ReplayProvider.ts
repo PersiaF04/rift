@@ -1,11 +1,11 @@
-import type { ApiError, ApiResult, IdempotencyKey, Rift } from '../../api/types.ts';
+import type { ApiError, ApiResult, AuthErrorKind, AuthResult, IdempotencyKey, Rift } from '../../api/types.ts';
 import { buildAuditQueue } from '../../audit/sample.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
 import { recordings as defaults, type Recordings } from './recordings.ts';
 
 // `scenario` lets every designed state be reached with no backend:
-// normal, empty board, server error, offline, slow responses (shows loading), or a rejected proof.
-export type ReplayScenario = 'normal' | 'empty' | 'error' | 'offline' | 'slow' | 'rejected';
+// normal, empty board, server error, offline, slow responses (shows loading), rejected proof, or auth errors.
+export type ReplayScenario = 'normal' | 'empty' | 'error' | 'offline' | 'slow' | 'rejected' | 'cancelled' | 'account_exists';
 
 type Options = {
   scenario?: ReplayScenario;
@@ -38,6 +38,11 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   let household = recordings.household;
   let profile = recordings.profile;
   let notificationSettings = recordings.notificationSettings;
+  let account = recordings.account;
+  const authApplied = new Map<IdempotencyKey, AuthResult>();
+  const authFailures: Partial<Record<ReplayScenario, AuthErrorKind>> = {
+    offline: 'network', error: 'unavailable', cancelled: 'cancelled', account_exists: 'account_exists',
+  };
   const appeals = new Map<string, string>(); // proof id → its open appeal
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
 
@@ -66,5 +71,23 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     getInbox: () => reply(() => (scenario === 'empty' ? [] : recordings.inbox)),
     getNotificationSettings: () => reply(() => notificationSettings),
     saveNotificationSettings: (settings, key) => once(key, () => (notificationSettings = settings)),
+    getAccount: () => reply(() => account),
+    async authenticate(req, key) {
+      const seen = authApplied.get(key);
+      if (seen) return seen;
+      await sleep(scenario === 'slow' ? 1500 : 150);
+      const failure = authFailures[scenario];
+      if (failure) return { ok: false, error: { kind: failure, provider: req.provider } };
+      const claimedFrom = req.mode === 'claim' && account.anonymous ? (req.anonymousPlayerId ?? account.playerId) : undefined;
+      account = {
+        playerId: req.mode === 'claim' ? account.playerId : 'player-replay',
+        anonymous: false,
+        provider: req.provider,
+        ...(claimedFrom ? { claimedFromAnonymousId: claimedFrom } : {}),
+      };
+      const result: AuthResult = { ok: true, value: account };
+      authApplied.set(key, result);
+      return result;
+    },
   };
 }
