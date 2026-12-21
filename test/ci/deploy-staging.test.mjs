@@ -16,7 +16,7 @@ test('every service has a fly.toml targeting lhr, its Dockerfile target, and hea
     if (http) assert.match(cfg, new RegExp(`internal_port\\s*=\\s*${port}`));
     assert.doesNotMatch(cfg, /postgres:\/\/|rediss:\/\/|fo1_/i);
   }
-  assert.match(readFileSync('services/api/fly.toml', 'utf8'), /\[deploy\][\s\S]*release_command\s*=.*DATABASE_URL_DIRECT.*migrate\.ts/);
+  assert.doesNotMatch(readFileSync('services/api/fly.toml', 'utf8'), /release_command/);
 });
 
 test('deploy-staging workflow targets staging on push to main and skips cleanly only when secrets are missing', () => {
