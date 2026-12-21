@@ -14,7 +14,7 @@ Security review of attestation, redaction, payments and households (E14.R5, issu
 | --- | --- | --- | --- | --- |
 | Forged `placeholder` attestation | `services/api/src/modules/proof/attestation.ts`, `apps/mobile/src/lens/proof.ts` | High | Port exists (`AttestationVerifier`); fake accepts `kind: 'placeholder'`. Must reject `placeholder` outside explicit replay/test mode. | #169 |
 | Attestation reuse over tampered frames | `services/api/src/modules/proof/types.ts` | High | Nonce is single-use and bound to `(playerId, riftId)` in `nonce.ts` and `db/proof.sql`. Must bind App Attest / Play Integrity `clientDataHash` to `(nonce, riftId, beforeSha256, afterSha256)`. | #169 |
-| Nonce table flooding / stockpiling | `services/api/src/modules/proof/nonce.ts`, `db/proof.sql` | Medium | 5 min TTL and atomic conditional `UPDATE`. Must add `expires_at` index, TTL pruning job, and per-player active nonce cap (with #9 rate limits). | #169 |
+| Nonce table flooding / stockpiling | `services/api/src/modules/proof/nonce.ts`, `pg-intake.ts`, `db/proof_nonces.sql` | Medium | 5 min TTL and atomic conditional `UPDATE`. Done: `expires_at` and active-per-player indexes, `pruneNonces`, and a per-player cap of 5 active nonces (SERIALIZABLE count-then-insert, `NonceLimitError` with `retryAfterSeconds`). Still to wire: the scheduled prune job, the HTTP 429 + Retry-After mapping, and mobile handling of a refused nonce. | #169 |
 | Capture time-travel & duplicate replay | `apps/mobile/src/lens/proof.ts` | Medium | Client checks `after.capturedAt >= before.capturedAt`, which is spoofable. Server must enforce nonce window and reject duplicate image hashes (E3.R6). | #169 |
 
 ## Redaction

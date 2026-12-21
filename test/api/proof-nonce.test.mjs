@@ -81,7 +81,7 @@ test('concurrent issue never exceeds the cap', async () => {
   deps.maxActive = 3;
   const r = await Promise.allSettled([1, 2, 3, 4, 5, 6].map(() => issueNonce(deps, 'p1', 'r1')));
   assert.equal(r.filter((x) => x.status === 'fulfilled').length, 3);
-  assert.equal(DEFAULT_MAX_ACTIVE_NONCES > 0, true);
+  assert.equal(DEFAULT_MAX_ACTIVE_NONCES, 5);
 });
 
 test('pruneNonces deletes only expired rows, used or not', async () => {

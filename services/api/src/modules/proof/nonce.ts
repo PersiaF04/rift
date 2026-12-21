@@ -24,7 +24,7 @@ export function createMemoryNonceStore(): NonceStore {
     async insert(value, rec, cap, now) {
       if (rows.has(value)) throw new Error('unique violation: nonce');
       const active = [...rows.values()].filter((r) => r.playerId === rec.playerId && r.usedAt === null && r.expiresAt > now);
-      if (active.length >= cap) return { ok: false, oldestExpiresAt: Math.min(...active.map((r) => r.expiresAt)) };
+      if (active.length >= cap) return { ok: false, oldestExpiresAt: active.reduce((m, r) => Math.min(m, r.expiresAt), Infinity) };
       rows.set(value, { ...rec });
       return { ok: true };
     },
