@@ -5,23 +5,23 @@ import { fileURLToPath } from 'node:url';
 export const BETA_COHORT_CAP = 50;
 const PLATFORMS = new Set(['all', 'ios', 'android']);
 
+const get = (obj, path) => path.reduce((cur, k) => (cur == null ? undefined : cur[k]), obj);
+
 export function validateBetaConfig({ appConfig, easConfig }) {
-  const errors = [];
-  const iosId = appConfig?.expo?.ios?.bundleIdentifier;
-  const androidId = appConfig?.expo?.android?.package;
-  if (!iosId) errors.push('app.json: missing expo.ios.bundleIdentifier');
-  if (!androidId) errors.push('app.json: missing expo.android.package');
-  if (easConfig?.cli?.appVersionSource !== 'remote') errors.push('eas.json: cli.appVersionSource must be "remote"');
-
-  const beta = easConfig?.build?.beta;
-  if (beta?.distribution !== 'store') errors.push('eas.json: build.beta.distribution must be "store"');
-  if (beta?.autoIncrement !== true) errors.push('eas.json: build.beta.autoIncrement must be true');
-  if (beta?.android?.buildType !== 'app-bundle') errors.push('eas.json: build.beta.android.buildType must be "app-bundle"');
-
-  const submit = easConfig?.submit?.beta;
-  if (submit?.ios?.bundleIdentifier !== iosId) errors.push('eas.json: submit.beta.ios.bundleIdentifier must match app.json');
-  if (submit?.android?.applicationId !== androidId) errors.push('eas.json: submit.beta.android.applicationId must match app.json');
-  if (submit?.android?.track !== 'internal') errors.push('eas.json: submit.beta.android.track must be "internal"');
+  const iosId = get(appConfig, ['expo', 'ios', 'bundleIdentifier']);
+  const androidId = get(appConfig, ['expo', 'android', 'package']);
+  const checks = [
+    [Boolean(iosId), 'app.json: missing expo.ios.bundleIdentifier'],
+    [Boolean(androidId), 'app.json: missing expo.android.package'],
+    [get(easConfig, ['cli', 'appVersionSource']) === 'remote', 'eas.json: cli.appVersionSource must be "remote"'],
+    [get(easConfig, ['build', 'beta', 'distribution']) === 'store', 'eas.json: build.beta.distribution must be "store"'],
+    [get(easConfig, ['build', 'beta', 'autoIncrement']) === true, 'eas.json: build.beta.autoIncrement must be true'],
+    [get(easConfig, ['build', 'beta', 'android', 'buildType']) === 'app-bundle', 'eas.json: build.beta.android.buildType must be "app-bundle"'],
+    [get(easConfig, ['submit', 'beta', 'ios', 'bundleIdentifier']) === iosId, 'eas.json: submit.beta.ios.bundleIdentifier must match app.json'],
+    [get(easConfig, ['submit', 'beta', 'android', 'applicationId']) === androidId, 'eas.json: submit.beta.android.applicationId must match app.json'],
+    [get(easConfig, ['submit', 'beta', 'android', 'track']) === 'internal', 'eas.json: submit.beta.android.track must be "internal"'],
+  ];
+  const errors = checks.filter(([ok]) => !ok).map(([, msg]) => msg);
   return { ok: errors.length === 0, errors };
 }
 

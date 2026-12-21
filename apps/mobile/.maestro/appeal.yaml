@@ -1,0 +1,13 @@
+# Requires a preview build with RIFT_REPLAY_SCENARIO=rejected.
+appId: app.rift.mobile
+tags:
+  - rejected-scenario
+---
+- launchApp: { clearState: true }
+- openLink: "rift://result"
+- assertVisible: "Proof sealed"
+- assertVisible: "Rejected: The after photo shows a different desk."
+- assertVisible: "One tap asks for a second look."
+- tapOn: "Appeal"
+- assertVisible: "Appeal sent"
+- assertVisible: "A second check looks at this proof. XP lands if it passes."
