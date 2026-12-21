@@ -1,0 +1,64 @@
+import type { ApiError, IdempotencyKey, ProofNonce, ProofReceipt } from '../api/types.ts';
+import type { RiftProvider } from '../providers/RiftProvider.ts';
+import { sealProof, submitProof, type Attest, type Proof } from './proof.ts';
+import { isRedacted, redact, type Frame, type LensDevice, type Region } from './redact.ts';
+
+// S5/S6 before/after capture and offline upload queue. Raw frames never enter the queue or reach the provider.
+export type CapturedFrame = { frame: Frame; redacted: Region[] };
+export type QueuedProof = { proof: Proof; key: IdempotencyKey; queuedAt: string };
+export interface UploadQueue { enqueue(item: QueuedProof): void; list(): readonly QueuedProof[]; remove(key: IdempotencyKey): void }
+export type SealResult =
+  | { ok: true; queued: false; receipt: ProofReceipt }
+  | { ok: true; queued: true }
+  | { ok: false; kind: 'redaction_failed' | 'offline' | 'invalid' | 'unavailable' };
+
+const isTransient = (e: ApiError) => e.kind === 'offline' || e.kind === 'unavailable' || e.kind === 'rate_limited';
+
+export function createMemoryQueue(): UploadQueue {
+  const items = new Map<IdempotencyKey, QueuedProof>();
+  return {
+    enqueue: (item) => { if (!items.has(item.key)) items.set(item.key, item); },
+    list: () => [...items.values()],
+    remove: (key) => { items.delete(key); },
+  };
+}
+
+export async function captureStep(lens: LensDevice): Promise<CapturedFrame | null> {
+  try {
+    const scan = await redact(await lens.capture(), lens.detect);
+    return scan ? { frame: scan.frame, redacted: scan.redacted } : null;
+  } catch { return null; }
+}
+
+type SealInput = { riftId: string; before: Frame | null; after: Frame | null; provider: RiftProvider; queue: UploadQueue; key: IdempotencyKey; now?: Date; nonce?: ProofNonce; attest?: Attest };
+
+export async function sealAndSend({ riftId, before, after, provider, queue, key, now = new Date(), nonce, attest }: SealInput): Promise<SealResult> {
+  if (!before || !after || !isRedacted(before) || !isRedacted(after)) return { ok: false, kind: 'redaction_failed' };
+  let activeNonce = nonce;
+  if (!activeNonce) {
+    const res = await provider.getProofNonce(riftId);
+    if (!res.ok) return { ok: false, kind: res.error.kind === 'offline' ? 'offline' : 'unavailable' };
+    activeNonce = res.value;
+  }
+  const proof = await sealProof({ riftId, nonce: activeNonce, before, after, now, attest });
+  if (!proof) return { ok: false, kind: 'invalid' };
+  const sent = await submitProof(provider, proof, key);
+  if (sent.ok) return { ok: true, queued: false, receipt: sent.value };
+  if (isTransient(sent.error)) { queue.enqueue({ proof, key, queuedAt: now.toISOString() }); return { ok: true, queued: true }; }
+  return { ok: false, kind: sent.error.kind === 'invalid' ? 'invalid' : 'unavailable' };
+}
+
+export async function flushQueue(provider: RiftProvider, queue: UploadQueue): Promise<{ sent: ProofReceipt[]; pending: number; dropped: number }> {
+  const sent: ProofReceipt[] = [];
+  let dropped = 0;
+  for (const item of queue.list()) {
+    const r = await submitProof(provider, item.proof, item.key);
+    if (r.ok) { queue.remove(item.key); sent.push(r.value); } else if (!isTransient(r.error)) { queue.remove(item.key); dropped++; }
+  }
+  return { sent, pending: queue.list().length, dropped };
+}
+
+export function captureSummary(step: CapturedFrame | null, label: string): string {
+  if (!step) return `${label}: not captured`;
+  return `${label}: ready (${step.redacted.length ? `hidden on this phone: ${step.redacted.map((r) => r.kind).join(', ')}` : 'nothing private in view'})`;
+}
