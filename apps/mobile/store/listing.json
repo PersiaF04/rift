@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "reviewStatus": "pending_copy_review",
+  "appId": {
+    "ios": "app.rift.mobile",
+    "android": "app.rift.mobile"
+  },
+  "ageRating": {
+    "minimumAge": 13,
+    "appStore": "12+",
+    "googlePlay": "Teen",
+    "under13Excluded": true
+  },
+  "urls": {
+    "marketing": "https://rift.app",
+    "support": "https://rift.app/support",
+    "privacyPolicy": "https://rift.app/privacy",
+    "terms": "https://rift.app/terms"
+  },
+  "appStore": {
+    "name": "RIFT",
+    "subtitle": "Real chores. Real proof.",
+    "promotionalText": "Open a Rift on your desk, sink, or room. Clear it, seal before-and-after proof redacted on your phone, and climb from Rank E to S.",
+    "keywords": "chores,rota,housemates,habits,accountability,cleaning,study,progression,rpg,productivity",
+    "primaryCategory": "Games",
+    "secondaryCategory": "Productivity",
+    "description": "RIFT is a real-life progression game that turns household chores, study, and daily work into Rifts you prove you cleared.\n\nHOW IT WORKS\n- Open the Lens on your desk, sink, or room. The Keeper opens a Rift where work is waiting.\n- Clear the task and capture before-and-after proof. Sensitive details are redacted on your phone before anything uploads; if redaction fails, nothing leaves your device.\n- Proofs are checked behind a per-task verification gate, backed by housemate confirmation and a one-tap appeal. A vendor outage holds your proof as pending and never rejects it.\n- Earn server-verified XP across Discipline, Focus, Order, Knowledge, and Vitality, and advance from Rank E to S through Rank Trials.\n\nFAIR HOUSEHOLD ROTA\n- Share a weekly rota weighted by effort, with one-tap claims, swaps, and spot-checks.\n- Rest days never break your progress: RIFT has no punishing streak resets.\n\nPRIVACY BY DESIGN\n- Raw camera frames stay on your device.\n- External AI checks use zero-retention tiers with no model training.\n- Export all your data or delete your account (hard-deleted within 30 days) at any time.\n\nSUBSCRIPTIONS\n- Core solo play, one household, and core quests are free. An optional paid tier adds unlimited households, the weekly Ledger recap, and Rank Trial history, with clear pricing and two-tap cancellation."
+  },
+  "googlePlay": {
+    "title": "RIFT: Real-Life Progression",
+    "shortDescription": "Turn real chores and study into Rifts you prove you cleared. Climb Rank E to S.",
+    "category": "GAME_ROLE_PLAYING",
+    "fullDescription": "RIFT turns real chores, coding practice, study, and household rotas into a progression game you cannot fake.\n\n- Open a Rift in your own room through the Lens, or play without the camera from the quest catalogue.\n- Capture before-and-after proof that is redacted on your phone first. If on-device redaction fails, nothing uploads.\n- Rewards are calculated on the server. Proofs use per-task verification gates, housemate confirmation, and one-tap appeals.\n- Run a fair weekly household rota with claims, swaps, and spot-checks—without spreadsheet nagging or streak punishment.\n- Climb from Rank E to S through Rank Trials and review your week in the Ledger.\n\nPrivacy: raw camera frames never leave your phone, external AI uses zero-retention tiers only, no third-party ad tracking, and full data export plus 30-day account deletion are built in. For players aged 13 and older."
+  }
+}

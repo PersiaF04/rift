@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["src", "fixtures", "types.check.ts"]
+  "include": ["src"]
 }

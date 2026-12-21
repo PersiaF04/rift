@@ -38,8 +38,8 @@ test("quest and rota validate verification, slot states and actions", () => {
   bad(c.QuestSchema, { ...quest, verification: "honor" });
   bad(c.QuestSchema, { ...quest, effort: 11 });
   const open = { status: "open", questId: uuid(3), day: "2026-12-07", effort: 3, spotCheck: false };
-  const claimed = { ...open, status: "claimed", assigneeId: uuid(1) };
-  const done = { ...claimed, status: "done", completedAt: "2026-12-07T18:00:00Z" };
+  const claimed = { ...open, status: "claimed", day: "2026-12-08", assigneeId: uuid(1) };
+  const done = { ...claimed, status: "done", day: "2026-12-09", completedAt: "2026-12-09T18:00:00Z" };
   ok(c.RotaWeekSchema, { id: uuid(4), householdId: uuid(2), weekStart: "2026-12-07", slots: [open, claimed, done] });
   bad(c.RotaSlotSchema, { ...open, status: "claimed" });
   bad(c.RotaSlotSchema, { ...claimed, status: "done" });
