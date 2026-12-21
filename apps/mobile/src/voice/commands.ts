@@ -121,6 +121,7 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Invite: ['join house', 'join the house'],
   SpotCheck: ['confirm', 'looks done'],
   Friends: ['challenge to a duel', 'start duel', 'challenge friend'],
+  ProfileSetup: ['save profile', 'save my profile'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {
