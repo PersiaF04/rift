@@ -9,7 +9,7 @@ import {
 } from '../../services/api/src/modules/proof/index.ts';
 import { DB_URL, skip } from './helper.mjs';
 
-const SQL = readFileSync(new URL('../../services/api/db/proof.sql', import.meta.url), 'utf8');
+const SQL = ['proof.sql', 'proof_nonces.sql'].map((f) => readFileSync(new URL(`../../services/api/db/${f}`, import.meta.url), 'utf8')).join('\n');
 
 async function harness(t) {
   const schema = `t_${randomBytes(6).toString('hex')}`;

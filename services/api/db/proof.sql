@@ -8,11 +8,6 @@ CREATE TABLE IF NOT EXISTS nonces (
 );
 -- Consume: UPDATE nonces SET used_at = $now
 --   WHERE value = $1 AND player_id = $2 AND rift_id = $3 AND used_at IS NULL AND expires_at > $now;
--- TTL cleanup job: DELETE FROM nonces WHERE expires_at <= $now;
-CREATE INDEX IF NOT EXISTS nonces_expires_at_idx ON nonces (expires_at);
--- Per-player cap (SERIALIZABLE tx): SELECT count(*) FROM nonces
---   WHERE player_id = $player AND used_at IS NULL AND expires_at > $now; INSERT only while count < cap.
-CREATE INDEX IF NOT EXISTS nonces_player_active_idx ON nonces (player_id, expires_at) WHERE used_at IS NULL;
 
 -- Intake (SERIALIZABLE tx): consume nonce, insert proof (unique per player+key), enqueue job & outbox.
 CREATE TABLE IF NOT EXISTS proofs (

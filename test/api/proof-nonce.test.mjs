@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import {
   issueNonce, consumeNonce, pruneNonces, createMemoryNonceStore, createFakeVerifier, NonceLimitError, DEFAULT_MAX_ACTIVE_NONCES,
 } from '../../services/api/src/modules/proof/index.ts';
@@ -98,8 +98,10 @@ test('pruneNonces deletes only expired rows, used or not', async () => {
   assert.equal(await consumeNonce(deps, 'p1', 'r1', fresh.value), true);
 });
 
-test('proof.sql indexes expires_at and active nonces per player', async () => {
-  const sql = await readFile(new URL('../../services/api/db/proof.sql', import.meta.url), 'utf8');
+test('proof_nonces.sql runs after proof.sql and indexes expires_at and active nonces per player', async () => {
+  const sql = await readFile(new URL('../../services/api/db/proof_nonces.sql', import.meta.url), 'utf8');
   assert.match(sql, /CREATE INDEX IF NOT EXISTS nonces_expires_at_idx ON nonces \(expires_at\);/);
   assert.match(sql, /nonces_player_active_idx ON nonces \(player_id, expires_at\) WHERE used_at IS NULL;/);
+  const names = (await readdir(new URL('../../services/api/db/', import.meta.url))).filter((f) => f.endsWith('.sql')).sort();
+  assert.ok(names.indexOf('proof.sql') < names.indexOf('proof_nonces.sql'));
 });
