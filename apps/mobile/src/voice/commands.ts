@@ -33,6 +33,7 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   ProfileSetup: ['save', 'save my profile'],
   Settings: ['toggle sound', 'mute', 'unmute'],
   Privacy: ['export', 'export my data'],
+  KeeperSettings: ['save', 'save settings'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
@@ -128,6 +129,7 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   ProfileSetup: ['save profile', 'save my profile'],
   Settings: ['system sounds', 'toggle sound', 'mute'],
   Privacy: ['privacy', 'open privacy', 'my data'],
+  KeeperSettings: ['save', 'save settings', 'save keeper settings'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {
