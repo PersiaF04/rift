@@ -1,0 +1,64 @@
+{"id":"kitchen-wipe-counters","room":"kitchen","name":"Wipe kitchen counters and hob","effort":1,"minutes":5,"cadence":"daily"}
+{"id":"kitchen-empty-bins","room":"kitchen","name":"Empty kitchen trash and recycling","effort":1,"minutes":5,"cadence":"daily"}
+{"id":"kitchen-load-dishwasher","room":"kitchen","name":"Load and run dishwasher or wash dishes","effort":2,"minutes":15,"cadence":"daily"}
+{"id":"kitchen-clean-microwave","room":"kitchen","name":"Clean microwave interior and turntable","effort":2,"minutes":15,"cadence":"weekly"}
+{"id":"kitchen-sweep-mop","room":"kitchen","name":"Sweep and mop kitchen floor","effort":2,"minutes":20,"cadence":"weekly"}
+{"id":"kitchen-clean-fridge","room":"kitchen","name":"Clear expired food and wipe fridge shelves","effort":3,"minutes":35,"cadence":"monthly"}
+{"id":"kitchen-scrub-oven","room":"kitchen","name":"Scrub oven interior and racks","effort":3,"minutes":45,"cadence":"monthly"}
+{"id":"kitchen-descale-kettle","room":"kitchen","name":"Descale kettle and wipe small appliances","effort":1,"minutes":10,"cadence":"monthly"}
+{"id":"bathroom-wipe-mirror","room":"bathroom","name":"Wipe bathroom mirror and faucet","effort":1,"minutes":5,"cadence":"daily"}
+{"id":"bathroom-replace-towels","room":"bathroom","name":"Swap hand towels and restock paper","effort":1,"minutes":5,"cadence":"weekly"}
+{"id":"bathroom-clean-sink","room":"bathroom","name":"Scrub bathroom sink and vanity","effort":2,"minutes":15,"cadence":"weekly"}
+{"id":"bathroom-scrub-toilet","room":"bathroom","name":"Scrub toilet bowl, seat and base","effort":2,"minutes":15,"cadence":"weekly"}
+{"id":"bathroom-mop-floor","room":"bathroom","name":"Sweep and mop bathroom floor","effort":2,"minutes":15,"cadence":"weekly"}
+{"id":"bathroom-empty-bin","room":"bathroom","name":"Empty bathroom bin and rinse liner","effort":1,"minutes":5,"cadence":"weekly"}
+{"id":"bathroom-descale-shower","room":"bathroom","name":"Scrub shower glass, tiles and drain","effort":3,"minutes":35,"cadence":"weekly"}
+{"id":"bathroom-grout-deep-clean","room":"bathroom","name":"Deep clean tile grout and extractor fan","effort":3,"minutes":45,"cadence":"monthly"}
+{"id":"bedroom-make-bed","room":"bedroom","name":"Make bed and straighten pillows","effort":1,"minutes":5,"cadence":"daily"}
+{"id":"bedroom-clear-floor","room":"bedroom","name":"Pick up clothes and clear bedroom floor","effort":1,"minutes":10,"cadence":"daily"}
+{"id":"bedroom-dust-surfaces","room":"bedroom","name":"Dust nightstand, shelves and lamps","effort":1,"minutes":10,"cadence":"weekly"}
+{"id":"bedroom-change-sheets","room":"bedroom","name":"Strip bed and put on fresh sheets","effort":2,"minutes":15,"cadence":"weekly"}
+{"id":"bedroom-vacuum-floor","room":"bedroom","name":"Vacuum bedroom floor and under bed","effort":2,"minutes":20,"cadence":"weekly"}
+{"id":"bedroom-wipe-windowsill","room":"bedroom","name":"Wipe windowsills and blinds","effort":2,"minutes":15,"cadence":"monthly"}
+{"id":"bedroom-organise-wardrobe","room":"bedroom","name":"Sort and refold wardrobe and drawers","effort":3,"minutes":40,"cadence":"monthly"}
+{"id":"bedroom-rotate-mattress","room":"bedroom","name":"Vacuum and rotate mattress","effort":3,"minutes":30,"cadence":"monthly"}
+{"id":"living-room-tidy-cushions","room":"living_room","name":"Straighten sofa cushions and throws","effort":1,"minutes":5,"cadence":"daily"}
+{"id":"living-room-clear-table","room":"living_room","name":"Clear and wipe coffee table","effort":1,"minutes":5,"cadence":"daily"}
+{"id":"living-room-dust-electronics","room":"living_room","name":"Dust TV, console and shelving","effort":1,"minutes":10,"cadence":"weekly"}
+{"id":"living-room-vacuum-rug","room":"living_room","name":"Vacuum living room rug and floor","effort":2,"minutes":20,"cadence":"weekly"}
+{"id":"living-room-water-plants","room":"living_room","name":"Water indoor plants and trim dead leaves","effort":1,"minutes":10,"cadence":"weekly"}
+{"id":"living-room-clean-glass","room":"living_room","name":"Clean interior windows and glass doors","effort":2,"minutes":20,"cadence":"monthly"}
+{"id":"living-room-vacuum-sofa","room":"living_room","name":"Vacuum sofa crevices and under cushions","effort":3,"minutes":30,"cadence":"monthly"}
+{"id":"living-room-move-clean","room":"living_room","name":"Move furniture and deep clean baseboards","effort":3,"minutes":45,"cadence":"monthly"}
+{"id":"desk-clear-mugs","room":"desk","name":"Clear mugs, plates and wrappers from desk","effort":1,"minutes":5,"cadence":"daily"}
+{"id":"desk-empty-bin","room":"desk","name":"Empty desk wastebasket and shredder","effort":1,"minutes":5,"cadence":"weekly"}
+{"id":"desk-wipe-surface","room":"desk","name":"Wipe desk mat, surface and monitor frame","effort":1,"minutes":10,"cadence":"weekly"}
+{"id":"desk-clean-keyboard","room":"desk","name":"Dust keyboard, mouse and webcam lens","effort":2,"minutes":15,"cadence":"weekly"}
+{"id":"desk-sort-papers","room":"desk","name":"File loose papers and reset stationery","effort":2,"minutes":20,"cadence":"weekly"}
+{"id":"desk-wipe-chair","room":"desk","name":"Wipe desk chair arms, base and castors","effort":2,"minutes":15,"cadence":"monthly"}
+{"id":"desk-cable-reset","room":"desk","name":"Untangle, label and route desk cables","effort":3,"minutes":35,"cadence":"monthly"}
+{"id":"desk-shelf-overhaul","room":"desk","name":"Clear and reorganise desk bookshelves","effort":3,"minutes":40,"cadence":"monthly"}
+{"id":"laundry-start-wash","room":"laundry","name":"Sort and start a wash load","effort":1,"minutes":10,"cadence":"weekly"}
+{"id":"laundry-clean-lint","room":"laundry","name":"Clear dryer lint trap and wipe drum","effort":1,"minutes":5,"cadence":"weekly"}
+{"id":"laundry-hang-dry","room":"laundry","name":"Hang wet laundry on rack or line","effort":2,"minutes":15,"cadence":"weekly"}
+{"id":"laundry-fold-put-away","room":"laundry","name":"Fold dry laundry and put it away","effort":2,"minutes":20,"cadence":"weekly"}
+{"id":"laundry-wash-towels","room":"laundry","name":"Wash and dry household towels and mats","effort":2,"minutes":20,"cadence":"weekly"}
+{"id":"laundry-iron-shirts","room":"laundry","name":"Iron or steam shirts and trousers","effort":3,"minutes":30,"cadence":"weekly"}
+{"id":"laundry-clean-washer","room":"laundry","name":"Clean washer seal, drawer and drum cycle","effort":3,"minutes":35,"cadence":"monthly"}
+{"id":"laundry-sort-hamper","room":"laundry","name":"Sort hampers and treat stained items","effort":1,"minutes":10,"cadence":"weekly"}
+{"id":"hallway-tidy-shoes","room":"hallway","name":"Line up shoes and clear entryway mat","effort":1,"minutes":5,"cadence":"daily"}
+{"id":"hallway-sort-mail","room":"hallway","name":"Sort post, parcels and recycle packaging","effort":1,"minutes":10,"cadence":"daily"}
+{"id":"hallway-wipe-switches","room":"hallway","name":"Wipe door handles, light switches and rails","effort":1,"minutes":10,"cadence":"weekly"}
+{"id":"hallway-sweep-entry","room":"hallway","name":"Sweep and shake out entryway mats","effort":2,"minutes":15,"cadence":"weekly"}
+{"id":"hallway-vacuum-stairs","room":"hallway","name":"Vacuum hallway and staircase steps","effort":2,"minutes":25,"cadence":"weekly"}
+{"id":"hallway-mop-hall","room":"hallway","name":"Mop hard hallway floor","effort":2,"minutes":20,"cadence":"weekly"}
+{"id":"hallway-clear-coats","room":"hallway","name":"Clear coat rack and reorganise entryway storage","effort":3,"minutes":30,"cadence":"monthly"}
+{"id":"hallway-wash-walls","room":"hallway","name":"Wash scuff marks off hallway walls and doors","effort":3,"minutes":35,"cadence":"monthly"}
+{"id":"outdoor-bins-curb","room":"outdoor","name":"Take wheelie bins to curb and bring back","effort":1,"minutes":5,"cadence":"weekly"}
+{"id":"outdoor-water-garden","room":"outdoor","name":"Water patio pots and garden beds","effort":1,"minutes":10,"cadence":"daily"}
+{"id":"outdoor-sweep-patio","room":"outdoor","name":"Sweep porch, balcony or patio","effort":2,"minutes":15,"cadence":"weekly"}
+{"id":"outdoor-wipe-furniture","room":"outdoor","name":"Wipe outdoor table and chairs","effort":2,"minutes":15,"cadence":"weekly"}
+{"id":"outdoor-pull-weeds","room":"outdoor","name":"Pull weeds from paths and borders","effort":2,"minutes":25,"cadence":"weekly"}
+{"id":"outdoor-mow-lawn","room":"outdoor","name":"Mow lawn and trim edges","effort":3,"minutes":45,"cadence":"weekly"}
+{"id":"outdoor-wash-bins","room":"outdoor","name":"Hose and scrub outdoor bins","effort":3,"minutes":30,"cadence":"monthly"}
+{"id":"outdoor-clear-leaves","room":"outdoor","name":"Rake leaves and clear outdoor drains","effort":3,"minutes":40,"cadence":"monthly"}
