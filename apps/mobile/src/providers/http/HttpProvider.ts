@@ -55,5 +55,8 @@ export function createHttpProvider({ baseUrl, fetch: doFetch = globalThis.fetch,
     setChatOptIn: (on, key) => send('PUT', '/v1/household/chat-opt-in', { body: { chatOptIn: on }, key }),
     getProfile: () => send('GET', '/v1/player/profile'),
     saveProfile: (input, key) => send('PUT', '/v1/player/profile', { body: input, key }),
+    getInbox: () => send('GET', '/v1/notifications/inbox'),
+    getNotificationSettings: () => send('GET', '/v1/notifications/settings'),
+    saveNotificationSettings: (settings, key) => send('PUT', '/v1/notifications/settings', { body: settings, key }),
   };
 }
