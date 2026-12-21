@@ -3,6 +3,7 @@ import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Rank, Surface } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
+import { useSfx } from '../sound/useSfx.ts';
 import { space } from '../theme/tokens.ts';
 import { PrimaryButton } from '../ui/Button.tsx';
 import { RankMark } from '../ui/RankMark.tsx';
@@ -15,11 +16,13 @@ type Props = { surface?: Surface; rank?: Rank; title: string; details: string[];
 // Short reveal using opacity/transform only — zero layout shift during motion.
 export function RiftOpenAlert({ surface = 'desk', rank = 'E', title, details, actionLabel, onAccept }: Props) {
   const reducedMotion = useReducedMotion();
+  const { play } = useSfx();
   const opacity = useRef(new Animated.Value(0)).current;
   const translateY = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
+    play('rift-open');
     const { frames } = riftOpeningSpec(surface, reducedMotion);
     const last = frames[frames.length - 1];
     opacity.setValue(last.from.opacity);
@@ -47,7 +50,7 @@ export function RiftOpenAlert({ surface = 'desk', rank = 'E', title, details, ac
           </View>
         </View>
         {details.map((line) => <Text key={line} muted>{line}</Text>)}
-        <PrimaryButton label={actionLabel} onPress={onAccept} />
+        <PrimaryButton label={actionLabel} sfx="quest-accepted" onPress={onAccept} />
       </SystemPanel>
     </Animated.View>
   );
