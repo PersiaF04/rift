@@ -35,7 +35,7 @@ test("every interactive element has a screen-reader label (and a role when it's 
   each(({ name, props, line }, file) => {
     if (!/\bon(Press|LongPress|ValueChange|ChangeText)=/.test(props)) return;
     const at = `${file}:${line} <${name}>`;
-    if (name === "Button" || name === "SwitchRow") return assert.match(props, /\blabel=(\{[^}\s]|"[^"]+")/, `${at} has no label`);
+    if (name === "Button" || name === "PrimaryButton" || name === "GhostButton" || name === "SwitchRow") return assert.match(props, /\blabel=(\{[^}\s]|"[^"]+")/, `${at} has no label`);
     assert.notEqual(name, "Switch", `${at} uses a bare Switch (31pt on iOS); use kit SwitchRow`);
     assert.match(props, /\baccessibilityLabel=/, `${at} has no accessibilityLabel`);
     if (name !== "TextInput") assert.match(props, /\baccessibilityRole=/, `${at} has no role`);
