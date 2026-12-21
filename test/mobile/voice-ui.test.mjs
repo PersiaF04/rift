@@ -18,6 +18,7 @@ test("VoiceBar is wired into StubScreen and keeps one primary action per screen"
 test("VoiceBar renders captions, Recall inputs and verdict readout using theme tokens only", () => {
   assert.match(voiceBar, /accessibilityLiveRegion="polite"/);
   assert.match(voiceBar, /Spoken Recall check \(2 questions\)/);
+  assert.match(voiceBar, /Speak answer/);
   assert.match(voiceBar, /Hear result/);
   assert.doesNotMatch(voiceBar, /#[0-9a-fA-F]{3,8}\b/, "VoiceBar must not hard-code hex colours");
 });
