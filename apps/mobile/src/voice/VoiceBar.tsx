@@ -36,6 +36,9 @@ export function VoiceBar({ routeName, onPrimary, voice }: Props) {
   const recallKey = useRef<IdempotencyKey | null>(null);
   const prompt = defaultRecallPrompt();
   const active = state.phase === 'listening' || state.phase === 'confirming';
+  const nextSlot: 0 | 1 | null = recall.kind === 'submitted' || recall.kind === 'submitting' ? null
+    : recall.kind === 'asking' ? recall.index
+    : !recall.answers[0].trim() ? 0 : !recall.answers[1].trim() ? 1 : null;
 
   const toggle = async () => {
     if (active) { port.stop(); return setState((s) => ({ ...s, phase: 'paused', pending: undefined, caption: 'Voice paused. Tap any button or resume voice.' })); }
@@ -46,7 +49,7 @@ export function VoiceBar({ routeName, onPrimary, voice }: Props) {
     const res = applyOutcome(state, routeName, await port.listen());
     setState(await sayCaption(port, res.state, res.state.caption));
     if (res.execute === 'primary') {
-      if (routeName === 'ProofCapture' && canSubmitRecall(recall)) await sendRecall();
+      if (routeName === 'ProofCapture' && canSubmitRecall(recall) && !(await sendRecall())) return;
       onPrimary?.();
     }
     if (res.execute === 'read_result') await readVerdict();
@@ -54,9 +57,9 @@ export function VoiceBar({ routeName, onPrimary, voice }: Props) {
   const speakAnswer = async () => {
     const out = await port.listen();
     if (out.kind === 'heard') {
-      const next = recordRecallAnswer(recall, out.transcript);
+      const next = recordRecallAnswer(recall, out.transcript, recall.kind === 'asking' ? undefined : (nextSlot ?? undefined));
       setRecall(next);
-      const line = next.kind === 'review' ? 'Both answers heard. Say "Seal proof" to submit.' : `Answer saved. ${prompt.questions[1]}`;
+      const line = canSubmitRecall(next) ? 'Both answers heard. Say "Seal proof" to submit.' : `Answer saved. ${prompt.questions[1]}`;
       return setState(await sayCaption(port, state, line));
     }
     const res = applyOutcome(state, routeName, out);
@@ -67,13 +70,14 @@ export function VoiceBar({ routeName, onPrimary, voice }: Props) {
     const line = v.ok ? verdictSpeech(v.value) : "The verdict didn't load. Your proof is safe.";
     setState(await sayCaption(port, state, line));
   };
-  const sendRecall = async () => {
+  const sendRecall = async (): Promise<boolean> => {
     recallKey.current ??= newKey();
     setRecall((r) => (r.kind === 'review' || r.kind === 'failed' ? { kind: 'submitting', answers: r.answers } : r));
     const done = await submitRecallProof(provider, prompt.riftId, recall, recallKey.current);
     setRecall(done);
     const line = done.kind === 'submitted' ? 'Recall proof sealed. Pending server verification.' : "Recall didn't send. Answers are kept.";
     setState(await sayCaption(port, state, line));
+    return done.kind === 'submitted';
   };
   const primaryLabel = route(routeName).primary?.label;
 
@@ -107,7 +111,7 @@ export function VoiceBar({ routeName, onPrimary, voice }: Props) {
             </View>
           ))}
           <View style={styles.row}>
-            {recall.kind === 'asking' ? <Button variant="secondary" label={`Speak answer ${recall.index + 1}`} onPress={speakAnswer} /> : null}
+            {nextSlot !== null ? <Button variant="secondary" label={`Speak answer ${nextSlot + 1}`} onPress={speakAnswer} /> : null}
             <Button variant="secondary" label={recall.kind === 'submitted' ? 'Recall sealed' : 'Seal Recall proof'}
               disabled={!canSubmitRecall(recall)} onPress={sendRecall} />
           </View>
