@@ -7,3 +7,7 @@ export { assertTestKey, createStripeTestClient, createFakeStripeClient } from '.
 export type { CheckoutRequest, CheckoutSession, StripeClient } from './stripe.ts';
 export { verifyStripeSignature, createMemoryWebhookStore, handleStripeWebhook } from './webhook.ts';
 export type { EntitlementAction, WebhookStore, WebhookDeps, WebhookResult } from './webhook.ts';
+export {
+  BillingError, SUBSCRIPTION_ISOLATION, createMemorySubscriptionStore, getPlayerEntitlement, ingestSubscriptionEvent,
+} from './subscriptions.ts';
+export type { BillingErrorCode, IngestResult, SubscriptionDeps, SubscriptionStore, SubscriptionTx } from './subscriptions.ts';
