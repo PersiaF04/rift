@@ -8,7 +8,7 @@ export type Chapter = { bookId: string; chapterNumber: number; title: string | n
 export type RecallContext = { playerId: string; bookId: string; bookTitle: string; author: string | null; chapterNumber: number; chapterTitle: string | null; notes: string | null; questionCount: 2 };
 export type RecallSession = { recallId: string; questions: readonly [string, string] };
 export type ChapterPayout = { bookId: string; chapterNumber: number; recallId: string; xpAwarded: number; paidAt: string; idempotencyKey: string };
-export type SettleResult = { status: 'paid' | 'replayed'; payout: ChapterPayout } | { status: 'already_paid' };
+export type SettleResult = { status: 'paid' | 'replayed'; payout: ChapterPayout } | { status: 'already_paid' | 'recall_mismatch' };
 
 /** Spoken Recall check port (E5.R3: Keeper asks 2 questions). Called outside any DB transaction. */
 export interface RecallPort { createCheck(ctx: RecallContext): Promise<RecallSession>; }
@@ -35,8 +35,7 @@ export function createMemoryReadingStore(): ReadingStore {
       const key = chKey(ch.bookId, ch.chapterNumber), cur = chapters.get(key);
       if (cur && cur.paidAt !== null) return null;
       const next = { ...ch, recallId: cur?.recallId ?? ch.recallId };
-      chapters.set(key, next);
-      return { ...next };
+      chapters.set(key, next); return { ...next };
     },
     async getChapter(bookId, n) { const c = chapters.get(chKey(bookId, n)); return c ? { ...c } : null; },
     async linkRecall(bookId, n, recallId) {
@@ -59,9 +58,9 @@ export function createMemoryReadingStore(): ReadingStore {
       const c = chapters.get(chKey(bookId, n));
       if (!c) throw new Error('chapter not found');
       if (c.paidAt !== null) return c.idempotencyKey === idempotencyKey ? { status: 'replayed', payout: toPayout(c) } : { status: 'already_paid' };
+      if (c.recallId !== recallId) return { status: 'recall_mismatch' };
       if (usedKeys.has(idempotencyKey)) throw new Error('unique violation: idempotency_key');
-      usedKeys.add(idempotencyKey);
-      c.status = 'paid'; c.recallId = recallId; c.xpAwarded = xpAwarded; c.paidAt = paidAt; c.idempotencyKey = idempotencyKey;
+      usedKeys.add(idempotencyKey); c.status = 'paid'; c.xpAwarded = xpAwarded; c.paidAt = paidAt; c.idempotencyKey = idempotencyKey;
       return { status: 'paid', payout: toPayout(c) };
     },
   };
@@ -105,6 +104,6 @@ export async function completeChapterRecall(deps: Pick<ReadingDeps, 'store' | 'n
     return { ok: true as const, paid: false, replayed: false, xpAwarded: 0 };
   }
   const res = await deps.store.settlePayout(book.id, chapter.chapterNumber, input.recallId, xpFor('reading', book.effort), input.idempotencyKey, deps.now());
-  if (res.status === 'already_paid') return { ok: false as const, reason: 'already_paid' as const };
+  if (res.status !== 'paid' && res.status !== 'replayed') return { ok: false as const, reason: res.status === 'already_paid' ? 'already_paid' as const : 'recall_not_found' as const };
   return { ok: true as const, paid: true, replayed: res.status === 'replayed', xpAwarded: res.payout.xpAwarded, payout: res.payout };
 }

@@ -50,6 +50,7 @@ test('failed Recall pays 0 XP, allows retry, and invalidates stale recall links'
   const retry = await startRecallCheck(deps, { playerId: 'p1', bookId: book.id, chapterNumber: 2 });
   assert.equal(retry.ok, true);
   assert.deepEqual(await completeChapterRecall(deps, { playerId: 'p1', recallId: first.recallId, passed: true, idempotencyKey: 'k-stale' }), { ok: false, reason: 'recall_not_found' });
+  assert.deepEqual(await deps.store.settlePayout(book.id, 2, first.recallId, 10, 'k-superseded', 1_700_000_000_000), { status: 'recall_mismatch' });
   const pass = await completeChapterRecall(deps, { playerId: 'p1', recallId: retry.recallId, passed: true, idempotencyKey: 'k-pass' });
   assert.equal(pass.ok && pass.xpAwarded === xpFor('reading', 1), true);
 });
