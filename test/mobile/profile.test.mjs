@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createKeyFactory } from "../../apps/mobile/src/api/idempotency.ts";
 import { detectTimezone, rankAvatarSpec, ranks, validateHandle, validateTimezone } from "../../apps/mobile/src/profile/profile.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
+import { loadScreen } from "../../apps/mobile/src/screens/load.ts";
 
 const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
   .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
@@ -46,4 +47,10 @@ test("replay provider loads profile scenarios and saves idempotently while keepi
   const retry = await p.saveProfile({ handle: "other", timezone: "UTC", energyPattern: "night" }, key);
   assert.deepEqual(first, retry);
   assert.deepEqual(first.value, { handle: "rift_runner", rank: "E", timezone: "UTC", energyPattern: "evening" });
+});
+
+test("ProfileSetup loader reaches ready, empty, offline and error states", async () => {
+  const replay = (scenario) => createReplayProvider({ scenario, sleep: async () => {} });
+  assert.deepEqual((await loadScreen("ProfileSetup", replay("normal"))).data.lines, ["@persia", "Europe/London", "morning"]);
+  for (const s of ["empty", "offline", "error"]) assert.equal((await loadScreen("ProfileSetup", replay(s))).kind, s);
 });

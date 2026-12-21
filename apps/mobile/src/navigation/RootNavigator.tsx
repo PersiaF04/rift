@@ -4,6 +4,7 @@ import type { ComponentType } from 'react';
 
 import { FriendsScreen } from '../screens/FriendsScreen.tsx';
 import { HouseholdScreen } from '../screens/HouseholdScreen.tsx';
+import { ProfileSetupScreen } from '../screens/ProfileSetupScreen.tsx';
 import { ProofCaptureScreen } from '../screens/ProofCaptureScreen.tsx';
 import { ResultScreen } from '../screens/ResultScreen.tsx';
 import { StubScreen } from '../screens/StubScreen.tsx';
@@ -15,7 +16,7 @@ import { devScreens, initialParams, linking, type ParamList } from './linking.ts
 import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
-const screens: Partial<Record<RouteName, ComponentType<any>>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen, Household: HouseholdScreen, ProofCapture: ProofCaptureScreen, Result: ResultScreen, Friends: FriendsScreen };
+const screens: Partial<Record<RouteName, ComponentType<any>>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen, Household: HouseholdScreen, ProofCapture: ProofCaptureScreen, Result: ResultScreen, Friends: FriendsScreen, ProfileSetup: ProfileSetupScreen };
 
 export function RootNavigator() {
   const { scheme, color } = useTheme();
