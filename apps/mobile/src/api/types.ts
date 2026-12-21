@@ -59,6 +59,9 @@ export type Household = { name: string; me: string; members: Member[]; chores: s
 
 export type AppealReceipt = { appealId: string; proofId: string };
 
+export type ProblemReportSubmission = { description: string; screen?: string; screenshotRef?: string }; // redacted on the phone; never unredacted
+export type ProblemReportReceipt = { reportId: string; hasScreenshot: boolean };
+
 export type ApiError =
   | { kind: 'offline' }
   | { kind: 'unavailable' }

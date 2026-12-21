@@ -9,7 +9,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'ReportProblem';
 
 export type Route = {
   id: `S${number}`;
@@ -63,6 +63,10 @@ export const routes: readonly Route[] = [
     copy: { empty: { title: 'No invite yet', body: 'Ask a housemate to send you their link.' }, loading: 'Checking the invite' } },
   { id: 'S16', name: 'SpotCheck', title: 'Spot-check', primary: { label: 'Confirm', next: 'Household' },
     copy: { empty: { title: 'Nothing to check', body: 'When a housemate clears a Rift, it shows here for you to confirm.' }, loading: 'Loading spot-checks' } },
+  { id: 'S22', name: 'ReportProblem', title: 'Report a problem', primary: { label: 'Send report' },
+    copy: { empty: { title: 'Describe what went wrong', body: 'Screenshots are redacted on this phone before anything leaves it.' },
+      loading: 'Sending report', error: { title: "Your report didn't send", body: 'Nothing was lost.' },
+      offline: { title: "You're offline", body: "Your report didn't send. Try again when you are back online." } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
