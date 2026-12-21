@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { claimConflict, claimFeedback, rotaWeek, slotOwner, swapPeers, swapRequestFeedback, swapResponseFeedback } from "../../apps/mobile/src/house/rota.ts";
+import { claimConflict, claimFeedback, openOffers, rotaWeek, slotActions, slotOwner, swapPeers, swapRequestFeedback, swapResponseFeedback } from "../../apps/mobile/src/house/rota.ts";
 
 const members = ["Persia", "Sam", "Ali", "Jo"].map((name) => ({ id: name.toLowerCase(), name }));
 const claim = (day, name, at) => ({ day, memberId: name.toLowerCase(), name, at });
@@ -39,4 +39,19 @@ test("claim and swap feedback spell out success, Sam's conflict, pending swaps a
     ["Accepted Sam's swap for Tue (Dishes).", "Declined Sam's swap for Tue (Dishes)."]);
   assert.deepEqual(swapPeers(members, "persia").map((m) => m.name), ["Sam", "Ali", "Jo"]);
   assert.equal(slotOwner(rotaWeek(members, ["Bins"], [claim(0, "Jo", "08:00")])[0]), "jo");
+});
+
+test("an assigned but unclaimed turn offers Claim and Swap; a recorded claim leaves only Swap", () => {
+  const week = rotaWeek(members, ["Bins"], [claim(4, "Persia", "08:00"), claim(1, "Sam", "08:00")]);
+  assert.deepEqual(slotActions(week[0], "persia", true), ["claim", "swap"]);
+  assert.deepEqual(slotActions(week[0], "persia", false), ["claim"]);
+  assert.deepEqual(slotActions(week[4], "persia", true), ["swap"]);
+  assert.deepEqual(slotActions(week[1], "persia", true), ["claim"]);
+});
+
+test("an offer whose sender lost the slot to a claim is no longer offered for acceptance", () => {
+  const offer = { id: "swap-1", day: 1, fromMemberId: "sam", toMemberId: "persia", status: "pending" };
+  assert.deepEqual(openOffers([offer], rotaWeek(members, ["Bins"]), "persia"), [offer]);
+  assert.deepEqual(openOffers([offer], rotaWeek(members, ["Bins"], [claim(1, "Persia", "08:00")]), "persia"), []);
+  assert.deepEqual(openOffers([{ ...offer, status: "declined" }], rotaWeek(members, ["Bins"]), "persia"), []);
 });

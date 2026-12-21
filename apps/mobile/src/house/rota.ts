@@ -1,4 +1,4 @@
-import type { ApiResult, Claim, ClaimResult, Household, Member } from '../api/types.ts';
+import type { ApiResult, Claim, ClaimResult, Household, Member, SwapRequest } from '../api/types.ts';
 
 export const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 
@@ -29,6 +29,16 @@ export function claimConflict(slots: readonly Slot[], memberId: string): { day: 
 
 export const slotOwner = (slot: Slot): string => firstClaim(slot.claims)?.memberId ?? slot.member.id;
 export const swapPeers = (members: readonly Member[], me: string): Member[] => members.filter((m) => m.id !== me);
+
+// Claim stays open until `me` holds a recorded claim; Swap needs ownership (claimed or assigned) and a peer.
+export function slotActions(slot: Slot, me: string, hasPeer: boolean): ('claim' | 'swap')[] {
+  const claimed = firstClaim(slot.claims)?.memberId === me;
+  return [...(claimed ? [] : ['claim' as const]), ...(hasPeer && slotOwner(slot) === me ? ['swap' as const] : [])];
+}
+
+// Pending offers to `me` that can still be accepted: the sender must still own the slot.
+export const openOffers = (swaps: readonly SwapRequest[], week: readonly Slot[], me: string): SwapRequest[] =>
+  swaps.filter((s) => s.status === 'pending' && s.toMemberId === me && week[s.day] !== undefined && slotOwner(week[s.day]!) === s.fromMemberId);
 
 const errMsg = "That didn't save. Try again.";
 export const claimFeedback = (r: ApiResult<ClaimResult>, day: number, chore: string): string => !r.ok ? errMsg
