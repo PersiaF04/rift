@@ -48,6 +48,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   let household = recordings.household;
+  let trial = recordings.trial;
   let profile: PlayerProfile | null = scenario === 'empty' ? null : recordings.profile;
   let social = recordings.social;
   let keeperSettings = recordings.keeperSettings;
@@ -76,7 +77,9 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
       appeals.set(proofId, appealId);
       return { appealId, proofId };
     }),
-    getStatus: () => reply(() => recordings.status),
+    getStatus: () => reply(() => ({ ...recordings.status, trialEligible: trial.status === 'eligible', openTrial: trial.status === 'open' })),
+    getRankTrial: () => reply(() => (scenario === 'empty' ? null : trial)),
+    startRankTrial: (key) => once(key, () => (trial = { ...trial, status: 'open', expiresAt: trial.expiresAt ?? new Date(now().getTime() + 7 * DAY_MS).toISOString() })),
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
