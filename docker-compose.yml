@@ -1,9 +1,7 @@
 x-app: &app
   restart: unless-stopped
   env_file: [{ path: .env, required: false }]
-  environment:
-    DATABASE_URL: postgres://${POSTGRES_USER:-rift}:${POSTGRES_PASSWORD:-rift}@postgres:5432/${POSTGRES_DB:-rift}
-    REDIS_URL: redis://redis:6379
+  environment: { PGHOST: postgres, PGPORT: "5432", PGUSER: "${POSTGRES_USER:-rift}", PGPASSWORD: "${POSTGRES_PASSWORD:-rift}", PGDATABASE: "${POSTGRES_DB:-rift}", REDIS_URL: "redis://redis:6379" }
   depends_on:
     postgres: { condition: service_healthy }
     redis: { condition: service_healthy }
@@ -11,16 +9,13 @@ x-app: &app
 services:
   postgres:
     image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-rift}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rift}
-      POSTGRES_DB: ${POSTGRES_DB:-rift}
-    ports: ["5432:5432"]
+    environment: { POSTGRES_USER: "${POSTGRES_USER:-rift}", POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-rift}", POSTGRES_DB: "${POSTGRES_DB:-rift}" }
+    ports: ["127.0.0.1:5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rift} -d ${POSTGRES_DB:-rift}"], interval: 5s, timeout: 3s, retries: 10 }
   redis:
     image: redis:7-alpine
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 10 }
   api:
     <<: *app

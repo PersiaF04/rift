@@ -5,10 +5,8 @@ COPY package.json package-lock.json ./
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/rules/package.json packages/rules/
 COPY services/api/package.json services/api/
-COPY services/workers/package.json services/workers/
-COPY services/notifier/package.json services/notifier/
 COPY services/realtime/package.json services/realtime/
-RUN npm ci --omit=dev --ignore-scripts --workspace=@rift/api --workspace=@rift/workers --workspace=@rift/notifier --workspace=@rift/realtime --workspace=@rift/contracts --workspace=@rift/rules
+RUN npm ci --omit=dev --ignore-scripts --workspace=@rift/api
 COPY packages ./packages
 COPY services/runtime.ts ./services/runtime.ts
 USER node

@@ -2,6 +2,8 @@ import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { pathToFileURL } from 'node:url';
 export type Env = Record<string, string | undefined>;
+export const dbUrlOf = (e: Env) =>
+  e.DATABASE_URL ?? (e.PGHOST ? `postgres://${encodeURIComponent(e.PGUSER ?? '')}:${encodeURIComponent(e.PGPASSWORD ?? '')}@${e.PGHOST}:${e.PGPORT || '5432'}/${encodeURIComponent(e.PGDATABASE ?? '')}` : undefined);
 export function probeTcp(urlStr: string | undefined, timeoutMs = 1500): Promise<void> {
   if (!urlStr) return Promise.reject(new Error('missing url'));
   const { hostname, port, protocol } = new URL(urlStr);
