@@ -58,6 +58,8 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     : [`Invite code ${h.invite.code}`, 'QR code: placeholder, scanning is not built yet', `Expires ${h.invite.expiresAt.slice(0, 10)}`] })),
   SpotCheck: (p) => house(p, (h) => h.spotChecks.length ? { lines: h.spotChecks.map((c) =>
     c.confirmedBy ? `${c.chore} by ${c.by}: already confirmed by ${c.confirmedBy}` : `${c.chore} by ${c.by}: confirm or question`) } : null),
+  EchoGallery: async (p) => map(await p.getEchoes(), (list) =>
+    list.length ? { lines: list.map((e) => (e.earnedAt ? `${e.name}: ${e.moments.length} moments` : `Locked: ${e.hint}`)) } : null),
 };
 
 export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {

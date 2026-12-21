@@ -2,6 +2,7 @@ import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ComponentType } from 'react';
 
+import { EchoGalleryScreen } from '../screens/EchoGalleryScreen.tsx';
 import { HouseholdScreen } from '../screens/HouseholdScreen.tsx';
 import { ResultScreen } from '../screens/ResultScreen.tsx';
 import { StubScreen } from '../screens/StubScreen.tsx';
@@ -13,7 +14,7 @@ import { devScreens, initialParams, linking, type ParamList } from './linking.ts
 import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
-const screens: Partial<Record<RouteName, ComponentType<any>>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen, Household: HouseholdScreen, Result: ResultScreen };
+const screens: Partial<Record<RouteName, ComponentType<any>>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen, Household: HouseholdScreen, Result: ResultScreen, EchoGallery: EchoGalleryScreen };
 
 export function RootNavigator() {
   const { scheme, color } = useTheme();

@@ -59,6 +59,9 @@ export type Household = { name: string; me: string; members: Member[]; chores: s
 
 export type AppealReceipt = { appealId: string; proofId: string };
 
+export type EchoMoment = { id: string; title: string; at: string };
+export type Echo = { id: string; name: string; hint: string; earnedAt?: string; moments: EchoMoment[] };
+
 export type ApiError =
   | { kind: 'offline' }
   | { kind: 'unavailable' }

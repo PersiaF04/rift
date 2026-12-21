@@ -1,9 +1,10 @@
-import type { Household, PlayerStatus, QuestBoard, Verdict } from '../../api/types.ts';
+import type { Echo, Household, PlayerStatus, QuestBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
 // (BRIEF.md: sample data instead of blank states) until seeds and fixtures land (Claude's lane).
-export type Recordings = { board: QuestBoard; household: Household; status: PlayerStatus; verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
+export type Recordings = { board: QuestBoard; household: Household; status: PlayerStatus; echoes: Echo[];
+  verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
   redactions: ProofRedaction[];
 };
@@ -37,4 +38,13 @@ export const recordings: Recordings = {
     invite: { code: 'FLAT3-7Q2K', expiresAt: '2026-12-12T09:00:00Z', expired: false },
     spotChecks: [{ proofId: 'proof-floors', chore: 'Floors', by: 'Ali' }, { proofId: 'proof-dishes', chore: 'Dishes', by: 'Sam', confirmedBy: 'Jo' }],
   },
+  echoes: [
+    { id: 'first-seal', name: 'First Seal', hint: 'Clear your first Rift.', earnedAt: '2026-12-01T07:15:00Z',
+      moments: [{ id: 'm-1', title: 'Clear the desk', at: '2026-12-01T07:15:00Z' }] },
+    { id: 'full-rota', name: 'Full Rota', hint: 'Complete a full household rota week.', earnedAt: '2026-12-05T19:00:00Z',
+      moments: [{ id: 'm-2', title: 'Bins (Mon)', at: '2026-12-01T18:30:00Z' }, { id: 'm-3', title: 'Dishes (Thu)', at: '2026-12-04T20:10:00Z' }] },
+    { id: 'dawn-runner', name: 'Dawn Runner', hint: 'Clear 10 Rifts between 04:00 and 08:00.', moments: [] },
+    { id: 'night-watch', name: 'Night Watch', hint: 'Clear 10 Rifts after 22:00.', moments: [] },
+    { id: 'code-smith', name: 'Code Smith', hint: 'Clear 10 coding Rifts.', moments: [] },
+  ],
 };
