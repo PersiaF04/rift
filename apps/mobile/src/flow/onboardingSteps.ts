@@ -1,4 +1,4 @@
-import { onboarding } from '../navigation/onboarding.ts';
+import { onboarding, onboardingIndex } from '../navigation/onboarding.ts';
 import type { RouteName } from '../navigation/routes.ts';
 
 export type Target = { name: RouteName; params: { page?: number } | undefined };
@@ -8,7 +8,7 @@ export const skipTarget: Target = { name: 'Tutorial', params: undefined };
 export const tutorialComplete: Target = { name: 'Home', params: undefined };
 
 export function welcomeNext(route: RouteName, page?: number): Target | undefined {
-  const index = onboarding.findIndex((s) => s.route === route && s.page === page);
+  const index = onboardingIndex(route, page);
   if (index < 0) return undefined;
   const next = onboarding[index + 1];
   return next ? { name: next.route, params: next.page ? { page: next.page } : undefined } : skipTarget;
