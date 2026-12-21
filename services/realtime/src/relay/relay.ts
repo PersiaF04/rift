@@ -4,8 +4,10 @@
 
 export interface OutboxEvent {
   pos: number;
+  id?: string;
   type: string;
   payload: unknown;
+  traceparent?: string;
 }
 
 export interface OutboxStore {
