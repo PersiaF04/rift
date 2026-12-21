@@ -6,7 +6,8 @@ import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import { gate } from '../lens/gates.ts';
 import { redact, type LensDevice } from '../lens/redact.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
-import { resultProofId, verdictLines } from '../result/verdict.ts';
+import { judgingLoading, resultProofId, verdictLines } from '../result/verdict.ts';
+import { boardLines, duelLine } from '../social/social.ts';
 import type { ScreenState } from '../states/screenState.ts';
 
 type Loaded = { lines: string[] };
@@ -42,6 +43,7 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     b.rifts.length ? { lines: b.rifts.map((r) => `${r.title}, about ${r.xpPreview} XP${r.sample ? ', sample' : ''}`) } : null),
   RiftWindow: async (p) => map(await p.getQuestBoard(), (b) =>
     b.rifts[0] ? { lines: [b.rifts[0].title, `Effort ${b.rifts[0].effort} of 3`, `About ${b.rifts[0].xpPreview} XP`] } : null),
+  Judging: async (p) => map(await p.getVerdict(resultProofId), (v) => ({ lines: [judgingLoading(v)] })),
   Result: async (p) => map(await p.getVerdict(resultProofId), (v) => ({ lines: verdictLines(v) })),
   Tutorial: (p) => readTutorialRift(p),
   Status: async (p) => map(await p.getStatus(), (s) => s.xp === 0 ? null : {
@@ -58,6 +60,9 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     : [`Invite code ${h.invite.code}`, 'QR code: placeholder, scanning is not built yet', `Expires ${h.invite.expiresAt.slice(0, 10)}`] })),
   SpotCheck: (p) => house(p, (h) => h.spotChecks.length ? { lines: h.spotChecks.map((c) =>
     c.confirmedBy ? `${c.chore} by ${c.by}: already confirmed by ${c.confirmedBy}` : `${c.chore} by ${c.by}: confirm or question`) } : null),
+  Friends: async (p) => map(await p.getSocial(), (s) =>
+    s.friends.length || s.householdBoard.length ? { lines: [...boardLines(s.friends.length ? s.friendsBoard : s.householdBoard, s.friends.length ? 'friends' : 'household', s.resetsAt), ...s.duels.map(duelLine)] } : null),
+  ProfileSetup: async (p) => map(await p.getProfile(), (u) => (u ? { lines: [`@${u.handle}`, u.timezone, u.energyPattern] } : null)),
 };
 
 export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {

@@ -1,0 +1,102 @@
+import type { Effort, ProofKind, TaskType } from './types.ts';
+
+export type PlayEventKind = 'rift_clear' | 'rota_week_complete' | 'rank_trial_pass' | 'rest_day' | 'return_clear';
+export type PlayEvent = {
+  readonly id: string;
+  readonly kind: PlayEventKind;
+  readonly at: string;
+  readonly localHour?: number;
+  readonly taskType?: TaskType;
+  readonly proofKind?: ProofKind;
+  readonly effort?: Effort;
+};
+export type EventFilter = {
+  readonly kind?: PlayEventKind;
+  readonly taskType?: TaskType;
+  readonly proofKind?: ProofKind;
+  readonly minEffort?: Effort;
+  readonly hourFrom?: number;
+  readonly hourTo?: number;
+};
+export type EchoRule =
+  | { readonly kind: 'count' | 'distinct_days' | 'single_day'; readonly min: number; readonly filter: EventFilter }
+  | { readonly kind: 'distinct_field'; readonly field: 'taskType' | 'proofKind'; readonly min: number; readonly filter: EventFilter };
+export type EchoDefinition = {
+  readonly id: string;
+  readonly name: string;
+  readonly hint: string;
+  readonly purchasable: false;
+  readonly rule: EchoRule;
+};
+export type EarnedEcho = { readonly id: string; readonly momentIds: readonly string[] };
+
+const define = (id: string, name: string, hint: string, rule: EchoRule): EchoDefinition =>
+  Object.freeze({ id, name, hint, purchasable: false, rule });
+
+export const ECHOES: readonly EchoDefinition[] = Object.freeze([
+  define('first-seal', 'First Seal', 'Clear your first Rift.', { kind: 'count', min: 1, filter: { kind: 'rift_clear' } }),
+  define('dawn-runner', 'Dawn Runner', 'Clear 10 Rifts between 04:00 and 08:00.', { kind: 'count', min: 10, filter: { kind: 'rift_clear', hourFrom: 4, hourTo: 8 } }),
+  define('night-watch', 'Night Watch', 'Clear 10 Rifts after 22:00.', { kind: 'count', min: 10, filter: { kind: 'rift_clear', hourFrom: 22, hourTo: 24 } }),
+  define('full-rota', 'Full Rota', 'Complete a full household rota week.', { kind: 'count', min: 1, filter: { kind: 'rota_week_complete' } }),
+  define('steady-house', 'Steady House', 'Complete 4 household rota weeks.', { kind: 'count', min: 4, filter: { kind: 'rota_week_complete' } }),
+  define('heavy-lifter', 'Heavy Lifter', 'Clear 5 effort-3 Rifts.', { kind: 'count', min: 5, filter: { kind: 'rift_clear', minEffort: 3 } }),
+  define('house-keeper', 'House Keeper', 'Clear 10 chore Rifts.', { kind: 'count', min: 10, filter: { kind: 'rift_clear', taskType: 'chore' } }),
+  define('code-smith', 'Code Smith', 'Clear 10 coding Rifts.', { kind: 'count', min: 10, filter: { kind: 'rift_clear', taskType: 'coding' } }),
+  define('deep-reader', 'Deep Reader', 'Clear 10 reading Rifts.', { kind: 'count', min: 10, filter: { kind: 'rift_clear', taskType: 'reading' } }),
+  define('iron-frame', 'Iron Frame', 'Clear 10 workout Rifts.', { kind: 'count', min: 10, filter: { kind: 'rift_clear', taskType: 'workout' } }),
+  define('quiet-scholar', 'Quiet Scholar', 'Clear 10 study Rifts.', { kind: 'count', min: 10, filter: { kind: 'rift_clear', taskType: 'study' } }),
+  define('spoken-word', 'Spoken Word', 'Clear 5 Rifts with spoken Recall proof.', { kind: 'count', min: 5, filter: { kind: 'rift_clear', proofKind: 'recall' } }),
+  define('lens-witness', 'Lens Witness', 'Clear 10 Rifts with camera proof.', { kind: 'count', min: 10, filter: { kind: 'rift_clear', proofKind: 'camera' } }),
+  define('all-proofs', 'All Proofs', 'Clear Rifts using all 4 proof kinds.', { kind: 'distinct_field', field: 'proofKind', min: 4, filter: { kind: 'rift_clear' } }),
+  define('all-trades', 'All Trades', 'Clear a Rift of every task type.', { kind: 'distinct_field', field: 'taskType', min: 5, filter: { kind: 'rift_clear' } }),
+  define('seven-days', 'Seven Days', 'Clear Rifts across 7 distinct days.', { kind: 'distinct_days', min: 7, filter: { kind: 'rift_clear' } }),
+  define('surge-day', 'Surge Day', 'Clear 5 Rifts in a single day.', { kind: 'single_day', min: 5, filter: { kind: 'rift_clear' } }),
+  define('unbroken-return', 'Unbroken Return', 'Return and clear a Rift after a lapse.', { kind: 'count', min: 1, filter: { kind: 'return_clear' } }),
+  define('rest-honoured', 'Rest Honoured', 'Log 3 rest days.', { kind: 'count', min: 3, filter: { kind: 'rest_day' } }),
+  define('trial-victor', 'Trial Victor', 'Pass a Rank Trial.', { kind: 'count', min: 1, filter: { kind: 'rank_trial_pass' } }),
+]);
+
+function matches(e: PlayEvent, f: EventFilter): boolean {
+  if (f.kind !== undefined && e.kind !== f.kind) return false;
+  if (f.taskType !== undefined && e.taskType !== f.taskType) return false;
+  if (f.proofKind !== undefined && e.proofKind !== f.proofKind) return false;
+  if (f.minEffort !== undefined && (e.effort === undefined || e.effort < f.minEffort)) return false;
+  if (f.hourFrom !== undefined || f.hourTo !== undefined) {
+    const h = e.localHour ?? new Date(e.at).getUTCHours();
+    if (Number.isNaN(h) || (f.hourFrom !== undefined && h < f.hourFrom) || (f.hourTo !== undefined && h >= f.hourTo)) return false;
+  }
+  return true;
+}
+
+export function evaluateEcho(def: EchoDefinition, history: readonly PlayEvent[]): EarnedEcho | null {
+  const { rule } = def;
+  const hits = history.filter((e) => matches(e, rule.filter));
+  if (rule.kind === 'count') {
+    return hits.length >= rule.min ? { id: def.id, momentIds: hits.slice(0, rule.min).map((e) => e.id) } : null;
+  }
+  if (rule.kind === 'distinct_days' || rule.kind === 'distinct_field') {
+    const seen = new Map<string, string>();
+    for (const e of hits) {
+      const key = rule.kind === 'distinct_field' ? e[rule.field] : e.at.slice(0, 10);
+      if (key !== undefined && !seen.has(key)) seen.set(key, e.id);
+      if (seen.size >= rule.min) return { id: def.id, momentIds: [...seen.values()] };
+    }
+    return null;
+  }
+  const perDay = new Map<string, string[]>();
+  for (const e of hits) {
+    const day = e.at.slice(0, 10);
+    const ids = perDay.get(day) ?? [];
+    ids.push(e.id);
+    perDay.set(day, ids);
+    if (ids.length >= rule.min) return { id: def.id, momentIds: ids };
+  }
+  return null;
+}
+
+export function evaluateEchoes(history: readonly PlayEvent[], defs: readonly EchoDefinition[] = ECHOES): EarnedEcho[] {
+  return defs.flatMap((def) => {
+    const earned = evaluateEcho(def, history);
+    return earned === null ? [] : [earned];
+  });
+}

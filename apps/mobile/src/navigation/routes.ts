@@ -9,7 +9,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup';
 
 export type Route = {
   id: `S${number}`;
@@ -43,7 +43,7 @@ export const routes: readonly Route[] = [
   { id: 'S6', name: 'ProofCapture', title: 'Before and after', primary: { label: 'Seal proof', next: 'Judging' },
     copy: { loading: 'Uploading proof', offline: { title: 'Upload queued', body: 'Your proof is saved and sends when you are back online.' } } },
   { id: 'S7', name: 'Judging', title: 'Judging', primary: { label: 'See the result', next: 'Result' },
-    copy: { loading: 'The Keeper is checking, about 20 seconds',
+    copy: { loading: 'The Keeper is checking',
       error: { title: 'Pending verification', body: 'Your proof is safe. It is never rejected because a check is down.' } } },
   { id: 'S8', name: 'Result', title: 'Proof sealed', primary: { label: 'Continue', next: 'RankUp' },
     copy: { error: { title: "The verdict didn't load", body: 'Your proof is safe and stays pending verification.' } } },
@@ -63,6 +63,12 @@ export const routes: readonly Route[] = [
     copy: { empty: { title: 'No invite yet', body: 'Ask a housemate to send you their link.' }, loading: 'Checking the invite' } },
   { id: 'S16', name: 'SpotCheck', title: 'Spot-check', primary: { label: 'Confirm', next: 'Household' },
     copy: { empty: { title: 'Nothing to check', body: 'When a housemate clears a Rift, it shows here for you to confirm.' }, loading: 'Loading spot-checks' } },
+  { id: 'S20', name: 'Friends', title: 'Friends', primary: { label: 'Challenge to a duel' },
+    copy: { empty: { title: 'Invite friends', body: 'Share your handle or link. Household and friends boards appear once someone joins.' },
+      loading: 'Loading friends and boards', offline: { title: "You're offline", body: 'Showing your saved friends and weekly board.' } } },
+  { id: 'S11', name: 'ProfileSetup', title: 'Profile setup', primary: { label: 'Save profile', next: 'Status' },
+    copy: { empty: { title: 'Set up your profile', body: 'Choose a handle, timezone and energy pattern to tune your Rifts.' },
+      loading: 'Loading your profile', offline: { title: "You're offline", body: 'Profile changes save when you are back online.' } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';

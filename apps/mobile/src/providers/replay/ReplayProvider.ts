@@ -1,11 +1,11 @@
-import type { ApiError, ApiResult, IdempotencyKey, Rift } from '../../api/types.ts';
+import type { ApiError, ApiResult, AuthErrorKind, AuthResult, IdempotencyKey, PlayerProfile, Rift } from '../../api/types.ts';
 import { buildAuditQueue } from '../../audit/sample.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
 import { recordings as defaults, type Recordings } from './recordings.ts';
 
 // `scenario` lets every designed state be reached with no backend:
-// normal, empty board, server error, offline, slow responses (shows loading), or a rejected proof.
-export type ReplayScenario = 'normal' | 'empty' | 'error' | 'offline' | 'slow' | 'rejected';
+// normal, empty board, server error, offline, slow responses (shows loading), rejected proof, or auth errors.
+export type ReplayScenario = 'normal' | 'empty' | 'error' | 'offline' | 'slow' | 'rejected' | 'cancelled' | 'account_exists';
 
 type Options = {
   scenario?: ReplayScenario;
@@ -36,6 +36,14 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   let household = recordings.household;
+  let profile: PlayerProfile | null = scenario === 'empty' ? null : recordings.profile;
+  let social = recordings.social;
+  let notificationSettings = recordings.notificationSettings;
+  let account = recordings.account;
+  const authApplied = new Map<IdempotencyKey, AuthResult>();
+  const authFailures: Partial<Record<ReplayScenario, AuthErrorKind>> = {
+    offline: 'network', error: 'unavailable', cancelled: 'cancelled', account_exists: 'account_exists',
+  };
   const appeals = new Map<string, string>(); // proof id → its open appeal
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
 
@@ -59,5 +67,39 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    getProfile: () => reply(() => profile),
+    saveProfile: (input, key) => once(key, () => (profile = { rank: profile?.rank ?? recordings.profile.rank, ...input })),
+    getSocial: () => reply(() => (scenario === 'empty' ? { ...social, friends: [], householdBoard: [], friendsBoard: [], duels: [] } : social)),
+    async challengeDuel(opponentId, key) {
+      const friend = social.friends.find((f) => f.id === opponentId);
+      if (!friend) return reply(() => null).then((r) => (r.ok ? { ok: false as const, error: { kind: 'not_found' as const } } : r));
+      return once(key, () => {
+        const open = social.duels.find((d) => d.opponentId === opponentId && (d.status === 'pending' || d.status === 'active'));
+        if (open) return open;
+        const duel = { duelId: `duel-${++sequence}`, opponentId, opponentName: friend.name, status: 'pending' as const, myXp: 0, opponentXp: 0, endsAt: social.resetsAt };
+        return (social = { ...social, duels: [...social.duels, duel] }), duel;
+      });
+    },
+    getInbox: () => reply(() => (scenario === 'empty' ? [] : recordings.inbox)),
+    getNotificationSettings: () => reply(() => notificationSettings),
+    saveNotificationSettings: (settings, key) => once(key, () => (notificationSettings = settings)),
+    getAccount: () => reply(() => account),
+    async authenticate(req, key) {
+      const seen = authApplied.get(key);
+      if (seen) return seen;
+      await sleep(scenario === 'slow' ? 1500 : 150);
+      const failure = authFailures[scenario];
+      if (failure) return { ok: false, error: { kind: failure, provider: req.provider } };
+      const claimedFrom = req.mode === 'claim' && account.anonymous ? (req.anonymousPlayerId ?? account.playerId) : undefined;
+      account = {
+        playerId: req.mode === 'claim' ? account.playerId : 'player-replay',
+        anonymous: false,
+        provider: req.provider,
+        ...(claimedFrom ? { claimedFromAnonymousId: claimedFrom } : {}),
+      };
+      const result: AuthResult = { ok: true, value: account };
+      authApplied.set(key, result);
+      return result;
+    },
   };
 }
