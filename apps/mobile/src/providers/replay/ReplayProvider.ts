@@ -61,6 +61,19 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    async joinHousehold(code, key) {
+      const seen = applied.get(key);
+      if (seen) return seen as ApiResult<typeof household>;
+      if (failures[scenario]) return { ok: false, error: failures[scenario]! };
+      const clean = code.trim().toUpperCase();
+      if (!clean || household.invite.expired || clean !== household.invite.code.toUpperCase())
+        return { ok: false, error: { kind: 'invalid', message: household.invite.expired ? 'This invite has expired.' : 'Check the invite code.' } };
+      return once(key, () => (household = { ...household }));
+    },
+    rotateInvite: (key) => once(key, () => (household = {
+      ...household,
+      invite: { code: `RIFT-${4822 + ++sequence}`, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(), expired: false },
+    })),
     getProfile: () => reply(() => (scenario === 'empty' ? null : profile)),
     saveProfile: (input, key) => once(key, () => (profile = { ...profile, ...input })),
     getInbox: () => reply(() => (scenario === 'empty' ? [] : recordings.inbox)),

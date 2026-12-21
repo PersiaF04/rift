@@ -21,6 +21,8 @@ export interface RiftProvider {
   auditQueue(): Promise<ApiResult<AuditQueue>>;
   getHousehold(): Promise<ApiResult<Household | null>>;
   setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  joinHousehold(code: string, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  rotateInvite(key: IdempotencyKey): Promise<ApiResult<Household>>;
   getProfile(): Promise<ApiResult<PlayerProfile | null>>;
   saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
   getInbox(): Promise<ApiResult<InboxItem[]>>;
