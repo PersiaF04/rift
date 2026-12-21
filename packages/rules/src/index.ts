@@ -5,3 +5,4 @@ export * from './proof.ts';
 export * from './rota.ts';
 export * from './household.ts';
 export * from './echoes.ts';
+export * from './suggestions.ts';
