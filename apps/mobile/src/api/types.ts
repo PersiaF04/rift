@@ -31,6 +31,7 @@ export type ProofSubmission = {
   kind: ProofKind;
   beforeRef?: string; // redacted on the phone; nothing uploads if redaction failed
   afterRef?: string;
+  recallAnswers?: readonly string[];
   nonce?: string; attestation?: Attestation; // the server nonce and device attestation the capture is bound to
 };
 
@@ -44,12 +45,16 @@ export type Verdict =
   | { proofId: string; status: 'approved'; xpAwarded: number; rankUp?: Rank }
   | { proofId: string; status: 'rejected'; reason: string; appealable: true; appealId?: string }; // appealId: an appeal is already open
 
+export type StatusHistoryItem = { id: string; title: string; detail: string; at: string };
+
 export type PlayerStatus = {
   rank: Rank;
   xp: number;
   xpToNextRank: number;
   stats: Record<Stat, number>;
   trialEligible: boolean;
+  openTrial?: boolean;
+  history?: StatusHistoryItem[];
 };
 
 export type Member = { id: string; name: string };
@@ -61,6 +66,12 @@ export type Household = { name: string; me: string; members: Member[]; chores: s
   invite: { code: string; expiresAt: string; expired: boolean }; spotChecks: SpotCheck[]; chatOptIn: boolean };
 
 export type AppealReceipt = { appealId: string; proofId: string };
+
+export type BoardScope = 'household' | 'friends';
+export type Friend = { id: string; handle: string; name: string; rank: Rank; weeklyXp: number };
+export type BoardEntry = { id: string; name: string; rank: Rank; xp: number; me?: boolean };
+export type Duel = { duelId: string; opponentId: string; opponentName: string; status: 'pending' | 'active' | 'won' | 'lost' | 'draw'; myXp: number; opponentXp: number; endsAt: string };
+export type SocialBoard = { inviteHandle: string; friends: Friend[]; householdBoard: BoardEntry[]; friendsBoard: BoardEntry[]; duels: Duel[]; resetsAt: string };
 
 // E11.R1–R4: push mirror inbox, 7 notification kinds, quiet hours, per-kind toggles and weekly cap.
 export type NotificationKind =
@@ -84,7 +95,18 @@ export type QuietHours = { enabled: boolean; startHour: number; endHour: number 
 export type NotificationSettings = {
   quietHours: QuietHours; kinds: Record<NotificationKind, boolean>; weeklyCap: number; smartSend: boolean;
 };
-
+export type AuthProvider = 'passkey' | 'apple' | 'google';
+export type AuthMode = 'sign_in' | 'claim';
+export type AccountSession = {
+  playerId: string;
+  anonymous: boolean;
+  provider?: AuthProvider;
+  claimedFromAnonymousId?: string;
+};
+export type AuthRequest = { mode: AuthMode; provider: AuthProvider; anonymousPlayerId?: string };
+export type AuthErrorKind = 'cancelled' | 'network' | 'account_exists' | 'unavailable';
+export type AuthError = { kind: AuthErrorKind; provider?: AuthProvider };
+export type AuthResult = { ok: true; value: AccountSession } | { ok: false; error: AuthError };
 export type ApiError =
   | { kind: 'offline' }
   | { kind: 'unavailable' }

@@ -140,6 +140,40 @@ jobs:
           script: |
             const { upsertPreviewComment } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/preview-comment.mjs`);
             await upsertPreviewComment({ github, context });
+  maestro-e2e:
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: web-preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Validate Maestro flows against mobile routes and copy
+        run: node --test test/mobile/maestro-flows.test.mjs
+      - name: Note missing native preview build
+        if: vars.MAESTRO_PREVIEW_APK_URL == ''
+        run: 'echo "Skipping emulator run: preview.yml builds web only until EAS native preview builds (#94) land."'
+      - name: Install Maestro (pinned)
+        if: vars.MAESTRO_PREVIEW_APK_URL != ''
+        run: |
+          curl -fsSL "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-2.14.0/maestro.zip" -o /tmp/maestro.zip
+          echo "8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500  /tmp/maestro.zip" | sha256sum -c -
+          unzip -q /tmp/maestro.zip -d /tmp
+          echo "/tmp/maestro/bin" >> "$GITHUB_PATH"
+      - name: Run Maestro flows on Android preview build
+        if: vars.MAESTRO_PREVIEW_APK_URL != ''
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          script: |
+            curl -fsSL "${{ vars.MAESTRO_PREVIEW_APK_URL }}" -o /tmp/rift-preview.apk
+            adb install -r /tmp/rift-preview.apk
+            maestro test --include-tags=normal-scenario apps/mobile/.maestro
   cleanup-preview:
     if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
