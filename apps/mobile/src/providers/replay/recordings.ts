@@ -1,9 +1,9 @@
-import type { Echo, Household, InboxItem, NotificationSettings, PlayerProfile, PlayerStatus, QuestBoard, SocialBoard, Verdict } from '../../api/types.ts';
+import type { AccountSession, Echo, Household, InboxItem, NotificationSettings, PlayerProfile, PlayerStatus, QuestBoard, SocialBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
 // (BRIEF.md: sample data instead of blank states) until seeds and fixtures land (Claude's lane).
-export type Recordings = { board: QuestBoard; household: Household; profile: PlayerProfile; status: PlayerStatus; echoes: Echo[]; social: SocialBoard;
+export type Recordings = { board: QuestBoard; household: Household; profile: PlayerProfile; status: PlayerStatus; echoes: Echo[]; social: SocialBoard; account: AccountSession;
   verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
   redactions: ProofRedaction[]; inbox: InboxItem[]; notificationSettings: NotificationSettings;
@@ -21,8 +21,13 @@ export const recordings: Recordings = {
   status: {
     rank: 'E', xp: 120, xpToNextRank: 380, trialEligible: false,
     stats: { discipline: 3, focus: 2, order: 4, knowledge: 1, vitality: 2 },
+    history: [
+      { id: 'h-1', title: 'Clear the desk', detail: '+40 XP · Order', at: '2026-12-05' },
+      { id: 'h-2', title: 'Empty the sink', detail: '+60 XP · Discipline', at: '2026-12-04' },
+    ],
   },
   profile: { handle: 'persia', rank: 'E', timezone: 'Europe/London', energyPattern: 'morning' },
+  account: { playerId: 'anon-replay', anonymous: true },
   verdict: { status: 'approved', xpAwarded: 40 },
   rejection: { status: 'rejected', reason: 'The after photo shows a different desk.', appealable: true },
   redactions: [

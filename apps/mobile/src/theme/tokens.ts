@@ -1,42 +1,56 @@
-// Neutral placeholder tokens. DESIGN.md has no direction picked yet (#11), so these are
-// deliberately plain greys and system type: they carry structure, not a look.
-// When the tokens issue lands, replace the values here and keep the role names;
-// components read roles only, never raw values.
+// Manhwa System design tokens (DESIGN.md, #11).
+// Components read roles only, never raw hex values.
 
-export const placeholder = true;
+export const placeholder = false;
 
 export type ColorRole = 'ground' | 'surface' | 'border' | 'text' | 'textMuted' | 'action' | 'onAction' | 'danger' | 'focus';
 export type Scheme = 'light' | 'dark';
+export type RankKey = 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
 
 export const colors: Record<Scheme, Record<ColorRole, string>> = {
-  light: {
-    ground: '#f5f5f5', surface: '#ffffff', border: '#5c5c5c', text: '#141414', textMuted: '#4a4a4a',
-    action: '#262626', onAction: '#ffffff', danger: '#8a1c1c', focus: '#141414',
-  },
   dark: {
-    ground: '#121212', surface: '#1e1e1e', border: '#a3a3a3', text: '#f0f0f0', textMuted: '#bdbdbd',
-    action: '#e6e6e6', onAction: '#141414', danger: '#f2a7a7', focus: '#f0f0f0',
+    ground: '#090c10', surface: '#111722', border: '#4ea8ba', text: '#eef6fa', textMuted: '#96b0bf',
+    action: '#38e8ff', onAction: '#061318', danger: '#ff7a8a', focus: '#38e8ff',
+  },
+  light: {
+    ground: '#f2f6f8', surface: '#ffffff', border: '#3d6b78', text: '#0b141a', textMuted: '#3c5460',
+    action: '#085d70', onAction: '#ffffff', danger: '#a61c2e', focus: '#085d70',
   },
 };
+
+export const rankColors: Record<RankKey, string> = {
+  E: '#9ba8b4', D: '#5ce1a6', C: '#38e8ff', B: '#9ba6ff', A: '#ffa347', S: '#ffd452',
+};
+
+export const glow = {
+  dark: 'rgba(56, 232, 255, 0.28)',
+  light: 'rgba(8, 93, 112, 0.18)',
+} as const;
+
+export const fontFamily = {
+  display: 'Chakra Petch',
+  text: 'IBM Plex Sans',
+} as const;
 
 export type TypeRole = 'display' | 'title' | 'body' | 'label' | 'caption';
 
-// Base sizes at the default text size; the OS scales them (Dynamic Type, Android font scale).
+// Max 5 type sizes; OS Dynamic Type / font scale multiplies these uncapped.
 export const typeScale: Record<TypeRole, { fontSize: number; lineHeight: number; fontWeight: '400' | '600' | '700' }> = {
-  display: { fontSize: 28, lineHeight: 36, fontWeight: '700' },
-  title: { fontSize: 20, lineHeight: 28, fontWeight: '600' },
+  display: { fontSize: 28, lineHeight: 34, fontWeight: '700' },
+  title: { fontSize: 20, lineHeight: 26, fontWeight: '600' },
   body: { fontSize: 16, lineHeight: 24, fontWeight: '400' },
-  label: { fontSize: 16, lineHeight: 20, fontWeight: '600' },
-  caption: { fontSize: 13, lineHeight: 18, fontWeight: '400' },
+  label: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  caption: { fontSize: 12, lineHeight: 16, fontWeight: '400' },
 };
 
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32, 12: 48 } as const;
-export const radius = { none: 0, sm: 4 } as const;
+export const radius = { none: 0, sm: 2, md: 4, lg: 6 } as const;
 export const border = { thin: 1, thick: 2 } as const;
 export const touchTarget = 44;
+export const rankMarkSize = { sm: touchTarget, md: 56, hero: 112 } as const;
 
 export const motion = {
-  duration: { instant: 0, fast: 120, base: 200, slow: 320 },
-  // Cubic-bezier control points; real curves come with the direction.
-  easing: { enter: [0, 0, 0.2, 1], exit: [0.4, 0, 1, 1] },
+  duration: { instant: 0, fast: 110, base: 180, slow: 300 },
+  easing: { enter: [0.16, 1, 0.3, 1], exit: [0.4, 0, 1, 1] },
+  reduced: { duration: 0, travel: 0, scale: 1 },
 } as const;

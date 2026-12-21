@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { AttestationVerifier } from './attestation.ts';
+import { checkAttestation, type AttestationMode, type AttestationVerifier } from './attestation.ts';
 import type { NonceDeps } from './nonce.ts';
 import { consumeNonce } from './nonce.ts';
 import type { RateLimiter } from './rate-limit.ts';
@@ -49,7 +49,8 @@ export function createMemoryIntakeStore() {
 
 export type SubmitDeps = {
   intake: ProofIntakeStore; nonces: NonceDeps; verifier: AttestationVerifier;
-  rateLimiter: RateLimiter; now: () => number; newId?: () => string;
+  /** Defaults to `production`, which rejects placeholder attestations and unbound payloads. */
+  attestationMode?: AttestationMode; rateLimiter: RateLimiter; now: () => number; newId?: () => string;
 };
 
 export async function submitProof(
@@ -59,7 +60,8 @@ export async function submitProof(
   if (!rl.ok) return { ok: false, error: { kind: 'rate_limited', retryAfterSeconds: rl.retryAfterSeconds } };
   const existing = await deps.intake.findByKey(playerId, idempotencyKey);
   if (existing) return { ok: true, receipt: { proofId: existing.id, status: 'pending_verification' } };
-  const att = await deps.verifier.verify(req.attestation, req.nonce);
+  const binding = { nonce: req.nonce, riftId: req.riftId, beforeSha256: req.beforeSha256, afterSha256: req.afterSha256 };
+  const att = await checkAttestation({ verifier: deps.verifier, mode: deps.attestationMode ?? 'production' }, req.attestation, binding);
   if (!att.ok) return { ok: false, error: { kind: 'attestation_failed', reason: att.reason } };
 
   const id = (deps.newId ?? randomUUID)(), createdAt = deps.now();

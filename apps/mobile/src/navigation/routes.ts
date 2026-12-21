@@ -9,7 +9,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'EchoGallery' | 'Friends';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'EchoGallery' | 'Friends' | 'ProfileSetup' | 'Privacy';
 
 export type Route = {
   id: `S${number}`;
@@ -69,6 +69,12 @@ export const routes: readonly Route[] = [
   { id: 'S20', name: 'Friends', title: 'Friends', primary: { label: 'Challenge to a duel' },
     copy: { empty: { title: 'Invite friends', body: 'Share your handle or link. Household and friends boards appear once someone joins.' },
       loading: 'Loading friends and boards', offline: { title: "You're offline", body: 'Showing your saved friends and weekly board.' } } },
+  { id: 'S11', name: 'ProfileSetup', title: 'Profile setup', primary: { label: 'Save profile', next: 'Status' },
+    copy: { empty: { title: 'Set up your profile', body: 'Choose a handle, timezone and energy pattern to tune your Rifts.' },
+      loading: 'Loading your profile', offline: { title: "You're offline", body: 'Profile changes save when you are back online.' } } },
+  { id: 'S24', name: 'Privacy', title: 'Privacy and data', primary: { label: 'Export my data' },
+    copy: { loading: 'Loading what RIFT holds', error: { title: "Your data summary didn't load", body: 'Nothing was changed.', action: 'Try again' },
+      offline: { title: "You're offline", body: 'Export and deletion need a connection. Nothing was changed.' } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
