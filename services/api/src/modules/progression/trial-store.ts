@@ -13,6 +13,8 @@ export type RankPromotedEvent = {
 
 /** Persistence port. SQL adapter enforces isolation (SERIALIZABLE / FOR UPDATE) + partial unique index. */
 export interface TrialStore {
+  /** Runs fn inside a per-player isolated transaction (SERIALIZABLE / FOR UPDATE in SQL). */
+  tx<T>(playerId: string, fn: () => Promise<T>): Promise<T>;
   getPlayer(playerId: string): Promise<PlayerState | null>;
   findByStartKey(playerId: string, startKey: string): Promise<TrialRecord | null>;
   findOpen(playerId: string): Promise<TrialRecord | null>;
@@ -29,10 +31,16 @@ export function createMemoryTrialStore(
 ): TrialStore & { outbox: RankPromotedEvent[]; players: Map<string, PlayerState> } {
   const players = new Map(Object.entries(initialPlayers).map(([k, v]) => [k, { ...v }]));
   const trials = new Map<string, TrialRecord>();
+  const locks = new Map<string, Promise<unknown>>();
   const outbox: RankPromotedEvent[] = [];
   return {
-    outbox,
-    players,
+    outbox, players,
+    tx(playerId, fn) {
+      const prev = locks.get(playerId) ?? Promise.resolve();
+      const next = prev.then(fn, fn);
+      locks.set(playerId, next.catch(() => {}));
+      return next;
+    },
     async getPlayer(id) { return players.get(id) ? { ...players.get(id)! } : null; },
     async findByStartKey(playerId, startKey) {
       for (const t of trials.values()) if (t.playerId === playerId && t.startKey === startKey) return clone(t);
