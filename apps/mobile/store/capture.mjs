@@ -24,65 +24,52 @@ export const SHOTS = [
 export const PREVIEW_SECONDS_PER_SHOT = 3;
 
 const MIME = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'application/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png',
-  '.svg': 'image/svg+xml',
+  '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png', '.svg': 'image/svg+xml',
 };
 
-export function chromeArgs(url, outFile, viewport) {
+export function chromeArgs(url, outFile, vp) {
   return [
-    '--headless=new',
-    '--no-sandbox',
-    '--hide-scrollbars',
-    `--window-size=${viewport.width},${viewport.height}`,
-    `--force-device-scale-factor=${viewport.scale}`,
-    '--virtual-time-budget=8000',
-    `--screenshot=${outFile}`,
-    url,
+    '--headless=new', '--no-sandbox', '--hide-scrollbars',
+    `--window-size=${vp.width},${vp.height}`, `--force-device-scale-factor=${vp.scale}`,
+    '--virtual-time-budget=8000', `--screenshot=${outFile}`, url,
   ];
 }
 
 export function ffmpegConcatList(files, secondsPerShot = PREVIEW_SECONDS_PER_SHOT) {
-  const lines = [];
-  for (const file of files) {
-    lines.push(`file '${file.replaceAll("'", "'\\''")}'`, `duration ${secondsPerShot}`);
-  }
-  if (files.length > 0) lines.push(`file '${files.at(-1).replaceAll("'", "'\\''")}'`);
+  const esc = (f) => `file '${f.replaceAll("'", "'\\''")}'`;
+  const lines = files.flatMap((f) => [esc(f), `duration ${secondsPerShot}`]);
+  if (files.length > 0) lines.push(esc(files.at(-1)));
   return `${lines.join('\n')}\n`;
 }
 
 export function ffmpegPreviewArgs(concatFile, outMp4, durationSeconds) {
   return [
-    '-y',
-    '-f', 'concat', '-safe', '0', '-i', concatFile,
+    '-y', '-f', 'concat', '-safe', '0', '-i', concatFile,
     '-f', 'lavfi', '-t', String(durationSeconds), '-i', 'anullsrc=r=44100:cl=stereo',
     '-vf', 'scale=886:1920:force_original_aspect_ratio=decrease,pad=886:1920:(ow-iw)/2:(oh-ih)/2,format=yuv420p',
-    '-c:v', 'libx264', '-r', '30', '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-shortest',
-    outMp4,
+    '-c:v', 'libx264', '-r', '30', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', outMp4,
   ];
 }
 
 export function startStaticServer(rootDir) {
   const root = resolve(rootDir);
   const indexFile = join(root, 'index.html');
+  const basePrefix = readFileSync(indexFile, 'utf8').match(/src="([^"]*)\/_expo\//)?.[1] ?? '';
   const server = createServer((req, res) => {
-    const reqPath = (req.url ?? '/').split('?')[0];
+    const raw = (req.url ?? '/').split('?')[0];
+    const reqPath = basePrefix && raw.startsWith(`${basePrefix}/`) ? raw.slice(basePrefix.length) : raw;
     const candidate = resolve(root, `.${reqPath}`);
-    const file = candidate.startsWith(root) && existsSync(candidate) && statSync(candidate).isFile()
-      ? candidate : indexFile;
+    const isFile = candidate.startsWith(`${root}/`) && existsSync(candidate) && statSync(candidate).isFile();
+    if (!isFile && extname(reqPath)) { res.writeHead(404); res.end(); return; }
+    const file = isFile ? candidate : indexFile;
     res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' });
     res.end(readFileSync(file));
   });
-  return new Promise((done) => {
-    server.listen(0, '127.0.0.1', () => {
-      const { port } = server.address();
-      done({ url: `http://127.0.0.1:${port}`, close: () => new Promise((r) => server.close(r)) });
-    });
-  });
+  return new Promise((done) => server.listen(0, '127.0.0.1', () => {
+    done({ url: `http://127.0.0.1:${server.address().port}`, close: () => new Promise((r) => server.close(r)) });
+  }));
 }
 
 export async function captureStoreAssets({

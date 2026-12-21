@@ -1,12 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
-  PREVIEW_SECONDS_PER_SHOT,
-  SHOTS,
-  VIEWPORTS,
-  chromeArgs,
-  ffmpegConcatList,
-  ffmpegPreviewArgs,
+  PREVIEW_SECONDS_PER_SHOT, SHOTS, VIEWPORTS,
+  chromeArgs, ffmpegConcatList, ffmpegPreviewArgs, startStaticServer,
 } from '../../apps/mobile/store/capture.mjs';
 import { devRoutes, routes } from '../../apps/mobile/src/navigation/routes.ts';
 import { pathFor } from '../../apps/mobile/src/navigation/linking.ts';
@@ -53,8 +52,24 @@ test('chromeArgs and ffmpegPreviewArgs build deterministic capture commands', ()
   assert.match(concat, /file '\/tmp\/a\.png'\nduration 3\nfile '\/tmp\/b\.png'\nduration 3\nfile '\/tmp\/b\.png'\n/);
 
   const ffArgs = ffmpegPreviewArgs('/tmp/list.txt', '/tmp/preview.mp4', 18);
-  assert.ok(ffArgs.includes('libx264'));
-  assert.ok(ffArgs.includes('yuv420p'));
-  assert.ok(ffArgs.includes('aac'));
+  assert.ok(ffArgs.includes('libx264') && ffArgs.includes('yuv420p') && ffArgs.includes('aac'));
   assert.equal(ffArgs.at(-1), '/tmp/preview.mp4');
+});
+
+test('startStaticServer serves prefixed CI EXPO_BASE_URL assets and 404s missing assets', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'rift-cap-'));
+  mkdirSync(join(dir, '_expo/static'), { recursive: true });
+  writeFileSync(join(dir, 'index.html'), '<script src="/rift/pr-1/_expo/static/app.js"></script>');
+  writeFileSync(join(dir, '_expo/static/app.js'), 'console.log(1);');
+  const srv = await startStaticServer(dir);
+  try {
+    const js = await fetch(`${srv.url}/rift/pr-1/_expo/static/app.js`);
+    assert.equal(js.status, 200);
+    assert.match(js.headers.get('content-type'), /javascript/);
+    assert.equal((await fetch(`${srv.url}/rift/pr-1/_expo/static/missing.js`)).status, 404);
+    assert.equal((await fetch(`${srv.url}/home`)).status, 200);
+  } finally {
+    await srv.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
