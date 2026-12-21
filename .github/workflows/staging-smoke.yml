@@ -1,0 +1,35 @@
+# Post-deploy smoke test against staging (#365, slice 5); skips cleanly when STAGING_API_URL is absent.
+name: Staging smoke
+on:
+  workflow_run:
+    workflows: ["Deploy staging"]
+    types: [completed]
+    branches: [main]
+  workflow_call:
+    inputs:
+      staging_url: { description: Staging API base URL, type: string, required: false }
+    secrets:
+      STAGING_API_URL: { required: false }
+      STAGING_SMOKE_TOKEN: { required: false }
+  workflow_dispatch:
+    inputs:
+      staging_url: { description: Staging API base URL override, type: string, required: false }
+permissions:
+  contents: read
+concurrency:
+  group: staging-smoke-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      STAGING_API_URL: ${{ inputs.staging_url || vars.STAGING_API_URL || secrets.STAGING_API_URL }}
+      STAGING_SMOKE_TOKEN: ${{ secrets.STAGING_SMOKE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Run post-deploy staging smoke journey
+        run: node scripts/ci/staging-smoke.mjs
