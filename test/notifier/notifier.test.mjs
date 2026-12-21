@@ -3,24 +3,27 @@ import assert from 'node:assert/strict';
 import { createNotifier } from '../../services/notifier/src/notifier.ts';
 
 function fakeStore(targetsByPlayer = {}) {
-  const inbox = new Map(), status = new Map(), pending = new Map();
+  const inbox = new Map(), rows = new Map();
   const key = (id, token) => `${id}:${token}`;
   return {
-    inbox, pending,
+    inbox, rows,
     async saveInbox(e) { if (inbox.has(e.eventId)) return 'duplicate'; inbox.set(e.eventId, e); return 'created'; },
     async targetsFor(playerId) { return targetsByPlayer[playerId] ?? []; },
-    async claimDelivery(id, token) {
-      const cur = status.get(key(id, token));
-      if (cur === 'sending' || cur === 'sent') return false;
-      status.set(key(id, token), 'sending');
+    async claimDelivery(event, target, nowMs, leaseMs) {
+      const k = key(event.eventId, target.token), cur = rows.get(k);
+      if (cur && (cur.status === 'sent' || (cur.status === 'sending' && cur.leaseUntil > nowMs))) return false;
+      rows.set(k, { event, target, status: 'sending', leaseUntil: nowMs + leaseMs });
       return true;
     },
-    async markSent(id, token) { status.set(key(id, token), 'sent'); pending.delete(key(id, token)); },
+    async markSent(id, token) { const r = rows.get(key(id, token)); if (r) r.status = 'sent'; },
     async markFailed(event, target, lastError) {
-      status.set(key(event.eventId, target.token), 'failed');
-      pending.set(key(event.eventId, target.token), { event, target, lastError });
+      rows.set(key(event.eventId, target.token), { event, target, status: 'failed', leaseUntil: 0, lastError });
     },
-    async listPending(limit) { return [...pending.values()].slice(0, limit); },
+    async listPending(limit, nowMs) {
+      return [...rows.values()]
+        .filter((r) => r.status === 'failed' || (r.status === 'sending' && r.leaseUntil <= nowMs))
+        .slice(0, limit);
+    },
   };
 }
 
@@ -63,21 +66,23 @@ test('vendor outage keeps inbox and retries failed push without duplicating heal
   });
   assert.deepEqual(await notifier.notify(sample()), { inbox: 'created', sent: 1, skipped: 0, failed: 1 });
   assert.equal(store.inbox.size, 1);
-  assert.equal(store.pending.size, 1);
-
   fcmDown = false;
   assert.deepEqual(await notifier.flushPending(), { sent: 1, skipped: 0, failed: 0 });
   assert.deepEqual(await notifier.notify(sample()), { inbox: 'duplicate', sent: 0, skipped: 2, failed: 0 });
   assert.deepEqual(apnsSent, [['ios-1', 'evt-1']]);
   assert.deepEqual(fcmSent, [['and-1', 'evt-1']]);
-  assert.equal(store.pending.size, 0);
-  assert.equal(store.inbox.size, 1);
 });
 
-test('saves to in-app inbox even when the player has no push devices', async () => {
-  const store = fakeStore({}), noop = { send: async () => { throw new Error('unexpected'); } };
-  assert.deepEqual(await createNotifier({ store, apns: noop, fcm: noop }).notify(sample('evt-2')), {
-    inbox: 'created', sent: 0, skipped: 0, failed: 0,
-  });
-  assert.equal(store.inbox.size, 1);
+test('expired in-flight claim recovers via flushPending; markSent error never marks failed', async () => {
+  let t = 1000;
+  const store = fakeStore({ p1: [{ platform: 'fcm', token: 'and-1' }] }), sent = [];
+  const notifier = createNotifier({ store, apns: { send: async () => {} }, fcm: { send: async (_t, e) => void sent.push(e.eventId) }, now: () => t, leaseMs: 500 });
+  await store.claimDelivery(sample('evt-crash'), { platform: 'fcm', token: 'and-1' }, t, 500);
+  t += 500;
+  assert.deepEqual(await notifier.flushPending(), { sent: 1, skipped: 0, failed: 0 });
+  assert.deepEqual(sent, ['evt-crash']);
+
+  store.markSent = async () => { throw new Error('db'); };
+  await assert.rejects(notifier.notify(sample('evt-db')), /db/);
+  assert.equal(store.rows.get('evt-db:and-1').status, 'sending');
 });

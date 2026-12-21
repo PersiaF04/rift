@@ -1,5 +1,5 @@
 // Push notifier worker core (E11.R1). Mirrors every notification into the in-app
-// inbox first, then routes pushes to APNs or FCM with atomic per-(eventId, token)
+// inbox first, then routes pushes to APNs or FCM with leased per-(eventId, token)
 // dedup and durable outage retry behind injected ports.
 
 export type NotificationKind =
@@ -19,24 +19,30 @@ export interface NotificationEvent {
   createdAt: string;
 }
 
-export interface PendingPush { event: NotificationEvent; target: PushTarget; lastError: string; }
+export interface PendingPush { event: NotificationEvent; target: PushTarget; lastError?: string; }
 export interface PushSender { send(target: PushTarget, event: NotificationEvent): Promise<void>; }
 
 /**
  * Persistence port. Postgres: UNIQUE (event_id) on inbox, UNIQUE (event_id, device_token)
- * on push_deliveries; claimDelivery uses INSERT ... ON CONFLICT DO UPDATE WHERE status = 'failed'
- * so concurrent workers never double-send under READ COMMITTED.
+ * on push_deliveries; claimDelivery atomically inserts or reclaims rows where
+ * status = 'failed' OR (status = 'sending' AND lease_until <= $now) under READ COMMITTED.
  */
 export interface NotifierStore {
   saveInbox(event: NotificationEvent): Promise<'created' | 'duplicate'>;
   targetsFor(playerId: string): Promise<PushTarget[]>;
-  claimDelivery(eventId: string, token: string): Promise<boolean>;
+  claimDelivery(event: NotificationEvent, target: PushTarget, nowMs: number, leaseMs: number): Promise<boolean>;
   markSent(eventId: string, token: string): Promise<void>;
   markFailed(event: NotificationEvent, target: PushTarget, error: string): Promise<void>;
-  listPending(limit: number): Promise<PendingPush[]>;
+  listPending(limit: number, nowMs: number): Promise<PendingPush[]>;
 }
 
-export interface NotifierDeps { store: NotifierStore; apns: PushSender; fcm: PushSender; }
+export interface NotifierDeps {
+  store: NotifierStore;
+  apns: PushSender;
+  fcm: PushSender;
+  now?: () => number;
+  leaseMs?: number;
+}
 export interface DeliveryCounts { sent: number; skipped: number; failed: number; }
 export interface NotifyResult extends DeliveryCounts { inbox: 'created' | 'duplicate'; }
 
@@ -45,18 +51,23 @@ export interface Notifier {
   flushPending(limit?: number): Promise<DeliveryCounts>;
 }
 
-export function createNotifier({ store, apns, fcm }: NotifierDeps): Notifier {
+export function createNotifier(deps: NotifierDeps): Notifier {
+  const { store, apns, fcm } = deps;
+  const now = deps.now ?? Date.now;
+  const leaseMs = deps.leaseMs ?? 30_000;
+
   async function deliver(event: NotificationEvent, target: PushTarget): Promise<'sent' | 'skipped' | 'failed'> {
-    if (!(await store.claimDelivery(event.eventId, target.token))) return 'skipped';
+    if (!(await store.claimDelivery(event, target, now(), leaseMs))) return 'skipped';
     const sender = target.platform === 'apns' ? apns : fcm;
     try {
       await sender.send(target, event);
-      await store.markSent(event.eventId, target.token);
-      return 'sent';
     } catch (e) {
       await store.markFailed(event, target, e instanceof Error ? e.message : String(e));
       return 'failed';
     }
+    // Outside the vendor catch so a status-write error never marks an accepted push as failed.
+    await store.markSent(event.eventId, target.token);
+    return 'sent';
   }
 
   async function notify(event: NotificationEvent): Promise<NotifyResult> {
@@ -68,7 +79,7 @@ export function createNotifier({ store, apns, fcm }: NotifierDeps): Notifier {
 
   async function flushPending(limit = 100): Promise<DeliveryCounts> {
     const counts: DeliveryCounts = { sent: 0, skipped: 0, failed: 0 };
-    for (const item of await store.listPending(limit)) counts[await deliver(item.event, item.target)]++;
+    for (const item of await store.listPending(limit, now())) counts[await deliver(item.event, item.target)]++;
     return counts;
   }
 
