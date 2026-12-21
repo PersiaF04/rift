@@ -17,10 +17,19 @@ type Props = { route: RouteName; onPrimary?: () => void };
 const newKey = createKeyFactory(randomUUID);
 
 const browserSpeechOut = (): SpeechOutPort => {
-  const synth = (globalThis as { speechSynthesis?: { speak(u: unknown): void; cancel(): void } }).speechSynthesis;
-  const Utterance = (globalThis as { SpeechSynthesisUtterance?: new (t: string) => unknown }).SpeechSynthesisUtterance;
-  if (!synth || !Utterance) return silentSpeechOut;
-  return { async speak(text) { synth.cancel(); synth.speak(new Utterance(text)); }, stop() { synth.cancel(); } };
+  const g = globalThis as { speechSynthesis?: { speak(u: unknown): void; cancel(): void }; SpeechSynthesisUtterance?: new (t: string) => { onend?: () => void; onerror?: () => void } };
+  if (!g.speechSynthesis || !g.SpeechSynthesisUtterance) return silentSpeechOut;
+  const synth = g.speechSynthesis, Utterance = g.SpeechSynthesisUtterance;
+  let done: (() => void) | undefined;
+  const finish = () => { const fn = done; done = undefined; fn?.(); };
+  return {
+    speak: (text) => new Promise<void>((resolve) => {
+      finish(); synth.cancel(); done = resolve;
+      const u = new Utterance(text); u.onend = finish; u.onerror = finish;
+      synth.speak(u);
+    }),
+    stop() { synth.cancel(); finish(); },
+  };
 };
 
 // Hands-busy voice control bar with always-on live captions (E7.R2, E16.R2, E16.R3).
