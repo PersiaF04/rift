@@ -69,7 +69,8 @@ export function createVoiceSession({
       if (heard === null) return state;
       const cmd = parseVoiceCommand(heard, 'ActiveRift');
       if (!heard.trim() || cmd.kind === 'repeat') { i--; continue; }
-      if (cmd.kind === 'stop' || (cmd.kind === 'hands_busy' && !cmd.on)) return say('Recall paused.');
+      if (cmd.kind === 'hands_busy' && !cmd.on) { emit({ handsBusy: false }); return say('Hands-busy mode off.'); }
+      if (cmd.kind === 'stop') return say('Recall paused.');
       answers.push(heard.trim()); emit({ answers: [...answers] });
     }
     const nonceRes = await provider.getProofNonce(rift.id);

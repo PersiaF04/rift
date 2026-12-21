@@ -25,13 +25,14 @@ test("hands-busy loop starts a Rift, runs 2-question Recall (with repeat alias),
 test("pause alias stops Recall without submitting, and fresh Recall after rejection uses a new key", async () => {
   const keys = [], base = createReplayProvider({ scenario: "rejected", sleep: fast });
   const provider = { ...base, submitProof: (p, k) => (keys.push(k), base.submitProof(p, k)) };
-  const speechIn = createScriptedSpeechIn(["First", "pause", "Wiped desk", "All clear", "Retry 1", "Retry 2"]);
+  const speechIn = createScriptedSpeechIn(["First", "pause", "Wiped desk", "All clear", "Retry 1", "Retry 2", "First", "hands busy off"]);
   const session = createVoiceSession({ provider, speechIn, newKey: makeKeys() });
   await session.startTopRift(); await session.acceptActive();
   assert.equal((await session.proveByRecall()).captions.at(-1), "Recall paused.");
   assert.equal(keys.length, 0);
   await session.proveByRecall(); await session.proveByRecall();
   assert.equal(keys.length, 2); assert.notEqual(keys[0], keys[1]);
+  await session.setHandsBusy(true); assert.equal((await session.proveByRecall()).handsBusy, false);
 });
 
 test("rejected Recall proof can be appealed by voice in hands-busy mode", async () => {
