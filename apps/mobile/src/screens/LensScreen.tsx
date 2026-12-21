@@ -77,7 +77,7 @@ export function LensScreen({ navigation, route: nav }: Props) {
 
 const styles = StyleSheet.create({
   content: { flexGrow: 1, justifyContent: 'space-between', gap: space[4], padding: space[4], paddingBottom: space[6] },
-  viewport: { minHeight: 160, borderWidth: border.thin, borderRadius: radius.md, padding: space[3], position: 'relative', overflow: 'hidden' },
+  viewport: { flex: 1, minHeight: 180, borderWidth: border.thin, borderRadius: radius.md, padding: space[3], position: 'relative', overflow: 'hidden' },
   badge: { alignSelf: 'flex-start', borderWidth: border.thin, borderRadius: radius.sm, paddingHorizontal: space[2], paddingVertical: space[1] },
   reticle: { position: 'absolute', width: 44, height: 44, marginLeft: -22, marginTop: -22, borderWidth: border.thick, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center' },
   seam: { width: 2, height: 24 },
