@@ -9,7 +9,8 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck'
+  | 'Ledger' | 'Friends' | 'Inbox' | 'NotificationSettings';
 
 export type Route = {
   id: `S${number}`;
@@ -63,6 +64,17 @@ export const routes: readonly Route[] = [
     copy: { empty: { title: 'No invite yet', body: 'Ask a housemate to send you their link.' }, loading: 'Checking the invite' } },
   { id: 'S16', name: 'SpotCheck', title: 'Spot-check', primary: { label: 'Confirm', next: 'Household' },
     copy: { empty: { title: 'Nothing to check', body: 'When a housemate clears a Rift, it shows here for you to confirm.' }, loading: 'Loading spot-checks' } },
+  { id: 'S18', name: 'Ledger', title: 'Weekly Ledger', primary: { label: 'Share', next: 'Home' },
+    copy: { empty: { title: 'First week', body: 'Your weekly Ledger draws itself after your first week.' }, loading: 'Panel-by-panel reveal',
+      error: { title: 'Generation pending', body: 'Your Ledger is still being drawn. Nothing was lost.' } } },
+  { id: 'S20', name: 'Friends', title: 'Friends and leaderboards', primary: { label: 'Challenge to a duel', next: 'Home' },
+    copy: { empty: { title: 'Invite friends', body: 'Add friends to see weekly leaderboards and duels.' }, loading: 'Loading friends and leaderboards',
+      offline: { title: "You're offline", body: 'Showing saved leaderboards.' } } },
+  { id: 'S21', name: 'Inbox', title: 'Inbox', primary: { label: 'Open', next: 'Home' },
+    copy: { empty: { title: 'All clear', body: 'New nudges and results show here.' }, loading: 'Loading your inbox',
+      offline: { title: "You're offline", body: 'Showing saved notifications.' } } },
+  { id: 'S23', name: 'NotificationSettings', title: 'Notifications', primary: { label: 'Save', next: 'Inbox' },
+    copy: { loading: 'Loading notification settings' } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';

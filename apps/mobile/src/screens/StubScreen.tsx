@@ -20,7 +20,7 @@ export function StubScreen({ navigation, route: nav, children }: Props) {
   const screen = route(nav.name);
   const step = onboardingStep(nav.name, nav.params?.page);
   const next = destination(nav.name, nav.params);
-  const { state, retry } = useScreen(nav.name, nav.params?.state);
+  const { state, retry } = useScreen(nav.name, nav.params?.state, nav.params);
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {step ? <Text variant="caption" muted accessibilityLabel={step.label}>{step.label}</Text> : null}

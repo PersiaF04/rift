@@ -2,6 +2,7 @@ import type { ApiError, ApiResult, Household } from '../api/types.ts';
 import { tutorialRiftId } from '../flow/onboardingSteps.ts';
 import { claimConflict, days, rotaWeek } from '../house/rota.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
+import type { Params } from '../navigation/linking.ts';
 import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import { gate } from '../lens/gates.ts';
 import { redact, type LensDevice } from '../lens/redact.ts';
@@ -10,7 +11,7 @@ import { judgingLoading, resultProofId, verdictLines } from '../result/verdict.t
 import type { ScreenState } from '../states/screenState.ts';
 
 type Loaded = { lines: string[] };
-type Loader = (p: RiftProvider, lens: LensDevice) => Promise<ApiResult<Loaded | null>>;
+type Loader = (p: RiftProvider, lens: LensDevice, params?: Params) => Promise<ApiResult<Loaded | null>>;
 
 const house = async (p: RiftProvider, f: (h: Household) => Loaded | null) => map(await p.getHousehold(), (h) => (h ? f(h) : null));
 const conflictLine = (h: Household, c = claimConflict(rotaWeek(h.members, h.chores, h.claims), h.me)) =>
@@ -40,10 +41,11 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
   },
   Home: async (p) => map(await p.getQuestBoard(), (b) =>
     b.rifts.length ? { lines: b.rifts.map((r) => `${r.title}, about ${r.xpPreview} XP${r.sample ? ', sample' : ''}`) } : null),
-  RiftWindow: async (p) => map(await p.getQuestBoard(), (b) =>
-    b.rifts[0] ? { lines: [b.rifts[0].title, `Effort ${b.rifts[0].effort} of 3`, `About ${b.rifts[0].xpPreview} XP`] } : null),
+  RiftWindow: async (p, _l, params) => params?.riftId
+    ? map(await p.getRift(params.riftId), (r) => ({ lines: [r.title, `Effort ${r.effort} of 3`, `About ${r.xpPreview} XP`] }))
+    : map(await p.getQuestBoard(), (b) => (b.rifts[0] ? { lines: [b.rifts[0].title, `Effort ${b.rifts[0].effort} of 3`, `About ${b.rifts[0].xpPreview} XP`] } : null)),
   Judging: async (p) => map(await p.getVerdict(resultProofId), (v) => ({ lines: [judgingLoading(v)] })),
-  Result: async (p) => map(await p.getVerdict(resultProofId), (v) => ({ lines: verdictLines(v) })),
+  Result: async (p, _l, params) => map(await p.getVerdict(params?.proofId ?? resultProofId), (v) => ({ lines: verdictLines(v) })),
   Tutorial: (p) => readTutorialRift(p),
   Status: async (p) => map(await p.getStatus(), (s) => s.xp === 0 ? null : {
     lines: [`Rank ${s.rank}`, `${s.xp} XP, ${s.xpToNextRank} to the next rank`, ...Object.entries(s.stats).map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1)} ${v}`)],
@@ -59,6 +61,11 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     : [`Invite code ${h.invite.code}`, 'QR code: placeholder, scanning is not built yet', `Expires ${h.invite.expiresAt.slice(0, 10)}`] })),
   SpotCheck: (p) => house(p, (h) => h.spotChecks.length ? { lines: h.spotChecks.map((c) =>
     c.confirmedBy ? `${c.chore} by ${c.by}: already confirmed by ${c.confirmedBy}` : `${c.chore} by ${c.by}: confirm or question`) } : null),
+  Ledger: async (_p, _l, params) => ({ ok: true, value: params?.ledgerId ? { lines: [`Ledger ${params.ledgerId}`, 'Your week drawn panel by panel.'] } : null }),
+  Inbox: async (p) => map(await p.getInbox(), (items) => (items.length ? { lines: items.map((n) => `${n.title}: ${n.body}`) } : null)),
+  NotificationSettings: async (p) => map(await p.getNotificationSettings(), (s) => ({
+    lines: [s.quietHours.enabled ? `Quiet hours ${s.quietHours.startHour}:00–${s.quietHours.endHour}:00` : 'Quiet hours off', `Weekly cap ${s.weeklyCap}`],
+  })),
 };
 
 export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {
@@ -69,9 +76,9 @@ export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {
 const errorState = (e: ApiError): ScreenState<Loaded> =>
   e.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: e.kind === 'unavailable' || e.kind === 'rate_limited' };
 
-export async function loadScreen(name: RouteName, provider: RiftProvider, lens: LensDevice): Promise<ScreenState<Loaded>> {
+export async function loadScreen(name: RouteName, provider: RiftProvider, lens: LensDevice, params?: Params): Promise<ScreenState<Loaded>> {
   const loader = loaders[name];
-  return loader ? toState(await loader(provider, lens)) : { kind: 'ready', data: { lines: [] } };
+  return loader ? toState(await loader(provider, lens, params)) : { kind: 'ready', data: { lines: [] } };
 }
 
 const previews: Record<string, ScreenState<Loaded>> = {

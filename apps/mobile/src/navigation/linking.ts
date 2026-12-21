@@ -1,8 +1,12 @@
+import type { Rank } from '../api/types.ts';
 import { welcomeNext } from '../flow/onboardingSteps.ts';
 import { devRoutes, route, routes, type DevRouteName, type RouteName } from './routes.ts';
 
 // `state` previews a designed state on any screen: rift://welcome?state=offline
-export type Params = { page?: number; state?: string } | undefined;
+export type Params = {
+  page?: number; state?: string; riftId?: string; proofId?: string; appealId?: string;
+  ledgerId?: string; householdId?: string; duelId?: string; day?: number; rank?: Rank;
+} | undefined;
 export type ParamList = Record<RouteName | DevRouteName, Params>;
 
 // The first screen opens on onboarding page 1.
@@ -18,7 +22,7 @@ export const pathFor = (name: RouteName | DevRouteName) => name.replace(/(?<!^)(
 export const linking = {
   prefixes: ['rift://'],
   config: { screens: {
-    ...Object.fromEntries(routes.map((r) => [r.name, { path: pathFor(r.name), parse: { page: Number } }])),
+    ...Object.fromEntries(routes.map((r) => [r.name, { path: pathFor(r.name), parse: { page: Number, day: Number } }])),
     ...Object.fromEntries(devScreens.map((r) => [r.name, { path: pathFor(r.name) }])),
   } },
 };

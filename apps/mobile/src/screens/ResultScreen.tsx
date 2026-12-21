@@ -18,18 +18,18 @@ const newKey = createKeyFactory(randomUUID);
 
 // S8: the verdict, and for a rejection the one-tap appeal with its receipt.
 export function ResultScreen(props: NativeStackScreenProps<ParamList, RouteName>) {
-  return <StubScreen {...props}><AppealAction /></StubScreen>;
+  return <StubScreen {...props}><AppealAction proofId={props.route.params?.proofId ?? resultProofId} /></StubScreen>;
 }
 
-function AppealAction() {
+function AppealAction({ proofId }: { proofId: string }) {
   const [appeal, setAppeal] = useState<Appeal | null>(null);
   const key = useRef<IdempotencyKey | null>(null);
-  useEffect(() => { provider.getVerdict(resultProofId).then((r) => r.ok && setAppeal(initialAppeal(r.value))); }, []);
+  useEffect(() => { provider.getVerdict(proofId).then((r) => r.ok && setAppeal(initialAppeal(r.value))); }, [proofId]);
   if (!appeal) return null;
   const send = async () => {
     key.current ??= newKey(); // made on the first tap; every retry of this appeal reuses it
     setAppeal({ kind: 'sending' });
-    setAppeal(afterSend(await provider.appeal(resultProofId, key.current)));
+    setAppeal(afterSend(await provider.appeal(proofId, key.current)));
   };
   const view = appealView(appeal);
   return (
