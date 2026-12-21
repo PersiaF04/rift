@@ -4,6 +4,7 @@ import type { ComponentType } from 'react';
 
 import { CameraPrimingScreen } from '../screens/CameraPrimingScreen.tsx';
 import { HouseholdScreen } from '../screens/HouseholdScreen.tsx';
+import { ProofCaptureScreen } from '../screens/ProofCaptureScreen.tsx';
 import { ResultScreen } from '../screens/ResultScreen.tsx';
 import { StubScreen } from '../screens/StubScreen.tsx';
 import { TutorialScreen } from '../screens/TutorialScreen.tsx';
@@ -15,7 +16,8 @@ import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
 const screens: Partial<Record<RouteName, ComponentType<any>>> = {
-  Welcome: WelcomeScreen, CameraPriming: CameraPrimingScreen, Tutorial: TutorialScreen, Household: HouseholdScreen, Result: ResultScreen,
+  Welcome: WelcomeScreen, CameraPriming: CameraPrimingScreen, ProofCapture: ProofCaptureScreen,
+  Tutorial: TutorialScreen, Household: HouseholdScreen, Result: ResultScreen,
 };
 
 export function RootNavigator() {

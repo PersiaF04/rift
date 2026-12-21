@@ -26,7 +26,7 @@ const tags = (code) => [...code.matchAll(/<([A-Z][\w.]*)/g)].map((m) => {
 const each = (fn) => Object.entries(files).flatMap(([file, code]) => tags(code).map((t) => fn(t, file, code)));
 
 test("every screen and the gallery are in the audit", () => {
-  for (const f of ["screens/WelcomeScreen.tsx", "screens/CameraPrimingScreen.tsx", "screens/TutorialScreen.tsx", "screens/StubScreen.tsx",
+  for (const f of ["screens/WelcomeScreen.tsx", "screens/CameraPrimingScreen.tsx", "screens/ProofCaptureScreen.tsx", "screens/TutorialScreen.tsx", "screens/StubScreen.tsx",
     "screens/HouseholdScreen.tsx", "ui/gallery.tsx", "states/StateView.tsx", "system-window/SystemWindow.tsx"]) src(f);
 });
 

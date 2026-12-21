@@ -8,5 +8,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   extra: {
     providers: process.env.RIFT_PROVIDERS ?? 'replay',
     replayScenario: process.env.RIFT_REPLAY_SCENARIO ?? 'normal',
+    cameraPermission: process.env.RIFT_CAMERA_PERMISSION,
   },
 });
