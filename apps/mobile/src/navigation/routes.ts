@@ -9,7 +9,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends';
 
 export type Route = {
   id: `S${number}`;
@@ -63,6 +63,12 @@ export const routes: readonly Route[] = [
     copy: { empty: { title: 'No invite yet', body: 'Ask a housemate to send you their link.' }, loading: 'Checking the invite' } },
   { id: 'S16', name: 'SpotCheck', title: 'Spot-check', primary: { label: 'Confirm', next: 'Household' },
     copy: { empty: { title: 'Nothing to check', body: 'When a housemate clears a Rift, it shows here for you to confirm.' }, loading: 'Loading spot-checks' } },
+  { id: 'S20', name: 'Friends', title: 'Friends and leaderboards', primary: { label: 'Challenge to a duel' },
+    copy: {
+      empty: { title: 'Invite friends', body: 'Share your invite code to compare weekly boards and start a duel.', action: 'Invite friends' },
+      loading: 'Loading friends and leaderboards',
+      offline: { title: "You're offline", body: 'Friends and leaderboards load when you are back online. Nothing was lost.' },
+    } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
