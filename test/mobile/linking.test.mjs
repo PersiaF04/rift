@@ -35,8 +35,8 @@ test("Judging hands Result the proof it judged, and no other step carries it", (
   assert.deepEqual(destination("Result", { proofId: "proof-7" }), { name: "RankUp", params: undefined });
 });
 
-test("Rank Trial has no destination until its issue lands", () => {
-  assert.equal(destination("Status", undefined), undefined);
+test("Status links into Rank Trial (S11 → S12)", () => {
+  assert.deepEqual(destination("Status", undefined), { name: "RankTrial", params: undefined });
 });
 
 test("a /welcome?page=2 link parses page as a number so onboarding resumes there", () => {

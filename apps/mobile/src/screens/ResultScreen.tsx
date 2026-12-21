@@ -9,20 +9,20 @@ import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
-import { SealStamp } from '../result/SealStamp.tsx';
+import { ProofSeal } from '../moments/ProofSeal.tsx';
 import {
-  afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, verdictLines, verdictTitle, type Appeal,
+  afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, verdictLines, type Appeal,
 } from '../result/verdict.ts';
 import type { ScreenState } from '../states/screenState.ts';
 import { StateView } from '../states/StateView.tsx';
 import { space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
-import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
 const newKey = createKeyFactory(randomUUID);
+const awardedXp = (v: Verdict) => (v.status === 'approved' ? v.xpAwarded : 0);
 
 // S8: the verdict, Seal signature moment on approval, one-tap appeal on rejection.
 export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
@@ -66,22 +66,20 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {state.kind === 'ready' ? (
         <>
-          <SystemPanel kicker={`${screen.id} // VERDICT`} title={verdictTitle(state.data)} accent={state.data.status === 'approved'}>
-            <SealStamp status={state.data.status} />
-            {verdictLines(state.data).map((line) => <Text key={line}>{line}</Text>)}
-            {view ? (
-              <View style={styles.box}>
-                {view.title ? <Text variant="label">{view.title}</Text> : null}
-                {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
-                {view.action ? <Button label={view.action} variant="secondary" disabled={view.busy} onPress={sendAppeal} /> : null}
-              </View>
-            ) : null}
-          </SystemPanel>
+          <ProofSeal status={state.data.status} xpAwarded={awardedXp(state.data)} />
+          {verdictLines(state.data).map((line) => <Text key={line}>{line}</Text>)}
+          {view ? (
+            <View style={styles.box}>
+              {view.title ? <Text variant="label">{view.title}</Text> : null}
+              {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
+              {view.action ? <Button label={view.action} variant="secondary" disabled={view.busy} onPress={sendAppeal} /> : null}
+            </View>
+          ) : null}
           {screen.primary ? <Button label={screen.primary.label} onPress={() => navigation.push(nextAfterVerdict(state.data))} /> : null}
         </>
-      ) : <SystemPanel kicker={`${screen.id} // VERDICT`}><StateView state={state} copy={copyFor(nav.name)} onAction={load} /></SystemPanel>}
+      ) : <StateView state={state} copy={copyFor(nav.name)} onAction={load} />}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({ content: { flexGrow: 1, justifyContent: 'space-between', gap: space[4], padding: space[4], paddingBottom: space[6] }, box: { gap: space[2] } });
+const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] }, box: { gap: space[2] } });

@@ -1,7 +1,7 @@
 import type {
-  AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, Duel, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare,
+  AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, Duel, HouseChatLinkInput, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare,
   NotificationSettings, PlayerProfile, PlayerStatus, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
-  QuestBoard, Rift, SocialBoard, Verdict, Household,
+  QuestBoard, RankTrial, Rift, SocialBoard, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
 import type { DataExportReceipt, DeleteReceipt, PrivacySummary } from '../privacy/data.ts';
@@ -19,10 +19,14 @@ export interface RiftProvider {
   getVerdict(proofId: string): Promise<ApiResult<Verdict>>;
   appeal(proofId: string, key: IdempotencyKey): Promise<ApiResult<AppealReceipt>>;
   getStatus(): Promise<ApiResult<PlayerStatus>>;
+  getRankTrial(): Promise<ApiResult<RankTrial | null>>;
+  startRankTrial(key: IdempotencyKey): Promise<ApiResult<RankTrial>>;
   // Sampled redaction audit rows (metadata only). Held locally until an audit worker exists.
   auditQueue(): Promise<ApiResult<AuditQueue>>;
   getHousehold(): Promise<ApiResult<Household | null>>;
   setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  linkHouseChat(input: HouseChatLinkInput, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  unlinkHouseChat(key: IdempotencyKey): Promise<ApiResult<Household>>;
   getLedger(): Promise<ApiResult<Ledger | null>>;
   shareLedger(ledgerId: string, key: IdempotencyKey): Promise<ApiResult<LedgerShare>>;
   getProfile(): Promise<ApiResult<PlayerProfile | null>>;
