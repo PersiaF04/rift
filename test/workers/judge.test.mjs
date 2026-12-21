@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createMemoryJobQueue, createModelRouter, judgeProof, selectProofProviders,
+} from '../../services/workers/src/index.ts';
+
+const mkJob = (over = {}) => ({
+  id: 'j1', proofId: 'p1', taskType: 'chore', skipOnDevice: false, onDeviceScore: 0.4, ...over,
+});
+
+test('confident on-device score delivers verdict without calling any cloud vendor', async () => {
+  const clock = { t: 1000 }, { queue, rows } = createMemoryJobQueue({ now: () => clock.t, visibilityMs: 5000 });
+  const delivered = [];
+  let vendorCalls = 0;
+  const router = createModelRouter({
+    vendors: [{ vendor: { id: 'v', costCents: 1, async judge() { vendorCalls++; return { approved: true, confidence: 1 }; } }, config: { timeoutMs: 50, failureThreshold: 2, cooldownMs: 100 } }],
+    confidenceThreshold: 0.8, now: () => clock.t,
+  });
+  await queue.enqueue(mkJob({ onDeviceScore: 0.92 }));
+  const res = await judgeProof(await queue.claim(), { queue, router, sink: { async deliver(m) { delivered.push(m); } } });
+  assert.deepEqual(res, { kind: 'delivered', vendorId: 'on_device', approved: true });
+  assert.equal(vendorCalls, 0);
+  assert.equal(delivered.length, 1);
+  assert.equal(rows[0].acked, true);
+});
+
+test('vendor failure holds proof pending with backoff and never delivers a rejection', async () => {
+  const clock = { t: 1000 }, { queue, rows } = createMemoryJobQueue({ now: () => clock.t, visibilityMs: 5000 });
+  const delivered = [];
+  const router = createModelRouter({
+    vendors: [{ vendor: { id: 'down', costCents: 1, async judge() { throw new Error('503'); } }, config: { timeoutMs: 50, failureThreshold: 2, cooldownMs: 100 } }],
+    confidenceThreshold: 0.8, now: () => clock.t,
+  });
+  await queue.enqueue(mkJob());
+  const res = await judgeProof(await queue.claim(), { queue, router, sink: { async deliver(m) { delivered.push(m); } }, baseBackoffMs: 2000 });
+  assert.deepEqual(res, { kind: 'pending', reason: 'vendors_unavailable' });
+  assert.equal(delivered.length, 0);
+  assert.equal(rows[0].acked, false);
+  assert.equal(rows[0].runAfter, 3000);
+});
+
+test('lease-safe redelivery after crash: stale worker cannot ack newer claim', async () => {
+  const clock = { t: 1000 }, { queue, rows } = createMemoryJobQueue({ now: () => clock.t, visibilityMs: 5000 });
+  await queue.enqueue(mkJob());
+  const c1 = await queue.claim();
+  assert.equal(await queue.claim(), null);
+  clock.t += 5000;
+  const c2 = await queue.claim();
+  assert.notEqual(c2.leaseToken, c1.leaseToken);
+  assert.equal(await queue.ack(c1.job.id, c1.leaseToken), false);
+  assert.equal(rows[0].acked, false);
+  assert.equal(await queue.ack(c2.job.id, c2.leaseToken), true);
+  assert.equal(rows[0].acked, true);
+});
+
+test('RIFT_PROVIDERS=replay serves recorded responses and unknown provider throws', async () => {
+  const clock = { t: 1000 }, { queue } = createMemoryJobQueue({ now: () => clock.t, visibilityMs: 5000 });
+  const vendors = selectProofProviders('replay', { p1: { approved: true, confidence: 0.91 } });
+  const router = createModelRouter({ vendors, confidenceThreshold: 0.8, now: () => clock.t });
+  const delivered = [];
+  await queue.enqueue(mkJob({ skipOnDevice: true, onDeviceScore: 0.99 }));
+  const res = await judgeProof(await queue.claim(), { queue, router, sink: { async deliver(m) { delivered.push(m); } } });
+  assert.deepEqual(res, { kind: 'delivered', vendorId: 'replay-vision', approved: true });
+  assert.equal(delivered[0].vendorId, 'replay-vision');
+  assert.throws(() => selectProofProviders('openai', {}), /Unknown RIFT_PROVIDERS/);
+});
