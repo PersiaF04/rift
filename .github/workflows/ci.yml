@@ -14,8 +14,17 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm install --no-audit --no-fund
+      - name: Contract compatibility check
+        run: node scripts/ci/contracts-check.mjs
+      - name: Contract tests
+        run: |
+          if compgen -G "test/contracts/*.test.mjs" > /dev/null; then
+            node --test --test-concurrency=1 "test/contracts/*.test.mjs"
+          fi
       - run: npm test
