@@ -46,7 +46,6 @@ jobs:
     env:
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
-      DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
       REDIS_URL: ${{ secrets.REDIS_URL }}
     steps:
       - uses: actions/checkout@v4
@@ -57,6 +56,8 @@ jobs:
         run: npm ci --omit=dev --ignore-scripts --workspace=@rift/api
       - id: migrate
         name: Run database migrations against Neon
+        env:
+          DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
         run: node scripts/ci/migrate-staging.mjs
       - uses: superfly/flyctl-actions/setup-flyctl@master
       - id: deploy
