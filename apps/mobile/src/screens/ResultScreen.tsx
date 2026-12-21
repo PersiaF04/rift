@@ -9,7 +9,7 @@ import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
-import { SealStamp } from '../result/SealStamp.tsx';
+import { ProofSeal } from '../moments/ProofSeal.tsx';
 import {
   afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, verdictView, type Appeal, type AppealView,
 } from '../result/verdict.ts';
@@ -25,13 +25,14 @@ import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
 const newKey = createKeyFactory(randomUUID);
+const awardedXp = (v: Verdict) => (v.status === 'approved' ? v.xpAwarded : 0);
 
 function VerdictBody({ data, view, color, onAppeal }: { data: Verdict; view: AppealView | null; color: Record<ColorRole, string>; onAppeal: () => void }) {
   const verdict = verdictView(data);
   const toneColor = verdict.tone === 'action' ? color.action : verdict.tone === 'danger' ? color.danger : color.textMuted;
   return (
     <View style={styles.stack}>
-      <SealStamp status={data.status} />
+      <ProofSeal status={data.status} xpAwarded={awardedXp(data)} />
       <View style={[styles.verdict, verdict.tone === 'danger' && { borderLeftWidth: border.thick, borderLeftColor: color.danger, paddingLeft: space[3] }]}>
         <Text variant="caption" style={{ color: toneColor }}>{verdict.kicker}</Text>
         <Text variant="display" style={styles.num}>{verdict.headline}</Text>
