@@ -14,13 +14,41 @@ export function probeTcp(urlStr: string | undefined, timeoutMs = 1500): Promise<
     s.once('error', (err) => { s.destroy(); reject(err); });
   });
 }
-export function startService(opts: { name: string; defaultPort: number; checks: (e: Env) => (string | undefined)[] }, env: Env = process.env) {
+export interface PubSubBus {
+  readonly redisUrl: string | undefined;
+  publish(channel: string, payload: string): Promise<void>;
+  subscribe(channel: string, handler: (payload: string) => void): () => void;
+  checkReady(): Promise<void>;
+  close(): Promise<void>;
+}
+export function createPubSub(redisUrl: string | undefined): PubSubBus {
+  const listeners = new Map<string, Set<(payload: string) => void>>();
+  return {
+    redisUrl,
+    async publish(channel, payload) {
+      for (const fn of listeners.get(channel) ?? []) fn(payload);
+    },
+    subscribe(channel, handler) {
+      const set = listeners.get(channel) ?? new Set();
+      set.add(handler);
+      listeners.set(channel, set);
+      return () => { set.delete(handler); };
+    },
+    checkReady: () => probeTcp(redisUrl),
+    async close() { listeners.clear(); },
+  };
+}
+export function startService(
+  opts: { name: string; defaultPort: number; checks?: (e: Env) => (string | undefined)[]; checkReady?: () => Promise<void> },
+  env: Env = process.env,
+) {
+  const check = opts.checkReady ?? (async () => { await Promise.all((opts.checks?.(env) ?? []).map((u) => probeTcp(u))); });
   const server = createServer(async (req, res) => {
     const path = (req.url ?? '').split('?')[0];
     const send = (code: number, body: unknown) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)); };
     if (req.method === 'GET' && path === '/healthz') return send(200, { status: 'ok', service: opts.name });
     if (req.method === 'GET' && path === '/readyz') {
-      try { await Promise.all(opts.checks(env).map((u) => probeTcp(u))); return send(200, { status: 'ready', service: opts.name }); }
+      try { await check(); return send(200, { status: 'ready', service: opts.name }); }
       catch { return send(503, { status: 'not ready', service: opts.name }); }
     }
     send(404, { error: 'not found' });
