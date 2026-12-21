@@ -2,13 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { freshDb, skip } from './helper.mjs';
-import {
-  createHousehold,
-  createHouseholdInvite as createInvite,
-  revokeHouseholdInvite as revokeInvite,
-  joinHousehold,
-  leaveHouseholdPg as leaveHousehold,
-} from '../../services/api/src/modules/households/index.ts';
+import { createHousehold, createHouseholdInvite as createInvite, revokeHouseholdInvite as revokeInvite, joinHousehold, leaveHouseholdPg as leaveHousehold } from '../../services/api/src/modules/households/index.ts';
 
 const T0 = Date.UTC(2026, 0, 5);
 const k = () => randomUUID();
