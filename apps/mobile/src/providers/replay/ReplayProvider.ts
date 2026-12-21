@@ -78,6 +78,12 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
         return { ok: false, error: { kind: 'invalid', message: 'Add a house name, at least 2 housemates, and 1 chore.' } };
       return once(key, () => (household = { ...(household ?? recordings.household), name: name.trim(), me: members[0].id, members: [...members], chores: [...chores], claims: [] }));
     },
+    linkHouseChat: (input, key) => once(key, () => {
+      const cur = household ?? recordings.household, chatId = input.chatId.trim();
+      const same = cur.chatLink?.channel === input.channel && cur.chatLink?.chatId === chatId;
+      return (household = { ...cur, chatOptIn: same ? cur.chatOptIn : false, chatLink: { channel: input.channel, chatId, isTestChat: input.isTestChat ?? true } });
+    }),
+    unlinkHouseChat: (key) => once(key, () => (household = { ...(household ?? recordings.household), chatOptIn: false, chatLink: null })),
     getLedger: () => reply(() => (scenario === 'empty' ? null : recordings.ledger)),
     shareLedger: (ledgerId, key) => once(key, () => {
       const shareId = `share-${++sequence}`;

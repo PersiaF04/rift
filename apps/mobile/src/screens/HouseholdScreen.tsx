@@ -18,12 +18,11 @@ import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
 import { SwitchRow } from '../ui/SwitchRow.tsx';
 import { Text } from '../ui/Text.tsx';
+import { houseChatNote } from './houseChatNote.ts';
 import { previewState } from './load.ts';
 
 const newKey = createKeyFactory(randomUUID);
 const label = 'The Keeper posts in the house chat';
-const notes = { failed: "That didn't save. Try again.",
-  on: 'On. Posting starts once your house chat is linked. Never proof photos.', off: 'Off. Nothing is posted.' };
 
 const toHouseState = (r: Awaited<ReturnType<typeof provider.getHousehold>>): ScreenState<Household> =>
   !r.ok ? (r.error.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: true })
@@ -87,7 +86,7 @@ function HouseChatToggle({ house, onHouse }: { house: Household; onHouse: (h: Ho
     setFailed(!r.ok);
     onHouse(r.ok ? r.value : { ...house, chatOptIn: !next });
   };
-  return <SwitchRow label={label} value={house.chatOptIn} onValueChange={change} note={notes[failed ? 'failed' : house.chatOptIn ? 'on' : 'off']} />;
+  return <SwitchRow label={label} value={house.chatOptIn} onValueChange={change} note={houseChatNote({ on: house.chatOptIn, failed, chatLink: house.chatLink ?? null })} />;
 }
 
 function RotaForm({ card, houseName, mateText, onName, onMates, preview }: { card: object[]; houseName: string; mateText: string; onName: (s: string) => void; onMates: (s: string) => void; preview?: string }) {
