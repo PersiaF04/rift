@@ -53,6 +53,8 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v) && !ArrayBuffer.isView(v) && !(v instanceof ArrayBuffer);
 const own = (o: Record<string, unknown>, k: string): unknown => (Object.hasOwn(o, k) ? o[k] : undefined);
 
+const enumValues = (k: string): ReadonlySet<string> | undefined => (Object.hasOwn(ENUM_PROPS, k) ? ENUM_PROPS[k] : undefined);
+
 export function parseAnalyticsEvent(input: unknown): ParseResult<AnalyticsEvent> {
   if (!isRecord(input)) return { ok: false, error: 'event must be an object' };
   for (const k of Object.keys(input)) if (!TOP_KEYS.has(k)) return { ok: false, error: `disallowed field: ${k}` };
@@ -70,8 +72,9 @@ export function parseAnalyticsEvent(input: unknown): ParseResult<AnalyticsEvent>
   if (!isRecord(rawProps)) return { ok: false, error: 'props must be an object' };
   const props: Record<string, string | number | boolean> = {};
   for (const [k, v] of Object.entries(rawProps)) {
-    if (Object.hasOwn(ENUM_PROPS, k)) {
-      if (typeof v !== 'string' || !ENUM_PROPS[k].has(v)) return { ok: false, error: `invalid enum prop: ${k}` };
+    const allowed = enumValues(k);
+    if (allowed) {
+      if (typeof v !== 'string' || !allowed.has(v)) return { ok: false, error: `invalid enum prop: ${k}` };
     } else if (NUM_PROPS.has(k)) {
       if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) return { ok: false, error: `invalid numeric prop: ${k}` };
     } else if (BOOL_PROPS.has(k)) {

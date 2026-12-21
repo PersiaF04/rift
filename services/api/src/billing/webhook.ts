@@ -1,17 +1,23 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { orderSubscriptionEvent, subscriptionKey, type SubscriptionGuard, type SubscriptionOwner } from './ordering.ts';
 
-export type EntitlementAction = { eventId: string; playerId: string; kind: 'grant' | 'revoke'; subscriptionId: string | null };
+export type EntitlementAction = { eventId: string; playerId: string; kind: 'grant' | 'revoke'; subscriptionId: string | null; occurredAt: number };
+export type ApplyStatus = 'applied' | 'duplicate' | 'stale' | 'conflict';
 export interface WebhookStore {
-  /** Atomically deduplicates on eventId in the same transaction as apply(). */
-  applyOnce(eventId: string, eventType: string, apply: () => Promise<void>): Promise<'applied' | 'duplicate'>;
+  /**
+   * In one transaction: dedupe on eventId (unique PK), lock the subscription row
+   * (SELECT ... FOR UPDATE), run orderSubscriptionEvent, then apply() and advance last_event_at.
+   * 'stale' records the event without applying; 'conflict' rolls back and records nothing.
+   */
+  applyOnce(eventId: string, eventType: string, apply: () => Promise<void>, guard?: SubscriptionGuard): Promise<ApplyStatus>;
 }
 export type WebhookDeps = {
   webhookSecret: string; store: WebhookStore; onEntitlement: (action: EntitlementAction) => Promise<void>;
   nowSec?: () => number; toleranceSec?: number;
 };
 export type WebhookResult =
-  | { ok: true; status: 'applied' | 'duplicate' | 'ignored'; eventId: string }
-  | { ok: false; reason: 'invalid_signature' | 'invalid_payload' | 'live_mode_rejected' };
+  | { ok: true; status: 'applied' | 'duplicate' | 'stale' | 'ignored'; eventId: string }
+  | { ok: false; reason: 'invalid_signature' | 'invalid_payload' | 'live_mode_rejected' | 'receipt_owned_by_another_player' };
 
 const WEBHOOK_SECRET = /^whsec_[A-Za-z0-9_]+$/;
 export function verifyStripeSignature(rawBody: string, header: string | undefined, secret: string, nowSec: number, toleranceSec = 300): boolean {
@@ -28,33 +34,45 @@ export function verifyStripeSignature(rawBody: string, header: string | undefine
   return sigs.some((hex) => /^[0-9a-f]{64}$/i.test(hex) && timingSafeEqual(Buffer.from(hex, 'hex'), expected));
 }
 
+/** In-memory fake: one global lock stands in for the row lock + unique constraints. */
 export function createMemoryWebhookStore(): WebhookStore {
-  const seen = new Set<string>(), inflight = new Map<string, Promise<void>>();
+  const seen = new Set<string>(), owners = new Map<string, SubscriptionOwner>();
+  let tail: Promise<unknown> = Promise.resolve();
+  const run = async (eventId: string, apply: () => Promise<void>, guard?: SubscriptionGuard): Promise<ApplyStatus> => {
+    if (seen.has(eventId)) return 'duplicate';
+    const decision = guard ? orderSubscriptionEvent(owners.get(subscriptionKey(guard)) ?? null, guard) : 'apply';
+    if (decision === 'conflict') return 'conflict';
+    if (decision === 'stale') { seen.add(eventId); return 'stale'; }
+    await apply();
+    seen.add(eventId);
+    if (guard) owners.set(subscriptionKey(guard), { playerId: guard.playerId, lastEventAt: guard.occurredAt });
+    return 'applied';
+  };
   return {
-    async applyOnce(eventId, _eventType, apply) {
-      while (inflight.has(eventId)) await inflight.get(eventId);
-      if (seen.has(eventId)) return 'duplicate';
-      let release!: () => void;
-      inflight.set(eventId, new Promise<void>((r) => { release = r; }));
-      try { await apply(); seen.add(eventId); return 'applied'; }
-      finally { inflight.delete(eventId); release(); }
+    applyOnce(eventId, _eventType, apply, guard) {
+      const result = tail.then(() => run(eventId, apply, guard));
+      tail = result.catch(() => undefined);
+      return result;
     },
   };
 }
 
-type StripeEvent = { id?: string; type?: string; livemode?: boolean; data?: { object?: { id?: string; client_reference_id?: string; subscription?: string; payment_status?: string; metadata?: Record<string, string> } } };
+type StripeEvent = { id?: string; type?: string; created?: number; livemode?: boolean; data?: { object?: { id?: string; client_reference_id?: string; subscription?: string; payment_status?: string; metadata?: Record<string, string> } } };
 export async function handleStripeWebhook(deps: WebhookDeps, rawBody: string, sigHeader: string | undefined): Promise<WebhookResult> {
   const nowSec = (deps.nowSec ?? (() => Math.floor(Date.now() / 1000)))();
   if (!verifyStripeSignature(rawBody, sigHeader, deps.webhookSecret, nowSec, deps.toleranceSec)) return { ok: false, reason: 'invalid_signature' };
   let event: StripeEvent;
   try { event = JSON.parse(rawBody) as StripeEvent; } catch { return { ok: false, reason: 'invalid_payload' }; }
-  if (!event.id || !event.type) return { ok: false, reason: 'invalid_payload' };
+  if (!event.id || !event.type || !Number.isInteger(event.created)) return { ok: false, reason: 'invalid_payload' };
   if (event.livemode !== false) return { ok: false, reason: 'live_mode_rejected' };
   const obj = event.data?.object, playerId = obj?.client_reference_id ?? obj?.metadata?.player_id;
   const kind = (event.type === 'checkout.session.completed' && obj?.payment_status !== 'unpaid') || event.type === 'checkout.session.async_payment_succeeded' ? 'grant'
     : event.type === 'customer.subscription.deleted' ? 'revoke' : null;
   if (!kind || !playerId) return { ok: true, status: 'ignored', eventId: event.id };
   const subscriptionId = typeof obj?.subscription === 'string' ? obj.subscription : (obj?.id ?? null);
-  const status = await deps.store.applyOnce(event.id, event.type, () => deps.onEntitlement({ eventId: event.id!, playerId, kind, subscriptionId }));
+  const occurredAt = event.created!;
+  const guard = subscriptionId ? { provider: 'stripe' as const, originalTransactionId: subscriptionId, playerId, occurredAt } : undefined;
+  const status = await deps.store.applyOnce(event.id, event.type, () => deps.onEntitlement({ eventId: event.id!, playerId, kind, subscriptionId, occurredAt }), guard);
+  if (status === 'conflict') return { ok: false, reason: 'receipt_owned_by_another_player' };
   return { ok: true, status, eventId: event.id };
 }

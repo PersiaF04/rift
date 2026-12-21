@@ -4,6 +4,7 @@ import { claimConflict, days, rotaWeek } from '../house/rota.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import { gate } from '../lens/gates.ts';
+import { dataSummaryLines } from '../privacy/data.ts';
 import { redact, type LensDevice } from '../lens/redact.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
 import { judgingLoading, resultProofId, verdictLines } from '../result/verdict.ts';
@@ -63,6 +64,7 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
   Friends: async (p) => map(await p.getSocial(), (s) =>
     s.friends.length || s.householdBoard.length ? { lines: [...boardLines(s.friends.length ? s.friendsBoard : s.householdBoard, s.friends.length ? 'friends' : 'household', s.resetsAt), ...s.duels.map(duelLine)] } : null),
   ProfileSetup: async (p) => map(await p.getProfile(), (u) => (u ? { lines: [`@${u.handle}`, u.timezone, u.energyPattern] } : null)),
+  Privacy: async (p) => map(await p.getPrivacySummary(), (s) => ({ lines: dataSummaryLines(s) })),
 };
 
 export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {
