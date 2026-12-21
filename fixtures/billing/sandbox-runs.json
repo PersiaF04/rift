@@ -1,0 +1,38 @@
+{
+  "provenance": { "mode": "synthetic-sandbox", "recordedAt": "2026-12-21T00:00:00Z" },
+  "journeys": [
+    {
+      "name": "stripe-purchase-renew-cancel-expire",
+      "store": "stripe",
+      "playerId": "p-stripe",
+      "steps": [
+        { "event": { "eventId": "evt-s1", "store": "stripe", "kind": "purchase", "playerId": "p-stripe", "at": "2026-12-01T00:00:00Z", "periodEnd": "2027-01-01T00:00:00Z" }, "at": "2026-12-01T00:00:00Z", "expect": { "applied": true, "tier": "paid", "status": "active", "paid": true } },
+        { "event": { "eventId": "evt-s1", "store": "stripe", "kind": "purchase", "playerId": "p-stripe", "at": "2026-12-01T00:05:00Z", "periodEnd": "2027-01-01T00:00:00Z" }, "at": "2026-12-01T00:05:00Z", "expect": { "applied": false, "tier": "paid", "status": "active", "paid": true } },
+        { "event": { "eventId": "evt-s2", "store": "stripe", "kind": "renew", "playerId": "p-stripe", "at": "2027-01-01T00:00:00Z", "periodEnd": "2027-02-01T00:00:00Z" }, "at": "2027-01-01T00:00:00Z", "expect": { "applied": true, "tier": "paid", "status": "active", "paid": true } },
+        { "event": { "eventId": "evt-s3", "store": "stripe", "kind": "cancel", "playerId": "p-stripe", "at": "2027-01-15T00:00:00Z", "periodEnd": "2027-02-01T00:00:00Z" }, "at": "2027-01-15T00:00:00Z", "expect": { "applied": true, "tier": "paid", "status": "canceled", "paid": true } },
+        { "at": "2027-02-01T00:00:00Z", "expect": { "tier": "free", "status": "expired", "paid": false } }
+      ]
+    },
+    {
+      "name": "storekit-purchase-grace-restore-refund",
+      "store": "storekit",
+      "playerId": "p-ios",
+      "steps": [
+        { "event": { "eventId": "evt-i1", "store": "storekit", "kind": "purchase", "playerId": "p-ios", "at": "2026-12-01T00:00:00Z", "periodEnd": "2027-01-01T00:00:00Z" }, "at": "2026-12-01T00:00:00Z", "expect": { "applied": true, "tier": "paid", "status": "active", "paid": true } },
+        { "event": { "eventId": "evt-i2", "store": "storekit", "kind": "grace", "playerId": "p-ios", "at": "2027-01-01T00:00:00Z", "graceEnd": "2027-01-04T00:00:00Z" }, "at": "2027-01-02T00:00:00Z", "expect": { "applied": true, "tier": "paid", "status": "grace", "paid": true } },
+        { "event": { "eventId": "evt-i3", "store": "storekit", "kind": "restore", "playerId": "p-ios", "at": "2027-01-02T01:00:00Z", "periodEnd": "2027-02-01T00:00:00Z" }, "at": "2027-01-02T01:00:00Z", "expect": { "applied": true, "tier": "paid", "status": "active", "paid": true } },
+        { "event": { "eventId": "evt-i4", "store": "storekit", "kind": "refund", "playerId": "p-ios", "at": "2027-01-05T00:00:00Z" }, "at": "2027-01-05T00:00:00Z", "expect": { "applied": true, "tier": "free", "status": "refunded", "paid": false } }
+      ]
+    },
+    {
+      "name": "play-grace-expiry",
+      "store": "play",
+      "playerId": "p-play",
+      "steps": [
+        { "event": { "eventId": "evt-p1", "store": "play", "kind": "purchase", "playerId": "p-play", "at": "2026-12-01T00:00:00Z", "periodEnd": "2027-01-01T00:00:00Z" }, "at": "2026-12-01T00:00:00Z", "expect": { "applied": true, "tier": "paid", "status": "active", "paid": true } },
+        { "event": { "eventId": "evt-p2", "store": "play", "kind": "grace", "playerId": "p-play", "at": "2027-01-01T00:00:00Z", "graceEnd": "2027-01-04T00:00:00Z" }, "at": "2027-01-03T23:59:59Z", "expect": { "applied": true, "tier": "paid", "status": "grace", "paid": true } },
+        { "at": "2027-01-04T00:00:00Z", "expect": { "tier": "free", "status": "expired", "paid": false } }
+      ]
+    }
+  ]
+}
