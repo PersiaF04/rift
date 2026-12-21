@@ -33,6 +33,8 @@ test("screens.md's designed states are on their screens", () => {
   assert.match(copyFor("Result").error.body, /pending verification/);
   assert.match(copyFor("Home").empty.title, /Sample Rifts/);
   assert.match(copyFor("CameraPriming").error.title, /Camera is off/);
+  assert.match(copyFor("Ledger").empty.body, /Preview/);
+  assert.match(copyFor("Ledger").error.title, /Generation pending/);
 });
 
 test("a load error's only action is a retry, never an outcome like Appeal", () => {
