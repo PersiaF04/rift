@@ -61,6 +61,21 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    async reviewSpotCheck(proofId, decision, key) {
+      const seen = applied.get(key);
+      if (seen) return seen as ApiResult<typeof household>;
+      if (failures[scenario]) return { ok: false, error: failures[scenario]! };
+      const item = household.spotChecks.find((c) => c.proofId === proofId);
+      if (!item) return { ok: false, error: { kind: 'not_found' } };
+      if (item.confirmedBy || item.questionedBy)
+        return { ok: false, error: { kind: 'invalid', message: item.confirmedBy ? `Already confirmed by ${item.confirmedBy}.` : `Already questioned by ${item.questionedBy}.` } };
+      const reviewer = household.members.find((m) => m.id === household.me)?.name ?? 'You';
+      return once(key, () => (household = {
+        ...household,
+        spotChecks: household.spotChecks.map((c) => c.proofId === proofId
+          ? { ...c, ...(decision === 'confirm' ? { confirmedBy: reviewer } : { questionedBy: reviewer }) } : c),
+      }));
+    },
     getProfile: () => reply(() => (scenario === 'empty' ? null : profile)),
     saveProfile: (input, key) => once(key, () => (profile = { ...profile, ...input })),
     getInbox: () => reply(() => (scenario === 'empty' ? [] : recordings.inbox)),
