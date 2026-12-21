@@ -61,7 +61,7 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
   SpotCheck: (p) => house(p, (h) => h.spotChecks.length ? { lines: h.spotChecks.map((c) =>
     c.confirmedBy ? `${c.chore} by ${c.by}: already confirmed by ${c.confirmedBy}` : `${c.chore} by ${c.by}: confirm or question`) } : null),
   Friends: async (p) => map(await p.getSocial(), (s) =>
-    s.friends.length ? { lines: [...boardLines(s.friendsBoard, 'friends', s.resetsAt), ...s.duels.map(duelLine)] } : null),
+    s.friends.length || s.householdBoard.length ? { lines: [...boardLines(s.friends.length ? s.friendsBoard : s.householdBoard, s.friends.length ? 'friends' : 'household', s.resetsAt), ...s.duels.map(duelLine)] } : null),
 };
 
 export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {

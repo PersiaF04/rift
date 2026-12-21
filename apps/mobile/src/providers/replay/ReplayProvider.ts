@@ -63,7 +63,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
     getProfile: () => reply(() => (scenario === 'empty' ? null : profile)),
     saveProfile: (input, key) => once(key, () => (profile = { ...profile, ...input })),
-    getSocial: () => reply(() => (scenario === 'empty' ? { ...social, friends: [], friendsBoard: [], duels: [] } : social)),
+    getSocial: () => reply(() => (scenario === 'empty' ? { ...social, friends: [], householdBoard: [], friendsBoard: [], duels: [] } : social)),
     async challengeDuel(opponentId, key) {
       const friend = social.friends.find((f) => f.id === opponentId);
       if (!friend) return reply(() => null).then((r) => (r.ok ? { ok: false as const, error: { kind: 'not_found' as const } } : r));

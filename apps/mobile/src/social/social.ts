@@ -19,13 +19,10 @@ export const duelLine = (d: Duel): string => d.status === 'pending'
 
 export const challengeable = (friends: readonly Friend[], duels: readonly Duel[]): Friend[] =>
   friends.filter((f) => !duels.some((d) => d.opponentId === f.id && (d.status === 'pending' || d.status === 'active')));
-
 export type ChallengeState = { kind: 'idle' } | { kind: 'picking'; selectedId: string } | { kind: 'sending'; opponentName: string }
   | { kind: 'sent'; duel: Duel } | { kind: 'failed'; opponentId: string; opponentName: string; error: ApiError };
-
 export const afterChallenge = (r: ApiResult<Duel>, opponentId: string, opponentName: string): ChallengeState =>
   r.ok ? { kind: 'sent', duel: r.value } : { kind: 'failed', opponentId, opponentName, error: r.error };
-
 export function challengeView(s: ChallengeState): { title?: string; note?: string; action?: string; busy?: boolean } {
   if (s.kind === 'idle') return {};
   if (s.kind === 'picking') return { title: 'Pick a friend to duel', note: 'Weekly XP duel. The server decides the winner on reset.', action: 'Send duel challenge' };

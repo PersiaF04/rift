@@ -31,7 +31,8 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
     const r = await provider.getSocial();
     if (!r.ok) return setState(r.error.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: r.error.kind === 'unavailable' || r.error.kind === 'rate_limited' });
     setInviteHandle(r.value.inviteHandle);
-    setState(r.value.friends.length ? { kind: 'ready', data: r.value } : { kind: 'empty' });
+    if (!r.value.friends.length && r.value.householdBoard.length) setScope('household');
+    setState(r.value.friends.length || r.value.householdBoard.length ? { kind: 'ready', data: r.value } : { kind: 'empty' });
   }, [preview]);
   useEffect(() => { load(); }, [load]);
   if (state.kind !== 'ready') return <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}><Text variant="title">Friends</Text><StateView state={state} copy={copyFor('Friends')} onAction={load} />{state.kind === 'empty' && inviteHandle ? <Text variant="label">Your handle: {inviteHandle}</Text> : null}</ScrollView>;
@@ -50,7 +51,8 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
         <Button label={scope === 'friends' ? 'Friends (shown)' : 'Friends'} variant="secondary" onPress={() => setScope('friends')} />
         <Button label={scope === 'household' ? 'Household (shown)' : 'Household'} variant="secondary" onPress={() => setScope('household')} />
       </View>
-      <View style={styles.section}>{boardLines(scope === 'household' ? board.householdBoard : board.friendsBoard, scope, board.resetsAt).map((l) => <Text key={l}>{l}</Text>)}</View>
+      <View style={styles.section}>{scope === 'friends' && !board.friends.length ? <Text muted>No friends yet. Share {board.inviteHandle} to invite friends.</Text>
+        : boardLines(scope === 'household' ? board.householdBoard : board.friendsBoard, scope, board.resetsAt).map((l) => <Text key={l}>{l}</Text>)}</View>
       <View style={styles.section}>
         <Text variant="label">Weekly duels</Text>
         {board.duels.length ? board.duels.map((d) => <Text key={d.duelId}>{duelLine(d)}</Text>) : <Text muted>No active duels this week.</Text>}

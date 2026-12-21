@@ -13,7 +13,6 @@ test("S20 ranks household and friends boards by XP with weekly reset and no glob
     ["Friends weekly board", "1. Sam, Rank D, 180 XP", "2. Persia (you), Rank E, 120 XP", "Weekly reset: 2026-12-07"]);
   assert.equal(boardLines(entries, "household", "2026-12-07T00:00:00Z")[0], "Household weekly board");
 });
-
 test("duels read plainly and exclude friends with an open duel from new challenges", () => {
   const friends = [{ id: "m-sam", handle: "@sam", name: "Sam", rank: "D", weeklyXp: 180 }, { id: "m-ali", handle: "@ali", name: "Ali", rank: "E", weeklyXp: 140 }];
   const active = { duelId: "d1", opponentId: "m-ali", opponentName: "Ali", status: "active", myXp: 120, opponentXp: 140, endsAt: "2026-12-07T00:00:00Z" };
@@ -22,7 +21,6 @@ test("duels read plainly and exclude friends with an open duel from new challeng
   assert.match(duelLine({ ...active, status: "pending" }), /pending acceptance/);
   assert.match(duelLine({ ...active, status: "won" }), /won \(120 vs 140 XP\)/);
 });
-
 test("challenge flow covers picking, sending, receipt, and offline or transient retry", () => {
   assert.equal(challengeView({ kind: "picking", selectedId: "m-sam" }).action, "Send duel challenge");
   assert.equal(challengeView({ kind: "sending", opponentName: "Sam" }).busy, true);
@@ -30,11 +28,12 @@ test("challenge flow covers picking, sending, receipt, and offline or transient 
   assert.match(challengeView(afterChallenge({ ok: false, error: { kind: "offline" } }, "m-sam", "Sam")).note, /offline/);
   assert.equal(challengeView(afterChallenge({ ok: false, error: { kind: "unavailable" } }, "m-sam", "Sam")).action, "Try again");
 });
-
 test("S20 loads board and duels, reaches invite empty/offline/error states, and challenges idempotently", async () => {
   assert.equal(copyFor("Friends").empty.title, "Invite friends");
   assert.equal((await loadScreen("Friends", replay("normal"))).kind, "ready");
   assert.deepEqual(await loadScreen("Friends", replay("empty")), { kind: "empty" });
+  const houseOnly = { ...replay("normal"), getSocial: async () => ({ ok: true, value: { ...(await replay("normal").getSocial()).value, friends: [], friendsBoard: [], duels: [] } }) };
+  assert.equal((await loadScreen("Friends", houseOnly)).data.lines[0], "Household weekly board");
   assert.deepEqual(await loadScreen("Friends", replay("offline")), { kind: "offline" });
   assert.deepEqual(await loadScreen("Friends", replay("error")), { kind: "error", retryable: true });
   const p = replay("normal"), key = randomUUID(), first = await p.challengeDuel("m-sam", key);
