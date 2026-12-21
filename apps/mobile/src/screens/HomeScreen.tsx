@@ -25,9 +25,14 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
   const [energy, setEnergy] = useState<Energy>('steady');
   const [cadence, setCadence] = useState<Cadence>('daily');
   useEffect(() => { provider.getQuestBoard().then((r) => r.ok && setRifts(r.value.rifts)); }, [state.kind]);
+  useEffect(() => navigation.addListener('focus', () => {
+    retry();
+    provider.getQuestBoard().then((r) => r.ok && setRifts(r.value.rifts));
+  }), [navigation, retry]);
 
   const showBoard = state.kind === 'ready' || state.kind === 'empty';
   const { items, usingSamples } = boardRifts(state.kind === 'empty' ? [] : rifts, { cadence, energy });
+  const top = items[0];
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       <Text variant="title">{route('Home').title}</Text>
@@ -42,7 +47,7 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
           </View>
           {usingSamples ? <Text variant="caption" muted>Sample Rifts for this energy level</Text> : null}
           {items.map((r) => <Text key={r.id}>{formatRiftLine(r)}</Text>)}
-          <Button label="Open the top Rift" onPress={() => navigation.push('RiftWindow')} />
+          <Button label="Open the top Rift" disabled={!top} onPress={() => top && navigation.push('RiftWindow', { riftId: top.id })} />
         </>
       ) : null}
     </ScrollView>
