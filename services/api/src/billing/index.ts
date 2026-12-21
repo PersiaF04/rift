@@ -6,7 +6,9 @@ export type {
 export { assertTestKey, createStripeTestClient, createFakeStripeClient } from './stripe.ts';
 export type { CheckoutRequest, CheckoutSession, StripeClient } from './stripe.ts';
 export { verifyStripeSignature, createMemoryWebhookStore, handleStripeWebhook } from './webhook.ts';
-export type { EntitlementAction, WebhookStore, WebhookDeps, WebhookResult } from './webhook.ts';
+export type { ApplyStatus, EntitlementAction, WebhookStore, WebhookDeps, WebhookResult } from './webhook.ts';
+export { orderSubscriptionEvent, subscriptionKey } from './ordering.ts';
+export type { OrderingDecision, SubscriptionGuard, SubscriptionOwner } from './ordering.ts';
 export {
   BillingError, SUBSCRIPTION_ISOLATION, createMemorySubscriptionStore, getPlayerEntitlement, ingestSubscriptionEvent,
 } from './subscriptions.ts';

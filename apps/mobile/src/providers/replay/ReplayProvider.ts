@@ -9,14 +9,16 @@ export type ReplayScenario = 'normal' | 'empty' | 'error' | 'offline' | 'slow' |
 
 type Options = {
   scenario?: ReplayScenario;
+  now?: () => Date;
   recordings?: Recordings;
   auditRate?: number;
   sleep?: (ms: number) => Promise<void>;
 };
 
+const DAY_MS = 86_400_000;
 const failures: Partial<Record<ReplayScenario, ApiError>> = { error: { kind: 'unavailable' }, offline: { kind: 'offline' } };
 
-export function createReplayProvider({ scenario = 'normal', recordings = defaults, auditRate, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }: Options = {}): RiftProvider {
+export function createReplayProvider({ scenario = 'normal', recordings = defaults, auditRate, now = () => new Date(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }: Options = {}): RiftProvider {
   const applied = new Map<IdempotencyKey, ApiResult<unknown>>();
   let sequence = 0;
 
@@ -101,5 +103,16 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
       authApplied.set(key, result);
       return result;
     },
+    getPrivacySummary: () => reply(() => ({
+      profile: profile ? `@${profile.handle}, Rank ${profile.rank}` : 'none',
+      redactedProofCount: recordings.redactions.filter((r) => r.redactionVerdict === 'passed').length,
+      householdName: scenario === 'empty' ? undefined : household.name,
+      auditRowCount: buildAuditQueue(recordings.redactions, auditRate).rows.length,
+    })),
+    exportData: (key) => once(key, () => ({ exportId: `export-${++sequence}`, expiresAt: new Date(now().getTime() + 7 * DAY_MS).toISOString(), formats: ['json', 'images'] as const })),
+    deleteAccount: (key) => once(key, () => {
+      const at = now().getTime();
+      return { scheduledAt: new Date(at).toISOString(), hardDeleteBy: new Date(at + 30 * DAY_MS).toISOString() };
+    }),
   };
 }

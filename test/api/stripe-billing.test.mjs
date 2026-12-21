@@ -39,16 +39,16 @@ test('signature verification checks hmac, secret prefix, tolerance and key rotat
 test('webhook replay (sequential, concurrent, async payment) never double-grants, and rejects livemode', async () => {
   const grants = [];
   const deps = { webhookSecret: SECRET, store: createMemoryWebhookStore(), nowSec: () => NOW, onEntitlement: async (a) => { await Promise.resolve(); grants.push(a); } };
-  const live = JSON.stringify({ id: 'evt_live', type: 'checkout.session.completed', livemode: true, data: { object: { client_reference_id: 'p1' } } });
+  const live = JSON.stringify({ id: 'evt_live', type: 'checkout.session.completed', created: NOW, livemode: true, data: { object: { client_reference_id: 'p1' } } });
   assert.deepEqual(await handleStripeWebhook(deps, live, sign(live)), { ok: false, reason: 'live_mode_rejected' });
-  const body = JSON.stringify({ id: 'evt_1', type: 'checkout.session.completed', livemode: false, data: { object: { id: 'cs_1', client_reference_id: 'p1', subscription: 'sub_1' } } });
+  const body = JSON.stringify({ id: 'evt_1', type: 'checkout.session.completed', created: NOW, livemode: false, data: { object: { id: 'cs_1', client_reference_id: 'p1', subscription: 'sub_1' } } });
   const results = await Promise.all([1, 2, 3, 4, 5].map(() => handleStripeWebhook(deps, body, sign(body))));
   assert.equal(results.filter((r) => r.ok && r.status === 'applied').length, 1);
   assert.equal(results.filter((r) => r.ok && r.status === 'duplicate').length, 4);
   assert.deepEqual(await handleStripeWebhook(deps, body, sign(body)), { ok: true, status: 'duplicate', eventId: 'evt_1' });
-  const unpaid = JSON.stringify({ id: 'evt_unpaid', type: 'checkout.session.completed', livemode: false, data: { object: { id: 'cs_2', client_reference_id: 'p1', payment_status: 'unpaid' } } });
+  const unpaid = JSON.stringify({ id: 'evt_unpaid', type: 'checkout.session.completed', created: NOW, livemode: false, data: { object: { id: 'cs_2', client_reference_id: 'p1', payment_status: 'unpaid' } } });
   assert.deepEqual(await handleStripeWebhook(deps, unpaid, sign(unpaid)), { ok: true, status: 'ignored', eventId: 'evt_unpaid' });
-  const asyncOk = JSON.stringify({ id: 'evt_async', type: 'checkout.session.async_payment_succeeded', livemode: false, data: { object: { id: 'cs_2', client_reference_id: 'p1', subscription: 'sub_2' } } });
+  const asyncOk = JSON.stringify({ id: 'evt_async', type: 'checkout.session.async_payment_succeeded', created: NOW, livemode: false, data: { object: { id: 'cs_2', client_reference_id: 'p1', subscription: 'sub_2' } } });
   assert.deepEqual(await handleStripeWebhook(deps, asyncOk, sign(asyncOk)), { ok: true, status: 'applied', eventId: 'evt_async' });
   assert.deepEqual(await handleStripeWebhook(deps, asyncOk, sign(asyncOk)), { ok: true, status: 'duplicate', eventId: 'evt_async' });
   assert.equal(grants.length, 2);
@@ -58,7 +58,7 @@ test('failed entitlement write rolls back so Stripe retry grants once', async ()
   let failOnce = true;
   const grants = [];
   const deps = { webhookSecret: SECRET, store: createMemoryWebhookStore(), nowSec: () => NOW, onEntitlement: async (a) => { if (failOnce) { failOnce = false; throw new Error('db down'); } grants.push(a); } };
-  const body = JSON.stringify({ id: 'evt_retry', type: 'customer.subscription.deleted', livemode: false, data: { object: { id: 'sub_1', metadata: { player_id: 'p2' } } } });
+  const body = JSON.stringify({ id: 'evt_retry', type: 'customer.subscription.deleted', created: NOW, livemode: false, data: { object: { id: 'sub_1', metadata: { player_id: 'p2' } } } });
   await assert.rejects(() => handleStripeWebhook(deps, body, sign(body)), /db down/);
   assert.deepEqual(await handleStripeWebhook(deps, body, sign(body)), { ok: true, status: 'applied', eventId: 'evt_retry' });
   assert.deepEqual(await handleStripeWebhook(deps, body, sign(body)), { ok: true, status: 'duplicate', eventId: 'evt_retry' });
