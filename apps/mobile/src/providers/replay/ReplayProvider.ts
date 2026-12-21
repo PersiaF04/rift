@@ -36,6 +36,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   let household = recordings.household;
+  let profile = recordings.profile;
   const appeals = new Map<string, string>(); // proof id → its open appeal
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
 
@@ -64,5 +65,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
       const shareId = `share-${++sequence}`;
       return { shareId, url: `https://rift.app/ledger/${ledgerId}/${shareId}`, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString() };
     }),
+    getProfile: () => reply(() => (scenario === 'empty' ? null : profile)),
+    saveProfile: (input, key) => once(key, () => (profile = { ...profile, ...input })),
   };
 }
