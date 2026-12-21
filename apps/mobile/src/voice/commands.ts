@@ -39,6 +39,7 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   RotaWeek: ['swap or claim', 'swap turn', 'claim slot'],
   Invite: ['join house', 'join the house'],
   SpotCheck: ['confirm', 'looks done'],
+  EchoGallery: ['open an echo', 'open echo'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {
