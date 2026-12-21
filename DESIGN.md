@@ -45,6 +45,8 @@ Source of truth: `apps/mobile/src/theme/tokens.ts` (dark field is the primary sc
 - **Rank colours (E–S, all ≥7:1 on `surface`):** E `#9BA8B4`, D `#5CE1A6`, C `#38E8FF`, B `#9BA6FF`, A `#FFA347`, S `#FFD452`.
 - **Spacing & radii:** 4/8px grid (`4, 8, 12, 16, 24, 32, 48`); radii `none: 0`, `sm: 2`, `md: 4`, `lg: 6`; borders `thin: 1`, `thick: 2`; min touch target `44pt`.
 - **Motion:** `instant: 0`, `fast: 110ms`, `base: 180ms`, `slow: 300ms`; snap enter `[0.16, 1, 0.3, 1]`, exit `[0.4, 0, 1, 1]`; reduced-motion fallback `{ duration: 0, travel: 0, scale: 1 }`.
+- **Sound:** original synth cues only (`apps/mobile/src/sound/catalog.ts`, CC0). Mix `master: 1`, `signature: 1`, `ui: 0.6`; cue length ≤ `80ms` (UI) and ≤ `600ms` (signature); tone gain ≤ `0.9`. System mute and the player's sound setting always win; every meaningful cue has on-screen text.
+- **Haptics:** four patterns, weight rising with meaning: `tap` → `light`, `reveal` → `medium`, `impact` → `heavy`, `complete` → `success`. Every haptic in a moment uses one of these four; the reduced-motion version keeps exactly one.
 
 ## Requirements implemented
 
