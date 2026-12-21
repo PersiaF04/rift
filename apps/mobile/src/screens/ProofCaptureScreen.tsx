@@ -70,10 +70,11 @@ function NoCameraProof({ navigation, route: nav }: Props) {
 
 function CameraProof({ navigation, route: nav }: Props) {
   const { color } = useTheme();
+  const riftId = nav.params?.riftId ?? defaultRiftId;
   const [before, setBefore] = useState<CapturedFrame | null>(null), [after, setAfter] = useState<CapturedFrame | null>(null);
   const [nonce, setNonce] = useState<ProofNonce | undefined>(), [phase, setPhase] = useState<ScreenState<null>>({ kind: 'ready', data: null });
   const key = useRef<IdempotencyKey | null>(null);
-  useEffect(() => { provider.getProofNonce(defaultRiftId).then((r) => r.ok && setNonce(r.value)); }, []);
+  useEffect(() => { provider.getProofNonce(riftId).then((r) => r.ok && setNonce(r.value)); }, [riftId]);
 
   const shoot = async (slot: 'before' | 'after') => {
     const shot = await captureStep(lens);
@@ -84,14 +85,14 @@ function CameraProof({ navigation, route: nav }: Props) {
   const seal = async () => {
     key.current ??= newKey();
     setPhase({ kind: 'loading', progress: 0.5 });
-    const res = await sealAndSend({ riftId: defaultRiftId, before: before?.frame ?? null, after: after?.frame ?? null, provider, queue: proofQueue, key: key.current, nonce });
-    if (res.ok && !res.queued) { key.current = null; navigation.push('Judging'); return; }
+    const res = await sealAndSend({ riftId, before: before?.frame ?? null, after: after?.frame ?? null, provider, queue: proofQueue, key: key.current, nonce });
+    if (res.ok && !res.queued) { key.current = null; navigation.push('Judging', { riftId }); return; }
     setPhase(res.ok ? { kind: 'offline' } : { kind: 'error', retryable: true });
   };
   const flush = async () => {
     setPhase({ kind: 'loading', progress: 0.5 });
     const out = await flushQueue(provider, proofQueue);
-    if (out.sent.length > 0 && out.pending === 0) { key.current = null; navigation.push('Judging'); return; }
+    if (out.sent.length > 0 && out.pending === 0) { key.current = null; navigation.push('Judging', { riftId }); return; }
     setPhase(out.pending > 0 ? { kind: 'offline' } : { kind: 'error', retryable: true });
   };
 

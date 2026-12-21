@@ -47,59 +47,24 @@ export const requestCamera = (port: CameraPermissionPort): Promise<CameraPermiss
 export const createReplayCameraPermission = (outcome: CameraPermissionStatus = 'granted', canAskAgain = false): CameraPermissionPort =>
   ({ check: async () => ({ status: 'undetermined', canAskAgain: true }), request: async () => ({ status: outcome, canAskAgain }), openSettings: async () => {} });
 
-export type NativeCameraBridge = {
-  checkCameraPermission?(): Promise<string>;
-  requestCameraPermission?(): Promise<string>;
-};
-export type PlatformPermissionEnv = {
-  os: string;
-  android?: { check(): Promise<boolean>; request(): Promise<string> };
-  ios?: NativeCameraBridge;
-  web?: { query?(): Promise<{ state: string }>; getUserMedia?(): Promise<{ getTracks(): { stop(): void }[] }> };
-  openSettings(): Promise<void>;
+export type ExpoPermissionResponse = { status: string; canAskAgain?: boolean; granted?: boolean };
+export type ExpoCameraPermissionSource = {
+  getCameraPermissionsAsync(): Promise<ExpoPermissionResponse>;
+  requestCameraPermissionsAsync(): Promise<ExpoPermissionResponse>;
 };
 
-const mapNative = (raw: string | undefined): CameraPermissionResult => {
-  if (raw === 'granted' || raw === 'authorized') return { status: 'granted', canAskAgain: false };
-  if (raw === 'restricted') return { status: 'restricted', canAskAgain: false };
-  if (raw === 'undetermined' || raw === 'notDetermined' || raw === 'prompt') return { status: 'undetermined', canAskAgain: true };
-  return { status: 'denied', canAskAgain: false };
-};
+export function mapExpoPermission(r: ExpoPermissionResponse): CameraPermissionResult {
+  if (r.granted || r.status === 'granted') return { status: 'granted', canAskAgain: false };
+  if (r.status === 'restricted') return { status: 'restricted', canAskAgain: false };
+  if (r.status === 'undetermined') return { status: 'undetermined', canAskAgain: r.canAskAgain ?? true };
+  return { status: 'denied', canAskAgain: r.canAskAgain ?? false };
+}
 
-export function createPlatformCameraPermission(env: PlatformPermissionEnv): CameraPermissionPort {
-  if (env.os === 'android' && env.android) {
-    const a = env.android;
-    return {
-      check: async () => ((await a.check()) ? { status: 'granted', canAskAgain: false } : { status: 'undetermined', canAskAgain: true }),
-      request: async () => {
-        const res = await a.request();
-        return res === 'granted' ? { status: 'granted', canAskAgain: false } : { status: 'denied', canAskAgain: res !== 'never_ask_again' };
-      },
-      openSettings: env.openSettings,
-    };
-  }
-  if (env.os === 'web') return {
-    check: async () => {
-      try { return env.web?.query ? mapNative((await env.web.query()).state) : { status: 'undetermined', canAskAgain: true }; }
-      catch { return { status: 'undetermined', canAskAgain: true }; }
-    },
-    request: async () => {
-      if (!env.web?.getUserMedia) return { status: 'restricted', canAskAgain: false };
-      try {
-        (await env.web.getUserMedia()).getTracks().forEach((t) => t.stop());
-        return { status: 'granted', canAskAgain: false };
-      } catch (e) {
-        const name = (e as { name?: string })?.name;
-        return name === 'NotFoundError' || name === 'SecurityError'
-          ? { status: 'restricted', canAskAgain: false } : { status: 'denied', canAskAgain: false };
-      }
-    },
-    openSettings: env.openSettings,
-  };
+export function createExpoCameraPermission(source: ExpoCameraPermissionSource, openSettings: () => Promise<void>): CameraPermissionPort {
   return {
-    check: async () => (env.ios?.checkCameraPermission ? mapNative(await env.ios.checkCameraPermission()) : { status: 'undetermined', canAskAgain: true }),
-    request: async () => (env.ios?.requestCameraPermission ? mapNative(await env.ios.requestCameraPermission()) : { status: 'denied', canAskAgain: false }),
-    openSettings: env.openSettings,
+    check: async () => mapExpoPermission(await source.getCameraPermissionsAsync()),
+    request: async () => mapExpoPermission(await source.requestCameraPermissionsAsync()),
+    openSettings,
   };
 }
 

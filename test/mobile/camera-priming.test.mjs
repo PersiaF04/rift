@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 import {
-  boardRifts, createPlatformCameraPermission, createReplayCameraPermission, grantedTarget,
+  boardRifts, createExpoCameraPermission, createReplayCameraPermission, grantedTarget,
   noCameraTarget, parsePermission, primingView, requestCamera, selectRift,
 } from "../../apps/mobile/src/lens/cameraPermission.ts";
 import { destination } from "../../apps/mobile/src/navigation/linking.ts";
@@ -34,26 +34,37 @@ test("denied and restricted states lead to the non-camera path with no dead ends
   assert.equal(restricted.secondary, undefined);
 });
 
-test("platform camera permission respects Android, iOS and web denial/restriction and fails closed", async () => {
+test("Expo camera permission port maps native grant, denial, restriction and fails closed, and app.json declares permissions", async () => {
   const noop = async () => {};
-  const androidDenied = createPlatformCameraPermission({ os: "android", openSettings: noop, android: { check: async () => false, request: async () => "never_ask_again" } });
-  assert.deepEqual(await androidDenied.check(), { status: "undetermined", canAskAgain: true });
-  assert.deepEqual(await requestCamera(androidDenied), { status: "denied", canAskAgain: false });
-  const androidRetry = createPlatformCameraPermission({ os: "android", openSettings: noop, android: { check: async () => false, request: async () => "denied" } });
-  assert.deepEqual(await requestCamera(androidRetry), { status: "denied", canAskAgain: true });
-  const iosRestricted = createPlatformCameraPermission({ os: "ios", openSettings: noop, ios: { checkCameraPermission: async () => "restricted", requestCameraPermission: async () => "restricted" } });
-  assert.deepEqual(await iosRestricted.check(), { status: "restricted", canAskAgain: false });
-  assert.deepEqual(await requestCamera(iosRestricted), { status: "restricted", canAskAgain: false });
-  const iosNoBridge = createPlatformCameraPermission({ os: "ios", openSettings: noop });
-  assert.deepEqual(await requestCamera(iosNoBridge), { status: "denied", canAskAgain: false });
-  const webDenied = createPlatformCameraPermission({ os: "web", openSettings: noop, web: { query: async () => ({ state: "denied" }), getUserMedia: async () => { throw Object.assign(new Error(), { name: "NotAllowedError" }); } } });
-  assert.deepEqual(await webDenied.check(), { status: "denied", canAskAgain: false });
-  assert.deepEqual(await requestCamera(webDenied), { status: "denied", canAskAgain: false });
-  const webRestricted = createPlatformCameraPermission({ os: "web", openSettings: noop, web: {} });
-  assert.deepEqual(await requestCamera(webRestricted), { status: "restricted", canAskAgain: false });
+  const granted = createExpoCameraPermission({
+    getCameraPermissionsAsync: async () => ({ status: "undetermined", canAskAgain: true, granted: false }),
+    requestCameraPermissionsAsync: async () => ({ status: "granted", canAskAgain: false, granted: true }),
+  }, noop);
+  assert.deepEqual(await granted.check(), { status: "undetermined", canAskAgain: true });
+  assert.deepEqual(await requestCamera(granted), { status: "granted", canAskAgain: false });
+  const denied = createExpoCameraPermission({
+    getCameraPermissionsAsync: async () => ({ status: "denied", canAskAgain: false, granted: false }),
+    requestCameraPermissionsAsync: async () => ({ status: "denied", canAskAgain: true, granted: false }),
+  }, noop);
+  assert.deepEqual(await denied.check(), { status: "denied", canAskAgain: false });
+  assert.deepEqual(await requestCamera(denied), { status: "denied", canAskAgain: true });
+  const restricted = createExpoCameraPermission({
+    getCameraPermissionsAsync: async () => ({ status: "restricted", canAskAgain: false, granted: false }),
+    requestCameraPermissionsAsync: async () => ({ status: "restricted", canAskAgain: false, granted: false }),
+  }, noop);
+  assert.deepEqual(await requestCamera(restricted), { status: "restricted", canAskAgain: false });
+  const broken = createExpoCameraPermission({
+    getCameraPermissionsAsync: async () => { throw new Error("boom"); },
+    requestCameraPermissionsAsync: async () => { throw new Error("boom"); },
+  }, noop);
+  assert.deepEqual(await requestCamera(broken), { status: "denied", canAskAgain: true });
   assert.deepEqual(await requestCamera(createReplayCameraPermission("granted")), { status: "granted", canAskAgain: false });
   assert.equal(parsePermission("restricted"), "restricted");
   assert.equal(parsePermission("bogus"), undefined);
+
+  const cfg = JSON.parse(readFileSync("apps/mobile/app.json", "utf8")).expo;
+  assert.ok(cfg.ios?.infoPlist?.NSCameraUsageDescription, "iOS camera usage description declared");
+  assert.ok(cfg.android?.permissions?.includes("android.permission.CAMERA"), "Android CAMERA permission declared");
 });
 
 test("no-camera board filters out camera Rifts and submits a pending non-camera proof instead of unearned approval", async () => {
@@ -63,6 +74,7 @@ test("no-camera board filters out camera Rifts and submits a pending non-camera 
   assert.equal(board[0].proofKind, "camera");
   assert.deepEqual(boardRifts(board, true).map((r) => r.id), ["rift-floor"]);
   assert.equal(selectRift(board, { noCamera: true })?.id, "rift-floor");
+  assert.equal(selectRift(board, { riftId: "rift-sink" })?.id, "rift-sink");
 
   const home = await loadScreen("Home", provider, lens, noCameraTarget.params);
   assert.equal(home.kind, "ready");
