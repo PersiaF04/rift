@@ -4,33 +4,32 @@ export const STATS: readonly Stat[] = ['discipline', 'focus', 'order', 'knowledg
 
 export type Stats = Record<Stat, number>;
 
+export type StatMapping = { readonly primary: Stat; readonly secondary: Stat };
+
 export type StatEvent =
   | { kind: 'task'; taskType: TaskType; effort: Effort }
   | { kind: 'rest'; days?: number };
 
-// TUNABLE PLACEHOLDERS: balance review owns these numbers. Base stat gain at effort 1; multiplied by effort.
-export const STAT_WEIGHTS: Record<TaskType, Readonly<Partial<Record<Stat, number>>>> = {
-  chore: { order: 2, discipline: 1 },
-  study: { knowledge: 2, focus: 1 },
-  workout: { vitality: 2, discipline: 1 },
-  reading: { knowledge: 2, focus: 1 },
-  coding: { focus: 2, knowledge: 1 },
+// E4.R3 (docs/prd/progression.md): primary stat gets +effort, secondary stat gets +1.
+export const STAT_MAPPINGS: Record<TaskType, StatMapping> = {
+  chore: { primary: 'order', secondary: 'discipline' },
+  study: { primary: 'discipline', secondary: 'knowledge' },
+  workout: { primary: 'vitality', secondary: 'discipline' },
+  reading: { primary: 'knowledge', secondary: 'focus' },
+  coding: { primary: 'focus', secondary: 'knowledge' },
 };
 
 export function emptyStats(): Stats {
   return { discipline: 0, focus: 0, order: 0, knowledge: 0, vitality: 0 };
 }
 
-/** Stat delta for clearing a task of the given kind and effort. */
+/** Stat delta for clearing a task: +effort to primary stat, +1 to secondary stat. */
 export function statsForTask(taskType: TaskType, effort: Effort): Stats {
-  const w = STAT_WEIGHTS[taskType];
-  return {
-    discipline: (w.discipline ?? 0) * effort,
-    focus: (w.focus ?? 0) * effort,
-    order: (w.order ?? 0) * effort,
-    knowledge: (w.knowledge ?? 0) * effort,
-    vitality: (w.vitality ?? 0) * effort,
-  };
+  const { primary, secondary } = STAT_MAPPINGS[taskType];
+  const delta = emptyStats();
+  delta[primary] += effort;
+  delta[secondary] += 1;
+  return delta;
 }
 
 /** Adds stat deltas (never negative) without mutating the input. */

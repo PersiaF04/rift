@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   STATS,
-  STAT_WEIGHTS,
+  STAT_MAPPINGS,
   XP_TABLE,
   emptyStats,
   statsForTask,
@@ -14,6 +15,9 @@ import {
 
 const taskTypes = Object.keys(XP_TABLE);
 const efforts = [1, 2, 3];
+const progressionFixture = JSON.parse(
+  readFileSync(new URL('../../packages/rules/fixtures/progression.json', import.meta.url), 'utf8'),
+);
 
 // Deterministic PRNG (mulberry32) so property tests are reproducible.
 function makeRng(seed) {
@@ -26,22 +30,32 @@ function makeRng(seed) {
   };
 }
 
-test('every task kind maps to at least one stat, and every stat is reachable', () => {
-  assert.deepEqual(Object.keys(STAT_WEIGHTS).sort(), [...taskTypes].sort());
+test('every task kind maps to primary (+effort) and secondary (+1) stats matching E4 spec fixtures', () => {
+  assert.deepEqual(Object.keys(STAT_MAPPINGS).sort(), [...taskTypes].sort());
   const reached = new Set();
   for (const kind of taskTypes) {
-    const mapped = STATS.filter((s) => (STAT_WEIGHTS[kind][s] ?? 0) > 0);
-    assert.ok(mapped.length > 0, `${kind} maps to no stats`);
-    for (const stat of mapped) {
-      reached.add(stat);
-      const [e1, e2, e3] = efforts.map((e) => statsForTask(kind, e)[stat]);
-      assert.ok(e1 > 0 && e1 < e2 && e2 < e3, `${kind}.${stat} should rise with effort`);
-    }
-    for (const stat of STATS) {
-      if (!mapped.includes(stat)) assert.equal(statsForTask(kind, 3)[stat], 0);
+    const { primary, secondary } = STAT_MAPPINGS[kind];
+    assert.notEqual(primary, secondary, `${kind} primary and secondary must differ`);
+    assert.equal(primary, progressionFixture.statMappings[kind].primary.toLowerCase());
+    assert.equal(secondary, progressionFixture.statMappings[kind].secondary.toLowerCase());
+    reached.add(primary);
+    reached.add(secondary);
+    for (const effort of efforts) {
+      const delta = statsForTask(kind, effort);
+      assert.equal(delta[primary], effort);
+      assert.equal(delta[secondary], 1);
+      for (const stat of STATS) {
+        if (stat !== primary && stat !== secondary) assert.equal(delta[stat], 0);
+      }
     }
   }
   assert.deepEqual([...reached].sort(), [...STATS].sort());
+  for (const ex of progressionFixture.examples.awards) {
+    const delta = statsForTask(ex.taskType, ex.effort);
+    for (const [name, expected] of Object.entries(ex.expectedStats)) {
+      assert.equal(delta[name.toLowerCase()], expected);
+    }
+  }
 });
 
 test('applyStatDelta ignores negatives, fills omitted keys, and does not mutate input', () => {

@@ -8,6 +8,7 @@ The full product, beyond the first playable in `BRIEF.md`. `BRIEF.md` stays the 
 | [epics-core.md](epics-core.md) | E1–E10: onboarding to social, the game itself |
 | [epics-platform.md](epics-platform.md) | E11–E20: billing, web, privacy, design system, platform, quality, launch |
 | [screens.md](screens.md) | Every screen with its primary action and its empty, loading, error and offline states |
+| [ai-costs.md](ai-costs.md) | AI cost ceiling accounting, atomic reservation, rate limits and outage fallbacks per journey |
 
 ## Vision
 
