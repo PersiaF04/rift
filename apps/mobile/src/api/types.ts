@@ -41,12 +41,16 @@ export type Verdict =
   | { proofId: string; status: 'approved'; xpAwarded: number; rankUp?: Rank }
   | { proofId: string; status: 'rejected'; reason: string; appealable: true; appealId?: string }; // appealId: an appeal is already open
 
+export type StatusHistoryItem = { id: string; title: string; detail: string; at: string };
+
 export type PlayerStatus = {
   rank: Rank;
   xp: number;
   xpToNextRank: number;
   stats: Record<Stat, number>;
   trialEligible: boolean;
+  openTrial?: boolean;
+  history?: StatusHistoryItem[];
 };
 
 export type Member = { id: string; name: string };
