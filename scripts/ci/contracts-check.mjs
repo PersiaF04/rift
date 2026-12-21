@@ -33,7 +33,9 @@ function splitTopLevel(src, sep = ",") {
     if (ch === '"' || ch === "'" || ch === "`") { quote = ch; continue; }
     if ("({[".includes(ch)) depth++;
     else if (")}]".includes(ch)) depth--;
-    else if (depth === 0 && ch === sep) { parts.push(src.slice(start, i).trim()); start = i + 1; }
+    else if (depth === 0 && (ch === sep || (sep === ";" && ch === "\n" && !/=\s*$/.test(src.slice(start, i)) && /^(?:export|const|type|interface|function)\b/.test(src.slice(i + 1).trimStart())))) {
+      const part = src.slice(start, i).trim(); if (part) parts.push(part); start = i + 1;
+    }
   }
   const tail = src.slice(start).trim();
   return tail ? [...parts, tail] : parts;
@@ -45,7 +47,7 @@ export function extractDeclarations(files) {
     for (const stmt of splitTopLevel(stripComments(raw), ";")) {
       const m = /^(export\s+)?(const|type|interface|function)\s+(\w+)\b([\s\S]*)$/.exec(stmt);
       const re = !m && /^export\s+\*\s+from\s+["']([^"']+)["']$/.exec(stmt);
-      const named = !m && !re && /^export\s+(?:type\s+)?\{([\s\S]*)\}(?:\s+from\s+["']([^"']+)["'])?$/.exec(stmt);
+      const named = !m && !re && /^export\s+(?:type\s+)?\{([^}]*)\}(?:\s+from\s+["']([^"']+)["'])?$/.exec(stmt);
       if (m) map.set(`${file}:${m[1] ? "" : "internal:"}${m[3]}`, norm(`${m[2]} ${m[3]}${m[4]}`));
       else if (re) map.set(`${file}:*:${re[1]}`, norm(stmt));
       else if (named) for (const s of splitTopLevel(named[1])) map.set(`${file}:export:${norm(s)}`, `${norm(s)}:${named[2] ?? ""}`);
