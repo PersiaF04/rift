@@ -5,11 +5,11 @@ import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { createPgDb } from '../../services/api/src/db/pg.ts';
 import {
-  createPgProofIntake, createFakeVerifier, createMemoryRateLimiter, issueNonce, submitProof,
+  createPgProofIntake, createFakeVerifier, createMemoryRateLimiter, issueNonce, submitProof, pruneNonces, NonceLimitError,
 } from '../../services/api/src/modules/proof/index.ts';
 import { DB_URL, skip } from './helper.mjs';
 
-const SQL = readFileSync(new URL('../../services/api/db/proof.sql', import.meta.url), 'utf8');
+const SQL = ['proof.sql', 'proof_nonces.sql', 'proof_frames.sql'].map((f) => readFileSync(new URL(`../../services/api/db/${f}`, import.meta.url), 'utf8')).join('\n');
 
 async function harness(t) {
   const schema = `t_${randomBytes(6).toString('hex')}`;
@@ -30,7 +30,9 @@ async function harness(t) {
   };
   const count = async (table) => Number((await pg.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n);
   const usedAt = async (v) => (await pg.query('SELECT used_at FROM nonces WHERE value = $1', [v])).rows[0].used_at;
-  return { deps, isolations, count, usedAt, nonce: () => issueNonce(deps.nonces, 'p1', 'r1') };
+  // `isolations` records intake txs only: nonce issue runs READ COMMITTED under a per-player lock (asserted below).
+  const nonce = async () => { const n = await issueNonce(deps.nonces, 'p1', 'r1'); isolations.length = 0; return n; };
+  return { deps, isolations, count, usedAt, nonce };
 }
 
 const req = (nonce) => ({
@@ -76,4 +78,19 @@ test('a replayed nonce on a new key after commit is rejected and writes nothing'
   assert.equal((await submitProof(h.deps, 'p1', 'key-1', req(n.value))).ok, true);
   assert.deepEqual(await submitProof(h.deps, 'p1', 'key-2', req(n.value)), { ok: false, error: { kind: 'nonce_invalid' } });
   assert.deepEqual([await h.count('proofs'), await h.count('jobs'), await h.count('outbox')], [1, 1, 1]);
+});
+
+test('concurrent nonce issues never exceed the per-player cap, and prune deletes only expired rows', { skip }, async (t) => {
+  const h = await harness(t);
+  const deps = { ...h.deps.nonces, maxActive: 3 };
+  const r = await Promise.allSettled(Array.from({ length: 8 }, () => issueNonce(deps, 'p1', 'r1')));
+  assert.equal(r.filter((x) => x.status === 'fulfilled').length, 3);
+  assert.ok(r.filter((x) => x.status === 'rejected').every((x) => x.reason instanceof NonceLimitError && x.reason.retryAfterSeconds > 0));
+  assert.equal(await h.count('nonces'), 3);
+  assert.ok(h.isolations.length === 8 && h.isolations.every((i) => i === 'READ COMMITTED'), String(h.isolations));
+  const others = await Promise.all(Array.from({ length: 8 }, (_, i) => issueNonce(deps, `other-${i}`, 'r1')));
+  assert.equal(others.length, 8, 'different players never conflict');
+  assert.equal(await pruneNonces({ store: deps.store, now: () => Date.now() }), 0);
+  assert.equal(await pruneNonces({ store: deps.store, now: () => Date.now() + 10 * 60_000 }), 11);
+  assert.equal(await h.count('nonces'), 0);
 });
