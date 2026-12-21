@@ -68,11 +68,14 @@ jobs:
           apps_json="$(flyctl apps list --org personal --json)"
           echo "$apps_json" | grep -Eq "\"Name\"[[:space:]]*:[[:space:]]*\"$app\"" || flyctl apps create "$app" --org personal
           flyctl secrets set --app "$app" --stage DATABASE_URL="$DATABASE_URL" REDIS_URL="$REDIS_URL"
+          # Free org machine slots before deploy: the single-service staging apps
+          # are consolidated in-process, so their leftover machines must go first
+          # or the deploy hits Fly's machine limit mid-run.
+          node scripts/ci/cleanup-empty-fly-apps.mjs || echo "legacy app cleanup skipped"
           flyctl deploy --config services/api/fly.toml --dockerfile Dockerfile --build-target api --primary-region lhr --ha=false --remote-only
           curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "https://$app.fly.dev/readyz" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8'));const m=d.modules||{};if(d.status!=='ready'||m.api!=='ready'||m.notifier!=='ready'||m.realtime!=='ready')process.exit(1)"
           flyctl checks list --app "$app" --json | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8'));const c=Array.isArray(d)?d:Object.values(d).flat();if(!c.length||c.some(x=>(x.status??x.Status)!=='passing'))process.exit(1)"
           echo "api_url=https://$app.fly.dev" >> "$GITHUB_OUTPUT"
-          node scripts/ci/cleanup-empty-fly-apps.mjs || echo "legacy app cleanup skipped"
   smoke:
     needs: [check-secrets, deploy]
     if: needs.check-secrets.outputs.ready == 'true'
