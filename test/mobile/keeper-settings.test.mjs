@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-import { createMemoryStorage, formatHour, isQuietHour, saveKeeperSettings, stepHour, syncKeeperSettings, toneCopy, validateQuietHours } from "../../apps/mobile/src/keeper/settings.ts";
+import { createMemoryStorage, formatHour, isQuietHour, keyValueSettingsStorage, saveKeeperSettings, stepHour, syncKeeperSettings, toneCopy, validateQuietHours } from "../../apps/mobile/src/keeper/settings.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
 
 const replay = (scenario) => createReplayProvider({ scenario, sleep: async () => {} });
@@ -39,4 +39,21 @@ test("offline saves persist locally and sync with the original idempotency key w
   assert.deepEqual(seenKeys, [key]);
   assert.equal((await online.getKeeperSettings()).value.tone, "encouraging");
   assert.equal((await saveKeeperSettings({ tone: "strict", quietHours: { enabled: true, startHour: 9, endHour: 9 } }, online, storage, randomUUID())).ok, false);
+});
+
+test("a restart with a fresh provider and fresh storage adapter keeps the confirmed save", async () => {
+  const disk = new Map(), kv = { getItem: async (k) => disk.get(k) ?? null, setItem: async (k, v) => void disk.set(k, v) };
+  const next = { tone: "encouraging", quietHours: { enabled: false, startHour: 22, endHour: 7 } };
+  assert.equal((await saveKeeperSettings(next, replay("normal"), keyValueSettingsStorage(kv), randomUUID())).synced, true);
+  const reopened = await syncKeeperSettings(replay("normal"), keyValueSettingsStorage(kv));
+  assert.equal(reopened.ok && reopened.settings.tone, "encouraging");
+  assert.equal(reopened.settings.quietHours.enabled, false);
+});
+
+test("a newer server copy still wins over an older local snapshot", async () => {
+  const storage = createMemoryStorage(), stale = { tone: "encouraging", quietHours: { enabled: false, startHour: 22, endHour: 7 }, updatedAt: "2026-01-01T00:00:00Z" };
+  await storage.set(JSON.stringify({ settings: stale }));
+  const res = await syncKeeperSettings(replay("normal"), storage);
+  assert.equal(res.ok && res.settings.tone, "strict");
+  assert.equal(JSON.parse(await storage.get()).settings.tone, "strict");
 });
