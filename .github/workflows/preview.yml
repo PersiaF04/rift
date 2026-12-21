@@ -11,7 +11,7 @@
 name: Preview
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, closed]
 permissions:
   contents: read
 concurrency:
@@ -20,7 +20,7 @@ concurrency:
 jobs:
   web-preview:
     # Fork PRs get a read-only token, so they cannot push to gh-pages or comment.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     continue-on-error: true
@@ -59,3 +59,28 @@ jobs:
           script: |
             const { upsertPreviewComment } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/preview-comment.mjs`);
             await upsertPreviewComment({ github, context });
+  cleanup-preview:
+    if: github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      contents: write
+      pages: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Remove pr-${{ github.event.pull_request.number }} from gh-pages
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          node -e "import('./scripts/ci/preview-cleanup.mjs').then((m) => console.log(JSON.stringify(m.removePreviewDir({ number: process.env.PR_NUMBER }))))"
+      - name: Mark the preview comment as closed
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { markPreviewClosed } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/preview-comment.mjs`);
+            await markPreviewClosed({ github, context });
