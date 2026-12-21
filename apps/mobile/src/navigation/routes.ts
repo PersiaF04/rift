@@ -9,7 +9,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger';
 
 export type Route = {
   id: `S${number}`;
@@ -63,6 +63,11 @@ export const routes: readonly Route[] = [
     copy: { empty: { title: 'No invite yet', body: 'Ask a housemate to send you their link.' }, loading: 'Checking the invite' } },
   { id: 'S16', name: 'SpotCheck', title: 'Spot-check', primary: { label: 'Confirm', next: 'Household' },
     copy: { empty: { title: 'Nothing to check', body: 'When a housemate clears a Rift, it shows here for you to confirm.' }, loading: 'Loading spot-checks' } },
+  { id: 'S18', name: 'Ledger', title: 'Weekly Ledger', primary: { label: 'Share' },
+    copy: { empty: { title: 'Your first Ledger arrives Sunday', body: 'Preview: cleared Rifts, house wins and rank moments become panels as you play.' },
+      loading: 'Revealing panels',
+      error: { title: 'Generation pending', body: 'Your weekly Ledger is still being assembled. Try again shortly.', action: 'Try again' },
+      offline: { title: 'Generation pending', body: 'Your Ledger loads when you are back online.' } } },
   { id: 'S20', name: 'Friends', title: 'Friends', primary: { label: 'Challenge to a duel' },
     copy: { empty: { title: 'Invite friends', body: 'Share your handle or link. Household and friends boards appear once someone joins.' },
       loading: 'Loading friends and boards', offline: { title: "You're offline", body: 'Showing your saved friends and weekly board.' } } },
