@@ -17,9 +17,9 @@ Tests run deterministically against `ReplayProvider` with injected speech ports 
 ## Accessibility & layout checks
 
 - `VoiceBar` uses kit `Button` and `Text` only; passes `test/mobile/a11y-audit.test.mjs` (≥44pt touch targets, Dynamic Type scaling, WCAG AA contrast, border-weight + text state signal rather than colour alone).
-- Web preview checked at small phone (375×667) and large phone (430×932) viewports.
 
 ## Device checks pending
 
+- Small (375×667) and large (430×932) phone visual layout check in browser preview: pending interactive UI test.
 - Real-microphone recognition accuracy in a noisy kitchen/commute (iOS Speech / Android SpeechRecognizer): not run, CI has no hardware mic.
 - Physical-device VoiceOver (iOS) and TalkBack (Android) announcement timing for `VoiceBar` live captions: not run in CI.

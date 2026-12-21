@@ -45,7 +45,7 @@ const browserSpeechIn = (): SpeechInPort => {
 };
 
 const browserSpeechOut = (): SpeechOutPort => {
-  const g = globalThis as { speechSynthesis?: { speak(u: unknown): void; cancel(): void }; SpeechSynthesisUtterance?: new (t: string) => { onend?: () => void; onerror?: () => void } };
+  const g = globalThis as unknown as { speechSynthesis?: { speak(u: unknown): void; cancel(): void }; SpeechSynthesisUtterance?: new (t: string) => { onend?: () => void; onerror?: () => void } };
   if (!g.speechSynthesis || !g.SpeechSynthesisUtterance) return silentSpeechOut;
   const synth = g.speechSynthesis, Utterance = g.SpeechSynthesisUtterance;
   let done: (() => void) | undefined;
@@ -83,6 +83,21 @@ export function VoiceBar({ route, onPrimary, speechIn, speechOut }: Props) {
     void s.runHandsBusy();
   };
 
+  const listenCommand = async () => {
+    setSnap((s) => ({ ...s, phase: 'listening', captions: [...s.captions, `Listening for "${cue ?? 'command'}"...`] }));
+    const res = await getIn().listen();
+    if (!res.ok) {
+      const line = listenErrorLine(res.error);
+      setSnap((s) => ({ ...s, phase: res.error === 'offline' ? 'offline' : 'error', error: line, captions: [...s.captions, line] }));
+      return;
+    }
+    const cmd = parseVoiceCommand(res.transcript, route);
+    if (cmd.kind === 'primary') { setSnap((s) => ({ ...s, phase: 'idle', captions: [...s.captions, `Running "${cmd.label}".`] })); onPrimary?.(); return; }
+    if (cmd.kind === 'recall' || (cmd.kind === 'hands_busy' && cmd.on)) { toggleHandsBusy(); return; }
+    const line = cmd.kind === 'unknown' ? cmd.hint : `Heard "${res.transcript}".`;
+    setSnap((s) => ({ ...s, phase: 'idle', captions: [...s.captions, line] }));
+  };
+
   return (
     <View style={[styles.box, {
       backgroundColor: color.surface, borderColor: snap.handsBusy ? color.action : color.border,
@@ -97,8 +112,8 @@ export function VoiceBar({ route, onPrimary, speechIn, speechOut }: Props) {
           hint="Starts or stops the spoken Rift and Recall loop with live captions"
           onPress={toggleHandsBusy} />
         {cue && onPrimary ? (
-          <Button variant="secondary" label={`Say "${cue}"`}
-            hint="Runs this screen's primary voice command" onPress={onPrimary} />
+          <Button variant="secondary" label={`Voice command ("${cue}")`}
+            hint="Listens for this screen's spoken primary action" onPress={() => { void listenCommand(); }} />
         ) : null}
       </View>
     </View>

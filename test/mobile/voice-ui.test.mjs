@@ -13,6 +13,8 @@ test("VoiceBar is mounted on gameplay screens with live captions and hands-busy 
   assert.match(voiceBar, /Hands-busy voice: On/);
   assert.match(voiceBar, /Hands-busy Recall/);
   assert.match(voiceBar, /voicePhrasesFor\(route\)/);
+  assert.match(voiceBar, /parseVoiceCommand\(res\.transcript, route\)/);
+  assert.match(voiceBar, /u\.onend = finish/);
 });
 
 test("hands-busy usability record covers every required voice scenario and honest pending checks", () => {
