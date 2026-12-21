@@ -27,18 +27,23 @@ function useConsent() {
   return { mounted, consent, apply };
 }
 
+const SAVE_ERR = 'Could not save cookie choice; browser storage is unavailable.';
+
 export function CookieBanner() {
   const pathname = usePathname();
   const { mounted, consent, apply } = useConsent();
+  const [error, setError] = useState('');
   if (!mounted || pathname === '/legal/cookies' || !shouldShowBanner(consent)) return null;
+  const pick = (next: CookieConsent) => { if (!apply(next)) setError(SAVE_ERR); };
   return (
     <aside className="banner" role="region" aria-label="Cookie choices">
       <p className="banner-copy"><strong>Cookies on RIFT.</strong> Optional analytics cookies are off by default. Necessary cookies keep sign-in and this choice working.</p>
       <div className="actions">
-        <button type="button" className="btn btn-primary" onClick={() => apply(declineAll())}>Decline optional</button>
-        <button type="button" className="btn" onClick={() => apply(acceptAll())}>Accept analytics</button>
+        <button type="button" className="btn btn-primary" onClick={() => pick(declineAll())}>Decline optional</button>
+        <button type="button" className="btn" onClick={() => pick(acceptAll())}>Accept analytics</button>
         <Link href="/legal/cookies" className="nav-link">Manage choices</Link>
       </div>
+      {error ? <p className="muted status" role="status" aria-live="polite">{error}</p> : null}
     </aside>
   );
 }
@@ -50,7 +55,7 @@ export function CookieChoices() {
   useEffect(() => { setAnalytics(analyticsAllowed(consent)); }, [consent]);
   const commit = (next: CookieConsent) => {
     const ok = apply(next);
-    setStatus(ok ? (next.analytics ? 'Saved: optional analytics enabled.' : 'Saved: optional analytics declined.') : 'Could not save cookie choice; browser storage is unavailable.');
+    setStatus(ok ? (next.analytics ? 'Saved: optional analytics enabled.' : 'Saved: optional analytics declined.') : SAVE_ERR);
   };
   return (
     <section className="card" aria-label="Update cookie choices">
