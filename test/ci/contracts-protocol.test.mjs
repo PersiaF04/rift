@@ -14,6 +14,7 @@ test("PR template includes the contracts consumer-ok checklist", () => {
 test("CI runs contract compatibility check and contract tests with full history", () => {
   const ci = readFileSync(".github/workflows/ci.yml", "utf8");
   assert.match(ci, /fetch-depth:\s*0/);
+  assert.match(ci, /CONTRACTS_BASE_REF:.*pull_request\.base\.sha.*github\.event\.before/);
   assert.match(ci, /npm run check:contracts/);
   assert.match(ci, /npm run test:contracts/);
   const pkg = JSON.parse(readFileSync("package.json", "utf8"));
