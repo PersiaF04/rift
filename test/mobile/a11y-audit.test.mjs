@@ -28,7 +28,7 @@ const each = (fn) => Object.entries(files).flatMap(([file, code]) => tags(code).
 
 test("every screen and the gallery are in the audit", () => {
   for (const f of ["screens/WelcomeScreen.tsx", "screens/TutorialScreen.tsx", "screens/StubScreen.tsx",
-    "screens/HouseholdScreen.tsx", "ui/gallery.tsx", "states/StateView.tsx", "system-window/SystemWindow.tsx"]) src(f);
+    "screens/HouseholdScreen.tsx", "screens/LedgerScreen.tsx", "ui/gallery.tsx", "states/StateView.tsx", "system-window/SystemWindow.tsx"]) src(f);
 });
 
 test("every interactive element has a screen-reader label (and a role when it's not a kit control)", () => {

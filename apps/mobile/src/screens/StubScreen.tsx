@@ -13,6 +13,7 @@ import { RankMark } from '../ui/RankMark.tsx';
 import { StatRow } from '../ui/StatRow.tsx';
 import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
+import { VoiceBar } from '../voice/VoiceBar.tsx';
 import { useScreen } from './useScreen.ts';
 
 type Props = NativeStackScreenProps<ParamList, RouteName> & { children?: ReactNode };
@@ -64,6 +65,9 @@ export function StubScreen({ navigation, route: nav, children }: Props) {
       {screen.primary && state.kind === 'ready' ? (
         <PrimaryButton label={screen.primary.label} disabled={!next}
           onPress={() => next && navigation.push(next.name, next.params)} />
+      ) : null}
+      {state.kind === 'ready' ? (
+        <VoiceBar route={nav.name} onPrimary={next ? () => navigation.push(next.name, next.params) : undefined} />
       ) : null}
     </ScrollView>
   );

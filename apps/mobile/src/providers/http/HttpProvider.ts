@@ -1,44 +1,44 @@
-import type { ApiResult, IdempotencyKey } from '../../api/types.ts';
+import type { AccountSession, ApiResult, AuthResult, IdempotencyKey } from '../../api/types.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
 
-export type HttpProviderOptions = {
-  baseUrl: string | undefined;
-  fetch?: typeof globalThis.fetch;
-  traceparent?: () => string;
-};
+export type HttpProviderOptions = { baseUrl: string | undefined; fetch?: typeof globalThis.fetch; traceparent?: () => string };
 
 export function parseApiBaseUrl(raw: string | undefined, envName = 'EXPO_PUBLIC_API_URL'): string {
   const trimmed = raw?.trim();
   if (!trimmed) throw new Error(`${envName} is required when RIFT_PROVIDERS=http (set RIFT_PROVIDERS=replay for tests or offline)`);
   let parsed: URL;
   try { parsed = new URL(trimmed); } catch { throw new Error(`Invalid ${envName}: "${trimmed}"`); }
-  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    throw new Error(`Invalid ${envName} protocol "${parsed.protocol}"; expected http: or https:`);
-  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error(`Invalid ${envName} protocol "${parsed.protocol}"; expected http: or https:`);
   return trimmed.replace(/\/+$/, '');
 }
 
+const INVALID_STATUS = new Set([400, 409, 422]);
+async function parseError(res: Response): Promise<ApiResult<never>> {
+  if (res.status === 404) return { ok: false, error: { kind: 'not_found' } };
+  if (res.status === 429) return { ok: false, error: { kind: 'rate_limited', retryAfterSeconds: Math.max(1, Number(res.headers.get('retry-after')) || 60) } };
+  if (INVALID_STATUS.has(res.status)) {
+    const data = await res.json().catch(() => null) as { message?: string; error?: string } | null;
+    return { ok: false, error: { kind: 'invalid', message: data?.message ?? data?.error ?? res.statusText } };
+  }
+  return { ok: false, error: { kind: 'unavailable' } };
+}
+function buildHeaders(opts: { body?: unknown; key?: IdempotencyKey } | undefined, traceparent?: () => string): Record<string, string> {
+  const headers: Record<string, string> = { accept: 'application/json' };
+  if (opts?.body !== undefined) headers['content-type'] = 'application/json';
+  if (opts?.key) headers['idempotency-key'] = opts.key;
+  if (traceparent) headers.traceparent = traceparent();
+  return headers;
+}
 export function createHttpProvider({ baseUrl, fetch: doFetch = globalThis.fetch, traceparent }: HttpProviderOptions): RiftProvider {
   const base = parseApiBaseUrl(baseUrl);
   async function send<T>(method: string, path: string, opts?: { body?: unknown; key?: IdempotencyKey }): Promise<ApiResult<T>> {
-    const headers: Record<string, string> = { accept: 'application/json' };
-    if (opts?.body !== undefined) headers['content-type'] = 'application/json';
-    if (opts?.key) headers['idempotency-key'] = opts.key;
-    if (traceparent) headers.traceparent = traceparent();
     let res: Response;
-    try {
-      res = await doFetch(`${base}${path}`, { method, headers, body: opts?.body !== undefined ? JSON.stringify(opts.body) : undefined });
-    } catch {
-      return { ok: false, error: { kind: 'offline' } };
-    }
-    if (res.ok) return { ok: true, value: (res.status === 204 ? null : await res.json()) as T };
-    if (res.status === 404) return { ok: false, error: { kind: 'not_found' } };
-    if (res.status === 429) return { ok: false, error: { kind: 'rate_limited', retryAfterSeconds: Math.max(1, Number(res.headers.get('retry-after')) || 60) } };
-    if (res.status === 400 || res.status === 409 || res.status === 422) {
-      const data = await res.json().catch(() => null) as { message?: string; error?: string } | null;
-      return { ok: false, error: { kind: 'invalid', message: data?.message ?? data?.error ?? res.statusText } };
-    }
-    return { ok: false, error: { kind: 'unavailable' } };
+    try { res = await doFetch(`${base}${path}`, { method, headers: buildHeaders(opts, traceparent), body: opts?.body !== undefined ? JSON.stringify(opts.body) : undefined }); }
+    catch { return { ok: false, error: { kind: 'offline' } }; }
+    if (!res.ok) return parseError(res);
+    if (res.status === 204) return { ok: true, value: null as T };
+    try { return { ok: true, value: await res.json() as T }; }
+    catch { return { ok: false, error: { kind: 'unavailable' } }; }
   }
   const seg = encodeURIComponent;
   return {
@@ -53,10 +53,26 @@ export function createHttpProvider({ baseUrl, fetch: doFetch = globalThis.fetch,
     auditQueue: () => send('GET', '/v1/audit/queue'),
     getHousehold: () => send('GET', '/v1/household'),
     setChatOptIn: (on, key) => send('PUT', '/v1/household/chat-opt-in', { body: { chatOptIn: on }, key }),
+    getLedger: () => send('GET', '/v1/ledger'),
+    shareLedger: (id, key) => send('POST', `/v1/ledger/${seg(id)}/share`, { key }),
     getProfile: () => send('GET', '/v1/player/profile'),
     saveProfile: (input, key) => send('PUT', '/v1/player/profile', { body: input, key }),
+    getKeeperSettings: () => send('GET', '/v1/keeper/settings'),
+    saveKeeperSettings: (settings, key) => send('PUT', '/v1/keeper/settings', { body: settings, key }),
+    getSocial: () => send('GET', '/v1/social'),
+    challengeDuel: (opponentId, key) => send('POST', '/v1/duels', { body: { opponentId }, key }),
     getInbox: () => send('GET', '/v1/notifications/inbox'),
     getNotificationSettings: () => send('GET', '/v1/notifications/settings'),
     saveNotificationSettings: (settings, key) => send('PUT', '/v1/notifications/settings', { body: settings, key }),
+    getAccount: () => send('GET', '/v1/account'),
+    async authenticate(req, key): Promise<AuthResult> {
+      const res = await send<AccountSession>('POST', '/v1/auth/session', { body: req, key });
+      if (res.ok) return res;
+      const kind = res.error.kind === 'offline' ? 'network' : res.error.kind === 'invalid' ? 'account_exists' : 'unavailable';
+      return { ok: false, error: { kind, provider: req.provider } };
+    },
+    getPrivacySummary: () => send('GET', '/v1/privacy/summary'),
+    exportData: (key) => send('POST', '/v1/privacy/export', { key }),
+    deleteAccount: (key) => send('POST', '/v1/privacy/delete', { key }),
   };
 }

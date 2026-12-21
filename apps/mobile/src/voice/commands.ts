@@ -31,6 +31,10 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   SpotCheck: ['approve', 'yes'],
   Friends: ['start duel', 'challenge friend', 'duel'],
   ProfileSetup: ['save', 'save my profile'],
+  Settings: ['toggle sound', 'mute', 'unmute'],
+  Privacy: ['export', 'export my data'],
+  KeeperSettings: ['save', 'save settings'],
+  Ledger: ['share ledger', 'share my ledger'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
@@ -47,6 +51,7 @@ const globalRules: readonly [RegExp, () => VoiceCommand][] = [
   [/^(status|my rank|my stats)$/, () => ({ kind: 'navigate', target: 'Status' })],
   [/^(household|my house|rota)$/, () => ({ kind: 'navigate', target: 'Household' })],
   [/^(friends|leaderboard|duels)$/, () => ({ kind: 'navigate', target: 'Friends' })],
+  [/^(settings|preferences|sound settings)$/, () => ({ kind: 'navigate', target: 'Settings' })],
 ];
 
 export function normalizeUtterance(text: string): string {
@@ -123,6 +128,10 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   SpotCheck: ['confirm', 'looks done'],
   Friends: ['challenge to a duel', 'start duel', 'challenge friend'],
   ProfileSetup: ['save profile', 'save my profile'],
+  Settings: ['system sounds', 'toggle sound', 'mute'],
+  Privacy: ['privacy', 'open privacy', 'my data'],
+  KeeperSettings: ['save', 'save settings', 'save keeper settings'],
+  Ledger: ['share the ledger', 'share my ledger'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {
