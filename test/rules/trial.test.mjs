@@ -25,6 +25,7 @@ test('evaluateTrial: open until all approved, passed when all approved, expired 
   assert.equal(evaluateTrial(mk(['approved', 'pending']), 1000, 999), 'open');
   assert.equal(evaluateTrial(mk(['approved', 'pending']), 1000, 1000), 'expired');
   assert.equal(evaluateTrial(mk(['approved', 'approved']), 1000, 999), 'passed');
+  assert.equal(evaluateTrial(mk(['approved', 'approved']), 1000, 1000), 'expired');
   assert.equal(evaluateTrial([], 1000, 500), 'open');
   assert.equal(evaluateTrial([], 1000, 1000), 'expired');
 });

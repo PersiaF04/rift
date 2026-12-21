@@ -42,8 +42,8 @@ export const trialSetFor = (targetRank: TargetRank): readonly TrialTaskSpec[] =>
 
 /** Server-decided pass rule: every task in the mixed set must be approved before expiry. */
 export function evaluateTrial(tasks: readonly TrialTaskState[], expiresAt: number, now: number): TrialStatus {
-  if (tasks.length > 0 && tasks.every((t) => t.status === 'approved')) return 'passed';
-  return now >= expiresAt ? 'expired' : 'open';
+  if (now >= expiresAt) return 'expired';
+  return tasks.length > 0 && tasks.every((t) => t.status === 'approved') ? 'passed' : 'open';
 }
 
 /** Promotes a player one rank step on a passed trial; ignores skips, demotions or S cap. */
