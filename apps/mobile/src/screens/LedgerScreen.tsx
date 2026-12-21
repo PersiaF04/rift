@@ -60,7 +60,8 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
   const biggest = biggestMomentIndex(panels);
   const view = shareView(share);
   const sendUrl = async (url: string) => {
-    try { await Share.share(sharePayload(url)); setShareHint(undefined); } catch {
+    try { await Share.share(sharePayload(url)); setShareHint(undefined); } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
       const clip = (globalThis as { navigator?: { clipboard?: { writeText?: (t: string) => Promise<void> } } }).navigator?.clipboard;
       if (clip?.writeText) await clip.writeText(url).then(() => setShareHint('Link copied.'), () => setShareHint('Select the link above to copy.'));
       else setShareHint('Select the link above to copy.');
