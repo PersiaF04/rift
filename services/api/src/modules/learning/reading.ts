@@ -17,6 +17,7 @@ export interface ReadingStore {
   getBook(playerId: string, bookId: string): Promise<Book | null>;
   listChapters(playerId: string, bookId: string): Promise<Chapter[]>;
   beginRecall(input: { playerId: string; bookId: string; chapterNumber: number; chapterTitle?: string; chapterId: string; recallId: string; idempotencyKey: string }): Promise<BeginRecallResult>;
+  abortPendingRecall(playerId: string, recallId: string): Promise<void>;
   settleRecall(input: { playerId: string; recallId: string; outcome: RecallOutcome; xp: number; now: string; idempotencyKey: string }): Promise<ChapterSettlement | null>;
 }
 
@@ -49,11 +50,13 @@ export async function startChapterRecall(
   if (res.status !== 'started' && res.status !== 'deduplicated') return { status: res.status };
   const recallId = res.chapter.recallId!;
   if (res.status === 'started') {
-    await deps.recallQueue.enqueue({
-      recallId, playerId: input.playerId, bookId: book.id, bookTitle: book.title,
-      chapterNumber: input.chapterNumber, ...(input.chapterTitle ? { chapterTitle: input.chapterTitle } : {}),
-      questionCount: 2, idempotencyKey: input.idempotencyKey,
-    });
+    try {
+      await deps.recallQueue.enqueue({
+        recallId, playerId: input.playerId, bookId: book.id, bookTitle: book.title,
+        chapterNumber: input.chapterNumber, ...(input.chapterTitle ? { chapterTitle: input.chapterTitle } : {}),
+        questionCount: 2, idempotencyKey: input.idempotencyKey,
+      });
+    } catch (err) { await deps.store.abortPendingRecall(input.playerId, recallId); throw err; }
   }
   return { status: 'enqueued', recallId };
 }
@@ -70,7 +73,7 @@ export async function settleChapterRecall(
 
 export function createMemoryReadingStore(): ReadingStore {
   const books = new Map<string, Book>(), chapters = new Map<string, Chapter>();
-  const byRecall = new Map<string, string>(), startKeys = new Map<string, string>(), payouts = new Set<string>();
+  const byRecall = new Map<string, string>(), startKeys = new Map<string, string>(), recallKeys = new Map<string, string>(), payouts = new Set<string>();
   const key = (bookId: string, n: number) => `${bookId}:${n}`;
   return {
     async insertBook(book) { books.set(book.id, { ...book }); },
@@ -90,8 +93,14 @@ export function createMemoryReadingStore(): ReadingStore {
         chapterNumber: input.chapterNumber, ...(input.chapterTitle ? { title: input.chapterTitle } : {}),
         status: 'recall_pending', recallId: input.recallId, paidAt: null,
       };
-      chapters.set(k, ch); byRecall.set(input.recallId, k); startKeys.set(sk, k);
+      chapters.set(k, ch); byRecall.set(input.recallId, k); startKeys.set(sk, k); recallKeys.set(input.recallId, sk);
       return { status: 'started', chapter: { ...ch } };
+    },
+    async abortPendingRecall(playerId, recallId) {
+      const k = byRecall.get(recallId), ch = k ? chapters.get(k) : undefined;
+      if (!k || !ch || ch.playerId !== playerId || ch.status !== 'recall_pending' || ch.recallId !== recallId) return;
+      ch.status = 'unread'; ch.recallId = null; byRecall.delete(recallId);
+      const sk = recallKeys.get(recallId); if (sk) { startKeys.delete(sk); recallKeys.delete(recallId); }
     },
     async settleRecall(input) {
       const k = byRecall.get(input.recallId), ch = k ? chapters.get(k) : undefined;

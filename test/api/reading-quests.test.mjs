@@ -63,3 +63,14 @@ test('vendor outage stays pending without rejection; failed Recall allows retry 
   assert.equal(s2.status, 'enqueued');
   assert.deepEqual(await settleChapterRecall(deps, { playerId: 'p1', recallId: s2.recallId, outcome: 'passed', effort: 3, idempotencyKey: 'p3' }), { status: 'paid', recallId: s2.recallId, xp: xpFor('reading', 3) });
 });
+
+test('failed enqueue releases pending chapter so retry can enqueue cleanly', async () => {
+  const { deps, jobs } = mk();
+  const book = await addBook(deps, { playerId: 'p1', title: 'DDIA', totalChapters: 5 });
+  let fail = true;
+  deps.recallQueue = { async enqueue(job) { if (fail) { fail = false; throw new Error('queue down'); } jobs.push(job); } };
+  await assert.rejects(() => startChapterRecall(deps, { playerId: 'p1', bookId: book.id, chapterNumber: 1, idempotencyKey: 's1' }));
+  const retried = await startChapterRecall(deps, { playerId: 'p1', bookId: book.id, chapterNumber: 1, idempotencyKey: 's1' });
+  assert.equal(retried.status, 'enqueued');
+  assert.equal(jobs.length, 1);
+});
