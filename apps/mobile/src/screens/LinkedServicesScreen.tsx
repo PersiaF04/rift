@@ -38,11 +38,13 @@ export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<Para
   const act = async (kind: 'connect' | 'disconnect', id: ServiceId) => {
     const slot = `${kind}:${id}`;
     const key = (keys.current[slot] ??= newKey());
+    const wasReady = state.kind === 'ready';
     if (kind === 'connect') patch(id, (s) => ({ ...s, status: 'connecting' }));
     const res = await (kind === 'connect' ? port.connect(id, key) : port.disconnect(id, key));
-    if (!res.ok) return state.kind === 'ready' ? patch(id, (s) => ({ ...s, status: 'auth_failed' })) : setState(toLinkedState(res));
+    if (!res.ok) return wasReady ? patch(id, (s) => ({ ...s, status: 'auth_failed' })) : setState(toLinkedState(res));
     delete keys.current[slot];
-    setState((prev) => (prev.kind === 'ready' ? { kind: 'ready', data: prev.data.map((s) => (s.id === id ? res.value : s)) } : { kind: 'ready', data: [res.value] }));
+    if (wasReady) return patch(id, () => res.value);
+    setState(toLinkedState(await port.list()));
   };
 
   const target = state.kind === 'ready' ? primaryTarget(state.data) : null;
