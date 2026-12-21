@@ -54,5 +54,6 @@ export function scoreProof(p: ProofInput): ProofResult {
   return result('approved', PROOF_CONFIG.fullMultiplier, 'camera_verified');
 }
 
-/** XP actually paid: rounded down, so a multiplier never mints XP. */
-export const payXp = (base: number, r: ProofResult): number => Math.floor(base * r.multiplier);
+/** XP actually paid: zero until approved, rounded down so a multiplier never mints XP. */
+export const payXp = (base: number, r: ProofResult): number =>
+  r.verdict === 'approved' ? Math.floor(base * r.multiplier) : 0;

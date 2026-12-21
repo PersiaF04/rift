@@ -54,9 +54,10 @@ test('camera pays full XP only when the gate passed for the task type', () => {
   assert.deepEqual(seen, ['study']);
 });
 
-test('payXp rounds down', () => {
+test('payXp pays zero until approved and rounds down', () => {
   assert.equal(payXp(25, run({})), 25);
-  assert.equal(payXp(25, run({ gate: closed })), 15);
-  assert.equal(payXp(11, run({ gate: closed })), 6);
+  assert.equal(payXp(25, run({ gate: closed })), 0);
+  assert.equal(payXp(25, run({ gate: closed, witness: true })), 15);
+  assert.equal(payXp(11, run({ gate: closed, witness: true })), 6);
   assert.equal(payXp(50, run({ model: 'error' })), 0);
 });
