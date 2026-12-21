@@ -1,8 +1,9 @@
 // Client view of the RIFT API, named after the PRD (epics E2–E4, screens S1–S11).
-// `packages/contracts` (Claude's lane) is the source of truth once it lands on main;
-// this file then becomes re-exports from it, and the app keeps importing from here.
+// Shared wire primitives and schemas live in `@rift/contracts` (see `./contracts.ts`).
 
-export type Rank = 'E' | 'D' | 'C' | 'B' | 'A' | 'S';
+import type { Rank } from '@rift/contracts';
+
+export type { Rank };
 export type Stat = 'discipline' | 'focus' | 'order' | 'knowledge' | 'vitality';
 export type Surface = 'desk' | 'sink' | 'floor' | 'bed' | 'shelf';
 export type ProofKind = 'camera' | 'linked_service' | 'housemate' | 'recall';
