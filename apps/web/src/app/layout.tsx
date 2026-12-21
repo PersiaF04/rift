@@ -6,8 +6,8 @@ import { LEGAL_DOCS } from '../legal/pages.ts';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'RIFT — Legal and Privacy',
-  description: 'Terms, privacy notice, cookie choices and data inventory for RIFT.',
+  title: 'RIFT — Account, Legal and Privacy',
+  description: 'Manage your RIFT account, subscription, terms, privacy notice, cookie choices and data rights.',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
