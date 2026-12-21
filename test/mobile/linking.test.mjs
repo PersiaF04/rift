@@ -29,8 +29,8 @@ test("the first playable loop runs from Lens to Home and back to a Rift", () => 
   assert.equal(at, "RiftWindow");
 });
 
-test("Rank Trial has no destination until its issue lands", () => {
-  assert.equal(destination("Status", undefined), undefined);
+test("Status links into Rank Trial (S11 → S12)", () => {
+  assert.deepEqual(destination("Status", undefined), { name: "RankTrial", params: undefined });
 });
 
 test("a /welcome?page=2 link parses page as a number so onboarding resumes there", () => {
