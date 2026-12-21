@@ -41,6 +41,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: staging
+    outputs:
+      api_url: ${{ steps.deploy.outputs.api_url }}
     env:
       FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -49,7 +51,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@master
-      - name: Ensure Fly apps exist (personal org), sync secrets, deploy to lhr, and verify health
+      - id: deploy
+        name: Ensure Fly apps exist (personal org), sync secrets, deploy to lhr, and verify health
         run: |
           set -euo pipefail
           apps_json="$(flyctl apps list --org personal --json)"
@@ -67,3 +70,10 @@ jobs:
           for svc in api workers notifier realtime; do
             flyctl checks list --app "rift-staging-$svc" --json | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8'));const c=Array.isArray(d)?d:Object.values(d).flat();if(!c.length||c.some(x=>(x.status??x.Status)!=='passing'))process.exit(1)"
           done
+          echo "api_url=https://rift-staging-api.fly.dev" >> "$GITHUB_OUTPUT"
+  smoke:
+    needs: [check-secrets, deploy]
+    if: needs.check-secrets.outputs.ready == 'true'
+    uses: ./.github/workflows/staging-smoke.yml
+    with:
+      staging_url: ${{ needs.deploy.outputs.api_url }}
