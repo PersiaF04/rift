@@ -17,12 +17,13 @@ import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
 
 const newKey = createKeyFactory(randomUUID);
+const defaultPort = createReplayLinkedServices();
 
 // S28: connect, status and disconnect for each linked service, with auth failed and revoked states.
 export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
   const { color } = useTheme();
   const preview = previewLinkedState(nav.params?.state);
-  const port = useMemo(() => createReplayLinkedServices(), [nav.params?.state]);
+  const port = useMemo(() => (nav.params?.state ? createReplayLinkedServices() : defaultPort), [nav.params?.state]);
   const [state, setState] = useState<ScreenState<LinkedService[]>>(preview ?? { kind: 'loading' });
   const keys = useRef<Partial<Record<string, IdempotencyKey>>>({});
   const patch = (id: ServiceId, fn: (s: LinkedService) => LinkedService) =>
