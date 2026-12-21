@@ -42,6 +42,8 @@ jobs:
         env:
           CI: 1
           EXPO_BASE_URL: /${{ github.event.repository.name }}
+      - name: Add 404.html SPA fallback
+        run: node scripts/ci/prepare-spa-fallback.mjs apps/mobile/dist --root
       - uses: actions/upload-artifact@v4
         with:
           name: web-preview-main
@@ -113,6 +115,9 @@ jobs:
         env:
           CI: 1
           EXPO_BASE_URL: /${{ github.event.repository.name }}/pr-${{ github.event.pull_request.number }}
+      - name: Add 404.html SPA fallback
+        if: steps.throttle.outputs.allow == 'true'
+        run: node scripts/ci/prepare-spa-fallback.mjs apps/mobile/dist
       - uses: actions/upload-artifact@v4
         if: steps.throttle.outputs.allow == 'true'
         with:
