@@ -1,6 +1,7 @@
 import type { ApiError, ApiResult, Household } from '../api/types.ts';
 import { tutorialRiftId } from '../flow/onboardingSteps.ts';
-import { claimConflict, days, rotaWeek } from '../house/rota.ts';
+import { claimConflict, rotaWeek } from '../house/rota.ts';
+import { formatDate, formatWeekday, t } from '../i18n/index.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import { gate } from '../lens/gates.ts';
@@ -14,7 +15,7 @@ type Loader = (p: RiftProvider, lens: LensDevice) => Promise<ApiResult<Loaded | 
 
 const house = async (p: RiftProvider, f: (h: Household) => Loaded | null) => map(await p.getHousehold(), (h) => (h ? f(h) : null));
 const conflictLine = (h: Household, c = claimConflict(rotaWeek(h.members, h.chores, h.claims), h.me)) =>
-  c ? [`${c.first.name} claimed it first: ${days[c.day]}, ${c.chore}. Pick another day.`] : [];
+  c ? [t('load.conflict', { name: c.first.name, day: formatWeekday(c.day), chore: c.chore })] : [];
 
 const map = <T>(r: ApiResult<T>, f: (v: T) => Loaded | null): ApiResult<Loaded | null> =>
   r.ok ? { ok: true, value: f(r.value) } : r;
@@ -24,7 +25,7 @@ export async function readTutorialRift(online: RiftProvider, phone: RiftProvider
   const first = await online.getRift(tutorialRiftId);
   const offline = !first.ok && first.error.kind === 'offline';
   return map(offline ? await phone.getRift(tutorialRiftId) : first, (r) =>
-    ({ lines: [`${r.title}, about ${r.xpPreview} XP`, ...(offline ? [copyFor('Tutorial').offline.body] : [])] }));
+    ({ lines: [t('load.riftPreview', { title: r.title, xp: r.xpPreview }), ...(offline ? [copyFor('Tutorial').offline.body] : [])] }));
 }
 
 // What each stub screen reads from the provider; `null` means a designed empty state.
@@ -34,30 +35,31 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     const [device, scan] = await Promise.all([lens.readDevice(), lens.capture().then((f) => redact(f, lens.detect))]).catch(() => []);
     if (!device || !scan) return { ok: false, error: { kind: 'unavailable' } };
     const { mode, reasons } = gate(device);
-    return { ok: true, value: scan.surface ? { lines: [`A ${scan.surface} is in view`,
-      scan.redacted.length ? `Hidden on this phone: ${scan.redacted.map((r) => r.kind).join(', ')}` : 'Nothing private in view',
-      mode === 'ar' ? 'Lens view' : `Flat view: ${reasons.join(', ')}`] } : null };
+    return { ok: true, value: scan.surface ? { lines: [t('load.lensSurface', { surface: scan.surface }),
+      scan.redacted.length ? t('load.lensRedacted', { kinds: scan.redacted.map((r) => r.kind).join(', ') }) : t('load.lensClean'),
+      mode === 'ar' ? t('load.lensAr') : t('load.lensFlat', { reasons: reasons.join(', ') })] } : null };
   },
   Home: async (p) => map(await p.getQuestBoard(), (b) =>
-    b.rifts.length ? { lines: b.rifts.map((r) => `${r.title}, about ${r.xpPreview} XP${r.sample ? ', sample' : ''}`) } : null),
+    b.rifts.length ? { lines: b.rifts.map((r) => t(r.sample ? 'load.riftPreviewSample' : 'load.riftPreview', { title: r.title, xp: r.xpPreview })) } : null),
   RiftWindow: async (p) => map(await p.getQuestBoard(), (b) =>
-    b.rifts[0] ? { lines: [b.rifts[0].title, `Effort ${b.rifts[0].effort} of 3`, `About ${b.rifts[0].xpPreview} XP`] } : null),
+    b.rifts[0] ? { lines: [b.rifts[0].title, t('load.effort', { effort: b.rifts[0].effort, max: 3 }), t('load.aboutXp', { xp: b.rifts[0].xpPreview })] } : null),
   Result: async (p) => map(await p.getVerdict(resultProofId), (v) => ({ lines: verdictLines(v) })),
   Tutorial: (p) => readTutorialRift(p),
   Status: async (p) => map(await p.getStatus(), (s) => s.xp === 0 ? null : {
-    lines: [`Rank ${s.rank}`, `${s.xp} XP, ${s.xpToNextRank} to the next rank`, ...Object.entries(s.stats).map(([k, v]) => `${k[0].toUpperCase()}${k.slice(1)} ${v}`)],
+    lines: [t('load.rank', { rank: s.rank }), t('load.xpProgress', { xp: s.xp, remaining: s.xpToNextRank }),
+      ...Object.entries(s.stats).map(([k, v]) => t('load.stat', { name: `${k[0].toUpperCase()}${k.slice(1)}`, value: v }))],
   }),
   Household: (p) => house(p, (h) => h.members.length < 2 ? null : {
-    lines: [h.name, h.members.map((m) => (m.id === h.me ? `${m.name} (you)` : m.name)).join(', '), ...conflictLine(h)] }),
+    lines: [h.name, h.members.map((m) => (m.id === h.me ? t('load.memberYou', { name: m.name }) : m.name)).join(', '), ...conflictLine(h)] }),
   RotaWeek: (p) => house(p, (h) => {
     const week = rotaWeek(h.members, h.chores, h.claims);
-    return week.length ? { lines: [...week.map((s) => `${days[s.day]}: ${s.chore}, ${s.member.name}`), ...conflictLine(h)] } : null;
+    return week.length ? { lines: [...week.map((s) => t('load.rotaSlot', { day: formatWeekday(s.day), chore: s.chore, member: s.member.name })), ...conflictLine(h)] } : null;
   }),
   Invite: (p) => house(p, (h) => ({ lines: h.invite.expired
-    ? ['This invite has expired.', 'Ask for a new link.']
-    : [`Invite code ${h.invite.code}`, 'QR code: placeholder, scanning is not built yet', `Expires ${h.invite.expiresAt.slice(0, 10)}`] })),
+    ? [t('load.inviteExpired'), t('load.inviteAskNew')]
+    : [t('load.inviteCode', { code: h.invite.code }), t('load.inviteQr'), t('load.inviteExpires', { date: formatDate(h.invite.expiresAt) })] })),
   SpotCheck: (p) => house(p, (h) => h.spotChecks.length ? { lines: h.spotChecks.map((c) =>
-    c.confirmedBy ? `${c.chore} by ${c.by}: already confirmed by ${c.confirmedBy}` : `${c.chore} by ${c.by}: confirm or question`) } : null),
+    c.confirmedBy ? t('load.spotConfirmed', { chore: c.chore, by: c.by, confirmedBy: c.confirmedBy }) : t('load.spotPending', { chore: c.chore, by: c.by })) } : null),
 };
 
 export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {
