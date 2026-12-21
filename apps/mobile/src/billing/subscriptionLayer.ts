@@ -1,5 +1,5 @@
 import type { IdempotencyKey } from '../api/types.ts';
-import type { BillingRecord, BillingResult, Entitlement, EntitlementClient, StoreAdapter, StoreProduct } from './types.ts';
+import type { BillingRecord, BillingResult, Entitlement, EntitlementClient, StoreAdapter, StoreProduct, StoreReceipt } from './types.ts';
 
 type Options = { store: StoreAdapter; entitlements: EntitlementClient; newKey: () => IdempotencyKey; now?: () => string };
 
@@ -21,6 +21,8 @@ export interface SubscriptionLayer {
 // and cancellations never double-apply.
 export function createSubscriptionLayer({ store, entitlements, newKey, now = () => new Date().toISOString() }: Options): SubscriptionLayer {
   const log: BillingRecord[] = [];
+  const pendingReceipts = new Map<IdempotencyKey, StoreReceipt>();
+  const completedPurchases = new Map<IdempotencyKey, BillingResult<Entitlement>>();
   const record = (action: BillingRecord['action'], idempotencyKey: IdempotencyKey, receiptCount: number, entitlementStatus: Entitlement['status']) =>
     log.push({ action, store: store.store, environment: store.environment, at: now(), idempotencyKey, receiptCount, entitlementStatus });
 
@@ -33,10 +35,19 @@ export function createSubscriptionLayer({ store, entitlements, newKey, now = () 
       return { ok: true, value: { products: products.value, entitlement: entitlement.value } };
     },
     async purchase(productId, key = newKey()) {
-      const bought = await store.purchase(productId);
-      if (!bought.ok) return bought;
-      const synced = await entitlements.syncPurchase(bought.value, key);
+      const done = completedPurchases.get(key);
+      if (done) return done;
+      let receipt = pendingReceipts.get(key);
+      if (!receipt) {
+        const bought = await store.purchase(productId);
+        if (!bought.ok) return bought;
+        receipt = bought.value;
+        pendingReceipts.set(key, receipt);
+      }
+      const synced = await entitlements.syncPurchase(receipt, key);
       if (!synced.ok) return synced;
+      pendingReceipts.delete(key);
+      completedPurchases.set(key, synced);
       record('purchase', key, 1, synced.value.status);
       return synced;
     },

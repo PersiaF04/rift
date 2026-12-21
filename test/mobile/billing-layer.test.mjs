@@ -56,6 +56,8 @@ test("retried purchase, restore and cancel reuse the client idempotency key with
   const first = await layer.purchase("rift.pro.monthly", k);
   const second = await layer.purchase("rift.pro.monthly", k);
   assert.deepEqual(second, first);
+  assert.equal((await store.restore()).value.length, 1);
+  assert.equal(layer.records().length, 1);
 });
 
 test("empty restore, user cancel, offline and unavailable states never grant entitlements", async () => {
