@@ -66,6 +66,7 @@ jobs:
     continue-on-error: true
     permissions:
       contents: write
+      pages: write
       pull-requests: write
     steps:
       - uses: actions/checkout@v4

@@ -19,13 +19,11 @@ export function previewBody({ url, pagesEnabled, runUrl, sha }) {
   ].join('\n');
 }
 
-export function closedPreviewBody({ number, sha }) {
-  return [
-    MARKER,
-    `**Web preview removed** (PR #${number} closed, commit ${sha.slice(0, 7)})`,
-    '',
-    `The \`pr-${number}/\` preview directory has been cleaned up from \`gh-pages\`. Reopen the PR to publish a fresh preview.`,
-  ].join('\n');
+export function closedPreviewBody({ number, sha, pagesRebuildRequested = false }) {
+  const detail = pagesRebuildRequested
+    ? `The \`pr-${number}/\` preview directory was removed from \`gh-pages\` and a GitHub Pages rebuild was requested.`
+    : `The \`pr-${number}/\` preview directory was removed from \`gh-pages\` (GitHub Pages is not enabled).`;
+  return [MARKER, `**Web preview removed** (PR #${number} closed, commit ${sha.slice(0, 7)})`, '', `${detail} Reopen the PR to publish a fresh preview.`].join('\n');
 }
 
 async function isPagesEnabled(github, owner, repo) {
@@ -55,12 +53,23 @@ export async function upsertPreviewComment({ github, context }) {
   return body;
 }
 
+async function requestPagesBuild(github, owner, repo) {
+  try {
+    await github.rest.repos.requestPagesBuild({ owner, repo });
+    return true;
+  } catch (error) {
+    if (error.status === 404) return false;
+    throw error;
+  }
+}
+
 export async function markPreviewClosed({ github, context }) {
   const { owner, repo } = context.repo;
   const { number, head } = context.payload.pull_request;
+  const pagesRebuildRequested = await requestPagesBuild(github, owner, repo);
   const existing = await findPreviewComment(github, owner, repo, number);
   if (!existing) return null;
-  const body = closedPreviewBody({ number, sha: head.sha });
+  const body = closedPreviewBody({ number, sha: head.sha, pagesRebuildRequested });
   await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
   return body;
 }

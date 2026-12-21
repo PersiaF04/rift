@@ -18,8 +18,9 @@ const context = {
 
 function fakeGithub({ comments = [], pages = true } = {}) {
   const calls = [];
+  const checkPages = async () => { if (pages !== true) throw Object.assign(new Error("x"), { status: pages }); };
   const rest = {
-    repos: { getPages: async () => { if (pages !== true) throw Object.assign(new Error("x"), { status: pages }); } },
+    repos: { getPages: checkPages, requestPagesBuild: async () => { await checkPages(); calls.push(["pagesBuild"]); } },
     issues: {
       listComments: "listComments",
       createComment: async (args) => calls.push(["create", args]),
@@ -84,18 +85,16 @@ test("a marker in someone else's comment is ignored, so the bot posts its own", 
   assert.equal(github.calls[0][0], "create");
 });
 
-test("closing a PR updates the existing bot preview comment", async () => {
+test("closing a PR requests a Pages rebuild and updates the bot comment", async () => {
   const github = fakeGithub({ comments: [{ id: 9, body: `${MARKER}\nold`, user: { login: "github-actions[bot]" } }] });
   const body = await markPreviewClosed({ github, context });
-  assert.equal(body, closedPreviewBody({ number: 7, sha: "abcdef1234567" }));
-  assert.match(body, /pr-7\//);
-  assert.match(body, /removed/);
-  assert.deepEqual(github.calls.map(([kind, args]) => [kind, args.comment_id]), [["update", 9]]);
+  assert.equal(body, closedPreviewBody({ number: 7, sha: "abcdef1234567", pagesRebuildRequested: true }));
+  assert.match(body, /rebuild was requested/);
+  assert.deepEqual(github.calls.map(([kind, args]) => (args ? [kind, args.comment_id] : [kind])), [["pagesBuild"], ["update", 9]]);
 });
 
-test("closing a PR with no bot preview comment does not create one", async () => {
-  const github = fakeGithub({ comments: [{ id: 3, body: `${MARKER} quoted`, user: { login: "someone" } }] });
-  const body = await markPreviewClosed({ github, context });
-  assert.equal(body, null);
+test("closing a PR with Pages off and no bot comment no-ops without creating one", async () => {
+  const github = fakeGithub({ pages: 404, comments: [{ id: 3, body: `${MARKER} quoted`, user: { login: "someone" } }] });
+  assert.equal(await markPreviewClosed({ github, context }), null);
   assert.equal(github.calls.length, 0);
 });
