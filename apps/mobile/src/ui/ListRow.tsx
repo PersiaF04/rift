@@ -26,10 +26,14 @@ export function ListRow({ title, subtitle, trailing, trailingLabel, status = 're
 
   const body = (
     <View style={styles.main}>
-      <View style={styles.copy}>
+      <View
+        accessible={!view.interactive}
+        accessibilityRole={view.interactive ? undefined : view.role}
+        accessibilityLabel={view.interactive ? undefined : view.label}
+        style={styles.copy}
+      >
         {view.statusText ? (
-          <View accessible accessibilityRole={view.role} accessibilityLabel={view.statusText}
-            style={[styles.status, { borderColor }]}>
+          <View style={[styles.status, { borderColor }]}>
             <Text variant="caption">{view.statusText}</Text>
           </View>
         ) : null}
@@ -54,7 +58,7 @@ export function ListRow({ title, subtitle, trailing, trailingLabel, status = 're
       </Pressable>
     );
   }
-  return <View accessible accessibilityRole={view.role} accessibilityLabel={view.label} style={frame}>{body}</View>;
+  return <View style={frame}>{body}</View>;
 }
 
 const styles = StyleSheet.create({
