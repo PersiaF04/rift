@@ -180,7 +180,11 @@ flowchart TB
   subgraph g_api["<b>Game API</b><br/>[Container: TypeScript modular monolith]"]
     e_rules["<b>Game rules package</b><br/><i>[Component: TypeScript (pure, no<br/>I/O)]</i><br/>XP, ranks, proof scoring and fair<br/>rotation#59; shared by the app<br/>(previews) and the server (the<br/>authority)."]
   end
+  e_mobile["<b>Mobile app</b><br/><i>[Container: React Native, Expo,<br/>TypeScript, native modules]</i><br/>The Lens (camera), on-device scene<br/>check and redaction, Rifts,<br/>proofs, the rota, ranks and the<br/>system windows."]
+  e_mobile -->|"previews rewards with<br/><i>[TypeScript import]</i>"| e_rules
+  classDef container fill:#438DD5,stroke:#2E6295,color:#FFFFFF
   classDef component fill:#85BBF0,stroke:#5D82A8,color:#0B2540
+  class e_mobile container
   class e_rules component
   style g_api fill:#FFFFFF,stroke:#444444,stroke-dasharray:6 4,color:#222222
 ```
