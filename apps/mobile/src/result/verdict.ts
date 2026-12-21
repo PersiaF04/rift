@@ -9,14 +9,27 @@ export function resolveProofId(proofId?: unknown): string {
 }
 export const nextAfterVerdict = (v: Verdict): RouteName => (v.status === 'approved' && v.rankUp ? 'RankUp' : 'Home');
 
-const eta = (s: number) => (s < 60 ? `${Math.ceil(s)} seconds` : Math.ceil(s / 60) === 1 ? '1 minute' : `${Math.ceil(s / 60)} minutes`);
+const eta = (s: number) => {
+  if (s < 60) return Math.ceil(s) === 1 ? '1 second' : `${Math.ceil(s)} seconds`;
+  const m = Math.ceil(s / 60);
+  return m === 1 ? '1 minute' : `${m} minutes`;
+};
+
+const hasEstimate = (s: number | undefined): s is number => typeof s === 'number' && Number.isFinite(s) && s > 0;
+
+// S7 copy: show an ETA only when the server returns one, never a fixed wait.
+export function judgingLoading(v?: Verdict): string {
+  return v?.status === 'pending_verification' && hasEstimate(v.estimateSeconds)
+    ? `The Keeper is checking, about ${eta(v.estimateSeconds)}`
+    : 'The Keeper is checking';
+}
 
 // S8 read plainly. A rejection is an outcome with Appeal beside it, never an error state;
 // a pending proof shows only the server's estimate, never a fixed wait.
 export function verdictLines(v: Verdict): string[] {
   if (v.status === 'approved') return [`Approved, ${v.xpAwarded} XP`, ...(v.rankUp ? [`Rank ${v.rankUp} reached`] : [])];
   if (v.status === 'rejected') return [`Rejected: ${v.reason}`];
-  return ['Pending verification', v.estimateSeconds ? `The server expects a verdict in about ${eta(v.estimateSeconds)}` : 'Your proof is safe. XP lands once it is checked.'];
+  return ['Pending verification', hasEstimate(v.estimateSeconds) ? `The server expects a verdict in about ${eta(v.estimateSeconds)}` : 'Your proof is safe. XP lands once it is checked.'];
 }
 
 export type Appeal =
