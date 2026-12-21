@@ -1,6 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScrollView, StyleSheet } from 'react-native';
 
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -33,7 +34,7 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
       ) : (
         <>
           <StateView state={state} copy={copyFor(nav.name)} onAction={retry} />
-          {state.kind === 'offline' ? <Button label="Play the tutorial Rift" onPress={skip} /> : null}
+          {state.kind === 'offline' ? <Button label={t('welcome.offlinePlay')} onPress={skip} /> : null}
         </>
       )}
     </ScrollView>

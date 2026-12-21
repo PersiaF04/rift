@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { nextTutorialStep, tutorial, tutorialComplete } from '../flow/onboardingSteps.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor } from '../navigation/routes.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -29,7 +30,7 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {state.kind !== 'ready' ? <StateView state={state} copy={copy} onAction={retry} /> : (
         <SystemWindow key={index} visible kicker={step.kicker} title={step.title}>
-          <Text variant="caption" muted>{`Tutorial ${index + 1} of ${tutorial.length}: ${state.data.lines[0]}`}</Text>
+          <Text variant="caption" muted>{t('tutorial.progress', { n: index + 1, m: tutorial.length, line: state.data.lines[0] })}</Text>
           <Text>{step.body}</Text>
           {state.data.lines.slice(1).map((line) => <Text key={line} variant="caption" muted>{line}</Text>)}
           <Button label={step.action} onPress={() => (next === undefined

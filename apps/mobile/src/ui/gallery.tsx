@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import type { Rank } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import { copyFor } from '../navigation/routes.ts';
 import { StateView } from '../states/StateView.tsx';
 import { SystemWindow } from '../system-window/SystemWindow.tsx';
@@ -25,23 +26,23 @@ export function GalleryScreen() {
     <ThemeOverride value={{ scheme, textScale: large ? 1.5 : 1 }}>
       <ScrollView style={{ backgroundColor: colors[scheme].ground }} contentContainerStyle={styles.content}>
         <View style={styles.row}>
-          <Button variant="secondary" label={scheme === 'dark' ? 'Light theme' : 'Dark theme'} onPress={() => setScheme(scheme === 'dark' ? 'light' : 'dark')} />
-          <Button variant="secondary" label={large ? 'Default type' : 'Large type'} onPress={() => setLarge(!large)} />
+          <Button variant="secondary" label={t(scheme === 'dark' ? 'gallery.lightTheme' : 'gallery.darkTheme')} onPress={() => setScheme(scheme === 'dark' ? 'light' : 'dark')} />
+          <Button variant="secondary" label={t(large ? 'gallery.defaultType' : 'gallery.largeType')} onPress={() => setLarge(!large)} />
         </View>
-        <Section title="Text">{(['display', 'title', 'body', 'label', 'caption'] as const).map((v) => <Text key={v} variant={v}>{v}</Text>)}</Section>
-        <Section title="Button">
-          <Button label="Primary" onPress={none} /><Button label="Secondary" variant="secondary" onPress={none} />
-          <Button label="Disabled" disabled onPress={none} />
+        <Section title={t('gallery.text')}>{(['display', 'title', 'body', 'label', 'caption'] as const).map((v) => <Text key={v} variant={v}>{v}</Text>)}</Section>
+        <Section title={t('gallery.button')}>
+          <Button label={t('gallery.primary')} onPress={none} /><Button label={t('gallery.secondary')} variant="secondary" onPress={none} />
+          <Button label={t('gallery.disabled')} disabled onPress={none} />
         </Section>
-        <Section title="Rank badge"><View style={styles.row}>{ranks.map((r) => <RankBadge key={r} rank={r} />)}</View></Section>
-        <Section title="Stat bar">
-          <StatBar name="Order" value={12} max={20} /><StatBar name="Focus" max={20} />
-          <StatBar name="Vitality" max={20} status="loading" /><StatBar name="Knowledge" max={20} status="error" />
+        <Section title={t('gallery.rankBadge')}><View style={styles.row}>{ranks.map((r) => <RankBadge key={r} rank={r} />)}</View></Section>
+        <Section title={t('gallery.statBar')}>
+          <StatBar name={t('stat.order')} value={12} max={20} /><StatBar name={t('stat.focus')} max={20} />
+          <StatBar name={t('stat.vitality')} max={20} status="loading" /><StatBar name={t('stat.knowledge')} max={20} status="error" />
         </Section>
-        <Section title="System window (follows the OS reduced-motion setting)">
-          <SystemWindow visible modal={false} title="A Rift has opened" kicker="You have been assigned"><Text>Clear the desk.</Text></SystemWindow>
+        <Section title={t('gallery.systemWindow')}>
+          <SystemWindow visible modal={false} title={t('route.RiftWindow.title')} kicker={t('tutorial.1.kicker')}><Text>{t('gallery.specimenBody')}</Text></SystemWindow>
         </Section>
-        <Section title="States">{states.map((state) => <StateView key={state.kind} state={state} copy={copy} onAction={none} />)}</Section>
+        <Section title={t('gallery.states')}>{states.map((state) => <StateView key={state.kind} state={state} copy={copy} onAction={none} />)}</Section>
       </ScrollView>
     </ThemeOverride>
   );

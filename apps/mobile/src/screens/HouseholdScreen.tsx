@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 
 import { createKeyFactory } from '../api/idempotency.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import type { RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -12,9 +13,8 @@ import { Text } from '../ui/Text.tsx';
 import { StubScreen } from './StubScreen.tsx';
 
 const newKey = createKeyFactory(randomUUID);
-const label = 'The Keeper posts in the house chat';
-const notes = { failed: "That didn't save. Try again.",
-  on: 'On. Posting starts once your house chat is linked. Never proof photos.', off: 'Off. Nothing is posted.' };
+const label = t('household.chatLabel');
+const notes = { failed: t('household.chatFailed'), on: t('household.chatOn'), off: t('household.chatOff') };
 
 // S13 plus the house-chat opt-in (E6.R6): off by default, per household, never proof photos.
 export function HouseholdScreen(props: NativeStackScreenProps<ParamList, RouteName>) {
