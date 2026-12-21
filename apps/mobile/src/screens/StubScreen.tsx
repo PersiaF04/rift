@@ -10,6 +10,7 @@ import { space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
+import { VoiceBar } from '../voice/VoiceBar.tsx';
 import { useScreen } from './useScreen.ts';
 
 type Props = NativeStackScreenProps<ParamList, RouteName> & { children?: ReactNode };
@@ -30,6 +31,9 @@ export function StubScreen({ navigation, route: nav, children }: Props) {
         ? state.data.lines.map((line) => <Text key={line}>{line}</Text>)
         : <StateView state={state} copy={copyFor(nav.name)} onAction={retry} />}
       {state.kind === 'ready' ? children : null}
+      {state.kind === 'ready' ? (
+        <VoiceBar routeName={nav.name} onPrimary={next ? () => navigation.push(next.name, next.params) : undefined} />
+      ) : null}
       {screen.primary && state.kind === 'ready' ? (
         <Button label={screen.primary.label} disabled={!next}
           onPress={() => next && navigation.push(next.name, next.params)} />
