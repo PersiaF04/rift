@@ -10,12 +10,16 @@ export type EnergyPattern = 'morning' | 'afternoon' | 'evening' | 'night';
 export type PlayerProfile = { handle: string; rank: Rank; timezone: string; energyPattern: EnergyPattern };
 export type ProfileInput = Omit<PlayerProfile, 'rank'>;
 
+export type Energy = 'low' | 'medium' | 'high'; // same levels as packages/rules
+export type Cadence = 'daily' | 'weekly';
+
 export type IdempotencyKey = string & { readonly __brand: 'IdempotencyKey' };
 
 export type Rift = {
   id: string;
   title: string;
   surface?: Surface;
+  cadence?: Cadence; // the server doesn't send it yet; missing means daily
   effort: 1 | 2 | 3;
   xpPreview: number; // the server decides the award; this is only a preview
   proofKind: ProofKind;
