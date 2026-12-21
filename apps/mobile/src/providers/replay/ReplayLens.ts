@@ -1,3 +1,4 @@
+import type { ArTracker } from '../../lens/anchor.ts';
 import type { LensDevice } from '../../lens/redact.ts';
 
 // FAKE frame source for replay mode, no camera opened: a patterned 64×48 test card, one recorded face on a desk.
@@ -11,3 +12,7 @@ export function createReplayLens(overrides: Partial<LensDevice> = {}): LensDevic
     ...overrides,
   };
 }
+
+export const createReplayTracker = (): ArTracker => ({
+  locate: async (surface) => ({ id: `replay-plane-${surface}`, surface, pose: { x: 0.08, y: 0.72, z: -1.05, yaw: 0.15 }, screen: { x: 0.54, y: 0.44 }, confidence: 0.91 }),
+});
