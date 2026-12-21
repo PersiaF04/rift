@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useState } from 'react';
@@ -6,7 +7,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { KeeperSettingsInput, KeeperTone } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
-import { defaultSettingsStorage, formatHour, saveKeeperSettings, stepHour, syncKeeperSettings, toneCopy, validateQuietHours } from '../keeper/settings.ts';
+import { formatHour, keyValueSettingsStorage, saveKeeperSettings, stepHour, syncKeeperSettings, toneCopy, validateQuietHours } from '../keeper/settings.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -18,6 +19,8 @@ import { Button } from '../ui/Button.tsx';
 import { SwitchRow } from '../ui/SwitchRow.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
+
+const storage = keyValueSettingsStorage(AsyncStorage);
 
 const newKey = createKeyFactory(randomUUID);
 const tones: readonly KeeperTone[] = ['strict', 'encouraging'];
@@ -32,7 +35,7 @@ export function KeeperSettingsScreen({ route: nav }: NativeStackScreenProps<Para
   const [note, setNote] = useState('');
   const load = useCallback(async () => {
     setState({ kind: 'loading' });
-    const res = await syncKeeperSettings(provider, defaultSettingsStorage);
+    const res = await syncKeeperSettings(provider, storage);
     if (!res.ok) return setState(res.error.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: true });
     setDraft({ tone: res.settings.tone, quietHours: res.settings.quietHours });
     setNote(res.synced ? '' : t('keeper.savedLocal'));
@@ -44,7 +47,7 @@ export function KeeperSettingsScreen({ route: nav }: NativeStackScreenProps<Para
   const save = async () => {
     if (!draft || invalid) return;
     setSaving(true);
-    const res = await saveKeeperSettings(draft, provider, defaultSettingsStorage, newKey());
+    const res = await saveKeeperSettings(draft, provider, storage, newKey());
     setSaving(false);
     setNote(!res.ok ? (res.error.kind === 'invalid' ? res.error.message : t('keeper.saveFailed')) : t(res.synced ? 'keeper.savedSynced' : 'keeper.savedLocal'));
   };

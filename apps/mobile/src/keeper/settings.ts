@@ -20,13 +20,13 @@ export const toneCopy: Record<KeeperTone, { label: string; sample: string }> = {
   encouraging: { label: 'Encouraging', sample: 'A Rift has opened. One small clear and you are moving.' },
 };
 export const createMemoryStorage = (): SettingsStorage => { let v: string | null = null; return { get: async () => v, set: async (n) => { v = n; } }; };
-const webStore = (globalThis as { localStorage?: { getItem(k: string): string | null; setItem(k: string, v: string): void } }).localStorage;
-export const defaultSettingsStorage: SettingsStorage = webStore
-  ? { get: async () => webStore.getItem(STORAGE_KEY), set: async (v) => { webStore.setItem(STORAGE_KEY, v); } } : createMemoryStorage();
+// Durable adapter over any async key-value store (AsyncStorage on native and web), injected by the screen.
+export type KeyValueStore = { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void> };
+export const keyValueSettingsStorage = (kv: KeyValueStore): SettingsStorage => ({ get: () => kv.getItem(STORAGE_KEY), set: (v) => kv.setItem(STORAGE_KEY, v) });
 const readStored = async (s: SettingsStorage): Promise<Stored | null> => { try { const r = await s.get(); return r ? JSON.parse(r) as Stored : null; } catch { return null; } };
 const persist = (s: SettingsStorage, settings: KeeperSettings, pendingKey?: IdempotencyKey) => s.set(JSON.stringify(pendingKey ? { settings, pendingKey } : { settings }));
 
-export async function syncKeeperSettings(provider: RiftProvider, storage = defaultSettingsStorage): Promise<SettingsResult> {
+export async function syncKeeperSettings(provider: RiftProvider, storage: SettingsStorage): Promise<SettingsResult> {
   const cached = await readStored(storage);
   if (cached?.pendingKey) {
     const pushed = await provider.saveKeeperSettings({ tone: cached.settings.tone, quietHours: cached.settings.quietHours }, cached.pendingKey);
@@ -35,6 +35,8 @@ export async function syncKeeperSettings(provider: RiftProvider, storage = defau
     return { ok: true, settings: pushed.value, synced: true };
   }
   const remote = await provider.getKeeperSettings();
+  // Last writer wins: a confirmed local save newer than the server copy (e.g. a fresh replay session) is kept.
+  if (remote.ok && cached && cached.settings.updatedAt > remote.value.updatedAt) return { ok: true, settings: cached.settings, synced: true };
   if (remote.ok) { await persist(storage, remote.value); return { ok: true, settings: remote.value, synced: true }; }
   return cached ? { ok: true, settings: cached.settings, synced: false, error: remote.error } : remote;
 }
