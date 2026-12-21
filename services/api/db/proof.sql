@@ -24,3 +24,22 @@ CREATE TABLE IF NOT EXISTS jobs (
 CREATE TABLE IF NOT EXISTS outbox (
   pos bigserial PRIMARY KEY, topic text NOT NULL, payload jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Award (SERIALIZABLE + SELECT ... FOR UPDATE on proofs): dedupe message_id, unique award per proof.
+CREATE TABLE IF NOT EXISTS processed_messages (
+  message_id text PRIMARY KEY, processed_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS awards (
+  proof_id text PRIMARY KEY REFERENCES proofs(id), player_id text NOT NULL, xp int NOT NULL,
+  source text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS xp_ledger (
+  id bigserial PRIMARY KEY, player_id text NOT NULL, proof_id text NOT NULL UNIQUE REFERENCES proofs(id),
+  xp int NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Appeals: one per proof, idempotent by (player_id, idempotency_key).
+CREATE TABLE IF NOT EXISTS appeals (
+  id text PRIMARY KEY, proof_id text NOT NULL UNIQUE REFERENCES proofs(id), player_id text NOT NULL,
+  idempotency_key text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (player_id, idempotency_key)
+);
