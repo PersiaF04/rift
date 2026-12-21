@@ -1,8 +1,6 @@
 import type { AccountSession, ApiResult, AuthResult, IdempotencyKey } from '../../api/types.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
-
 export type HttpProviderOptions = { baseUrl: string | undefined; fetch?: typeof globalThis.fetch; traceparent?: () => string };
-
 export function parseApiBaseUrl(raw: string | undefined, envName = 'EXPO_PUBLIC_API_URL'): string {
   const trimmed = raw?.trim();
   if (!trimmed) throw new Error(`${envName} is required when RIFT_PROVIDERS=http (set RIFT_PROVIDERS=replay for tests or offline)`);
@@ -55,6 +53,8 @@ export function createHttpProvider({ baseUrl, fetch: doFetch = globalThis.fetch,
     auditQueue: () => send('GET', '/v1/audit/queue'),
     getHousehold: () => send('GET', '/v1/household'),
     setChatOptIn: (on, key) => send('PUT', '/v1/household/chat-opt-in', { body: { chatOptIn: on }, key }),
+    linkHouseChat: (input, key) => send('PUT', '/v1/household/chat-link', { body: input, key }),
+    unlinkHouseChat: (key) => send('DELETE', '/v1/household/chat-link', { key }),
     getLedger: () => send('GET', '/v1/ledger'),
     shareLedger: (id, key) => send('POST', `/v1/ledger/${seg(id)}/share`, { key }),
     getProfile: () => send('GET', '/v1/player/profile'),
