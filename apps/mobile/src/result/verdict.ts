@@ -1,29 +1,32 @@
 import type { ApiError, ApiResult, AppealReceipt, Verdict } from '../api/types.ts';
+import { plural, t } from '../i18n/index.ts';
+import type { RouteName } from '../navigation/routes.ts';
 
-// Until Judging passes the proof id in route params, S8 reads the replay proof.
+// Fallback proof id when Result opens without a proofId param (e.g. direct deep link in replay).
 export const resultProofId = 'proof-replay';
+export function resolveProofId(proofId?: unknown): string {
+  const raw = Array.isArray(proofId) ? proofId[0] : proofId;
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : resultProofId;
+}
+export const nextAfterVerdict = (v: Verdict): RouteName => (v.status === 'approved' && v.rankUp ? 'RankUp' : 'Home');
 
-const eta = (s: number) => {
-  if (s < 60) return Math.ceil(s) === 1 ? '1 second' : `${Math.ceil(s)} seconds`;
-  const m = Math.ceil(s / 60);
-  return m === 1 ? '1 minute' : `${m} minutes`;
-};
+const eta = (s: number) => (s < 60 ? plural('verdict.etaSeconds', Math.ceil(s)) : plural('verdict.etaMinutes', Math.ceil(s / 60)));
 
 const hasEstimate = (s: number | undefined): s is number => typeof s === 'number' && Number.isFinite(s) && s > 0;
 
 // S7 copy: show an ETA only when the server returns one, never a fixed wait.
 export function judgingLoading(v?: Verdict): string {
   return v?.status === 'pending_verification' && hasEstimate(v.estimateSeconds)
-    ? `The Keeper is checking, about ${eta(v.estimateSeconds)}`
-    : 'The Keeper is checking';
+    ? t('verdict.judgingEstimate', { eta: eta(v.estimateSeconds) })
+    : t('verdict.judging');
 }
 
 // S8 read plainly. A rejection is an outcome with Appeal beside it, never an error state;
 // a pending proof shows only the server's estimate, never a fixed wait.
 export function verdictLines(v: Verdict): string[] {
-  if (v.status === 'approved') return [`Approved, ${v.xpAwarded} XP`, ...(v.rankUp ? [`Rank ${v.rankUp} reached`] : [])];
-  if (v.status === 'rejected') return [`Rejected: ${v.reason}`];
-  return ['Pending verification', hasEstimate(v.estimateSeconds) ? `The server expects a verdict in about ${eta(v.estimateSeconds)}` : 'Your proof is safe. XP lands once it is checked.'];
+  if (v.status === 'approved') return [t('verdict.approved', { xp: v.xpAwarded }), ...(v.rankUp ? [t('verdict.rankUp', { rank: v.rankUp })] : [])];
+  if (v.status === 'rejected') return [t('verdict.rejected', { reason: v.reason })];
+  return [t('verdict.pending'), hasEstimate(v.estimateSeconds) ? t('verdict.estimate', { eta: eta(v.estimateSeconds) }) : t('verdict.safe')];
 }
 
 export type Appeal =
@@ -43,13 +46,13 @@ export type AppealView = { title?: string; note?: string; action?: string; busy?
 // S17 in place on S8: one tap sends it; the receipt replaces the button.
 export function appealView(a: Appeal): AppealView {
   switch (a.kind) {
-    case 'ready': return { action: 'Appeal', note: 'One tap asks for a second look.' };
-    case 'sending': return { action: 'Sending appeal', busy: true };
+    case 'ready': return { action: t('appeal.action'), note: t('appeal.readyNote') };
+    case 'sending': return { action: t('appeal.sending'), busy: true };
     case 'failed': return a.error.kind === 'offline'
-      ? { action: 'Send appeal again', note: "You're offline. The appeal didn't send." }
-      : { action: 'Try again', note: "The appeal didn't send. Nothing was lost." };
+      ? { action: t('appeal.offlineAction'), note: t('appeal.offlineNote') }
+      : { action: t('state.retry'), note: t('appeal.failedNote') };
     case 'open': return a.already
-      ? { title: 'Appeal already open', note: 'A second check is on this proof. Nothing more to do.' }
-      : { title: 'Appeal sent', note: 'A second check looks at this proof. XP lands if it passes.' };
+      ? { title: t('appeal.alreadyTitle'), note: t('appeal.alreadyNote') }
+      : { title: t('appeal.sentTitle'), note: t('appeal.sentNote') };
   }
 }
