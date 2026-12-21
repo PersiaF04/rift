@@ -1,0 +1,21 @@
+import { StyleSheet, View } from 'react-native';
+import { space } from '../theme/tokens.ts';
+import { PrimaryButton } from './Button.tsx';
+import { alertAnnouncement } from './primitives.ts';
+import { SystemPanel } from './SystemPanel.tsx';
+import { Text } from './Text.tsx';
+type Props = {
+  title: string; body?: string; kicker?: string;
+  actionLabel?: string; onAction?: () => void;
+};
+export function SystemAlert({ title, body, kicker = 'SYSTEM', actionLabel, onAction }: Props) {
+  return (
+    <View accessible accessibilityRole="alert" accessibilityLiveRegion="polite" accessibilityLabel={alertAnnouncement(title, kicker)} style={styles.wrap}>
+      <SystemPanel kicker={kicker} title={title} accent>
+        {body ? <Text muted>{body}</Text> : null}
+        {actionLabel && onAction ? <PrimaryButton label={actionLabel} onPress={onAction} /> : null}
+      </SystemPanel>
+    </View>
+  );
+}
+const styles = StyleSheet.create({ wrap: { alignSelf: 'stretch', gap: space[2] } });

@@ -9,11 +9,15 @@ import { StateView } from '../states/StateView.tsx';
 import { SystemWindow } from '../system-window/SystemWindow.tsx';
 import { colors, space, type Scheme } from '../theme/tokens.ts';
 import { ThemeOverride, useTheme } from '../theme/useTheme.ts';
-import { Button } from './Button.tsx';
+import { Button, GhostButton, PrimaryButton } from './Button.tsx';
 import { RankAvatar } from './RankAvatar.tsx';
 import { RankBadge } from './RankBadge.tsx';
+import { RankMark } from './RankMark.tsx';
 import { StatBar } from './StatBar.tsx';
+import { StatRow } from './StatRow.tsx';
 import { SwitchRow } from './SwitchRow.tsx';
+import { SystemAlert } from './SystemAlert.tsx';
+import { SystemPanel } from './SystemPanel.tsx';
 import { Text } from './Text.tsx';
 
 const ranks: Rank[] = ['E', 'D', 'C', 'B', 'A', 'S'];
@@ -32,6 +36,14 @@ export function GalleryScreen() {
           <Button variant="secondary" label={t(scheme === 'dark' ? 'gallery.lightTheme' : 'gallery.darkTheme')} onPress={() => setScheme(scheme === 'dark' ? 'light' : 'dark')} />
           <Button variant="secondary" label={t(large ? 'gallery.defaultType' : 'gallery.largeType')} onPress={() => setLarge(!large)} />
         </View>
+        <Section title={t('gallery.primitives')}>
+          <SystemPanel kicker={t('gallery.systemKicker')} title={t('gallery.questPanel')} accent>
+            <View style={styles.row}>{ranks.map((r) => <RankMark key={r} rank={r} size="sm" />)}</View>
+            <StatRow name={t('stat.order')} value={14} max={20} /><StatRow name={t('stat.focus')} value={9} max={20} />
+            <PrimaryButton label={t('gallery.acceptRift')} onPress={none} /><GhostButton label={t('gallery.later')} onPress={none} />
+          </SystemPanel>
+          <SystemAlert kicker={t('moment.riftOpenedKicker')} title={t('tutorial.2.title')} body={t('gallery.alertBody')} actionLabel={t('route.RiftWindow.primary')} onAction={none} />
+        </Section>
         <Section title={t('gallery.text')}>{(['display', 'title', 'body', 'label', 'caption'] as const).map((v) => <Text key={v} variant={v}>{v}</Text>)}</Section>
         <Section title={t('gallery.button')}>
           <Button label={t('gallery.primary')} onPress={none} /><Button label={t('gallery.secondary')} variant="secondary" onPress={none} />

@@ -50,6 +50,8 @@ export function createMemorySpotCheckStore(): SpotCheckStore {
       bySampleKey.set(k, null); byProof.set(p, null); return { sampled: false };
     },
     async insert(sc) {
+      // Mirrors CHECK (reviewer_id <> submitter_id) in db/spot-checks.sql.
+      if (sc.reviewerId === sc.submitterId) throw new Error('check violation: reviewer_id <> submitter_id');
       const prev = lookup(sc.sampleIdempotencyKey, sc.proofId); if (prev) return prev;
       const copy = { ...sc };
       byId.set(copy.id, copy); byProof.set(copy.proofId, copy.id); bySampleKey.set(copy.sampleIdempotencyKey, copy.id);
@@ -63,7 +65,7 @@ export function createMemorySpotCheckStore(): SpotCheckStore {
       }
       const sc = byId.get(id);
       if (!sc) return { ok: false, code: 'not_found' };
-      if (sc.reviewerId !== reviewerId) return { ok: false, code: 'forbidden' };
+      if (sc.reviewerId !== reviewerId || sc.submitterId === reviewerId) return { ok: false, code: 'forbidden' };
       if (sc.status !== 'pending') return { ok: false, code: 'already_decided' };
       Object.assign(sc, { status, note, decideIdempotencyKey: key, decidedAt: now });
       byDecideKey.set(key, sc.id);

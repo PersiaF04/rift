@@ -14,7 +14,8 @@ import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
 import { space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
-import { Button } from '../ui/Button.tsx';
+import { GhostButton, PrimaryButton } from '../ui/Button.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
@@ -54,21 +55,22 @@ export function ProofCaptureScreen({ navigation, route: nav }: Props) {
   const view = previewState(nav.params?.state) ?? phase;
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">{t('route.ProofCapture.title')}</Text>
-      {view.kind !== 'ready' ? (
-        <>
-          <StateView state={view} copy={copyFor('ProofCapture')} onAction={() => setPhase({ kind: 'ready', data: null })} />
-          {view.kind === 'offline' && proofQueue.list().length > 0 ? <Button label={t('proof.sendQueued')} variant="secondary" onPress={flush} /> : null}
-        </>
-      ) : (
-        <>
-          <Text muted>{captureSummary(before, 'Before')}</Text>
-          <Button label={before ? 'Retake before' : 'Capture before'} variant="secondary" onPress={() => shoot('before')} />
-          <Text muted>{captureSummary(after, 'After')}</Text>
-          <Button label={after ? 'Retake after' : 'Capture after'} variant="secondary" onPress={() => shoot('after')} />
-          <Button label={t('route.ProofCapture.primary')} disabled={!before || !after} onPress={seal} />
-        </>
-      )}
+      <SystemPanel kicker={t('proof.kicker')} title={t('route.ProofCapture.title')} accent={view.kind === 'ready'}>
+        {view.kind !== 'ready' ? (
+          <>
+            <StateView state={view} copy={copyFor('ProofCapture')} onAction={() => setPhase({ kind: 'ready', data: null })} />
+            {view.kind === 'offline' && proofQueue.list().length > 0 ? <GhostButton label={t('proof.sendQueued')} onPress={flush} /> : null}
+          </>
+        ) : (
+          <>
+            <Text muted>{captureSummary(before, t('realityDiff.before'))}</Text>
+            <GhostButton label={t(before ? 'proof.retakeBefore' : 'proof.captureBefore')} onPress={() => shoot('before')} />
+            <Text muted>{captureSummary(after, t('realityDiff.after'))}</Text>
+            <GhostButton label={t(after ? 'proof.retakeAfter' : 'proof.captureAfter')} onPress={() => shoot('after')} />
+            <PrimaryButton label={t('route.ProofCapture.primary')} disabled={!before || !after} onPress={seal} />
+          </>
+        )}
+      </SystemPanel>
     </ScrollView>
   );
 }
