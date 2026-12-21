@@ -1,6 +1,7 @@
 import type {
-  ActiveRift, ApiResult, AppealReceipt, Household, IdempotencyKey, Ledger, LedgerShare,
-  PlayerProfile, PlayerStatus, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission, QuestBoard, Rift, Verdict,
+  ActiveRift, ApiResult, AppealReceipt, Household, IdempotencyKey, InboxItem, Ledger, LedgerShare,
+  NotificationSettings, PlayerProfile, PlayerStatus, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
+  QuestBoard, Rift, Verdict,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
 
@@ -25,4 +26,7 @@ export interface RiftProvider {
   shareLedger(ledgerId: string, key: IdempotencyKey): Promise<ApiResult<LedgerShare>>;
   getProfile(): Promise<ApiResult<PlayerProfile | null>>;
   saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
+  getInbox(): Promise<ApiResult<InboxItem[]>>;
+  getNotificationSettings(): Promise<ApiResult<NotificationSettings>>;
+  saveNotificationSettings(settings: NotificationSettings, key: IdempotencyKey): Promise<ApiResult<NotificationSettings>>;
 }
