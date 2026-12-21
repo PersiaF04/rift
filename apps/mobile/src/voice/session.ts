@@ -77,6 +77,7 @@ export function createVoiceSession({
     keys.proof ??= newKey();
     const sub = await provider.submitProof({ riftId: rift.id, kind: 'recall', recallAnswers: answers, nonce: nonceRes.value.value }, keys.proof);
     if (!sub.ok) return failApi(sub.error, "Proof didn't send. Nothing was lost.");
+    keys.proof = undefined;
     const verdict = await provider.getVerdict(sub.value.proofId);
     if (!verdict.ok) return failApi(verdict.error, 'Pending verification. Your proof is safe.');
     emit({ lastProofId: sub.value.proofId, lastVerdict: verdict.value });
