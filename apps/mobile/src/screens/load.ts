@@ -2,6 +2,7 @@ import type { ApiError, ApiResult, Household } from '../api/types.ts';
 import { tutorialRiftId } from '../flow/onboardingSteps.ts';
 import { claimConflict, days, rotaWeek } from '../house/rota.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
+import { paywallLines } from '../paywall/paywall.ts';
 import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import { gate } from '../lens/gates.ts';
 import { redact, type LensDevice } from '../lens/redact.ts';
@@ -58,6 +59,7 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     : [`Invite code ${h.invite.code}`, 'QR code: placeholder, scanning is not built yet', `Expires ${h.invite.expiresAt.slice(0, 10)}`] })),
   SpotCheck: (p) => house(p, (h) => h.spotChecks.length ? { lines: h.spotChecks.map((c) =>
     c.confirmedBy ? `${c.chore} by ${c.by}: already confirmed by ${c.confirmedBy}` : `${c.chore} by ${c.by}: confirm or question`) } : null),
+  Paywall: async (p) => map(await p.getPaywallOffer(), (offer) => ({ lines: paywallLines(offer) })),
 };
 
 export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {

@@ -59,6 +59,9 @@ export type Household = { name: string; me: string; members: Member[]; chores: s
 
 export type AppealReceipt = { appealId: string; proofId: string };
 
+export type PaywallOffer = { planName: string; priceDisplay: string; period: 'month' | 'year'; trialDays: number;
+  freeFeatures: readonly string[]; paidFeatures: readonly string[] };
+
 export type ApiError =
   | { kind: 'offline' }
   | { kind: 'unavailable' }
