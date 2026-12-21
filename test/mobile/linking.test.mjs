@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { destination, linking, pathFor } from "../../apps/mobile/src/navigation/linking.ts";
+import { destination, linking, parseScale, pathFor } from "../../apps/mobile/src/navigation/linking.ts";
 import { routes } from "../../apps/mobile/src/navigation/routes.ts";
 
 test("every screen has a unique kebab-case deep link", () => {
@@ -37,4 +37,13 @@ test("a /welcome?page=2 link parses page as a number so onboarding resumes there
   const page = linking.config.screens.Welcome.parse.page("2");
   assert.equal(page, 2);
   assert.deepEqual(destination("Welcome", { page }), { name: "CameraPriming", params: undefined });
+});
+
+test("parseScale clamps Dynamic Type preview scale to 1..3 and rejects bad input", () => {
+  assert.equal(parseScale("2.5"), 2.5);
+  assert.equal(parseScale("5"), 3);
+  assert.equal(parseScale("0.5"), 1);
+  assert.equal(parseScale("0"), undefined);
+  assert.equal(parseScale("bad"), undefined);
+  assert.equal(parseScale(undefined), undefined);
 });

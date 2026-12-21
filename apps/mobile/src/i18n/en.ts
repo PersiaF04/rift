@@ -12,6 +12,8 @@ export const en = {
   'meter.value': '{name} {value} of {max}',
   'verdict.etaSeconds': { one: '{count} second', other: '{count} seconds' },
   'verdict.etaMinutes': { one: '{count} minute', other: '{count} minutes' },
+  'verdict.judging': 'The Keeper is checking',
+  'verdict.judgingEstimate': 'The Keeper is checking, about {eta}',
   'verdict.approved': 'Approved, {xp} XP',
   'verdict.rankUp': 'Rank {rank} reached',
   'verdict.rejected': 'Rejected: {reason}',
