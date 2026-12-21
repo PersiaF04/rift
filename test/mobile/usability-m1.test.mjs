@@ -72,7 +72,7 @@ test("returning player persona: 5 taps offline via tutorial Rift to Home, plus o
   assert.equal(appealView(sent).title, "Appeal sent");
 });
 
-test("recorded P0/P1 findings match the current shell (navigation dead ends and S1 copy gap)", () => {
+test("recorded P0/P1 findings match current shell (open dead ends; #2 copy half resolved by #308)", () => {
   const reachable = new Set([
     ...walkPrimary(initialRoute, initialParams, "Tutorial").visited,
     ...walkPrimary("Home", undefined, "Home").visited,
@@ -81,13 +81,16 @@ test("recorded P0/P1 findings match the current shell (navigation dead ends and 
     assert.equal(reachable.has(isolated), false, `${isolated} became reachable — update docs/design/usability/m1.md`);
   }
   assert.equal(destination("Status", undefined), undefined);
-  assert.match(`${firstScreen().title} ${firstScreen().body}`, /\bgame\b/i);
-  assert.doesNotMatch(`${firstScreen().title} ${firstScreen().body}`, /\bE to S\b/i);
+  // Finding #2 copy half RESOLVED by #308 ("game" surfaced on step 1); E-to-S stays on step 2.
+  const firstCopy = `${firstScreen().title} ${firstScreen().body}`;
+  assert.match(firstCopy, /\bgame\b/i, "finding #2 copy half regressed: S1 step 1 lost game framing resolved by #308");
+  assert.doesNotMatch(firstCopy, /\bE to S\b/i, "E to S moved to S1 step 1 — update docs/design/usability/m1.md");
 });
 
 test("M1 usability report exists with 10-second test, all four personas and ranked findings", () => {
   const md = readFileSync("docs/design/usability/m1.md", "utf8");
   assert.match(md, /10-second test/i);
+  assert.match(md, /RESOLVED by #308/i);
   for (const p of ["Grinder", "House lead", "Housemate", "Returning player"]) assert.match(md, new RegExp(`\\b${p}\\b`));
   for (const sev of ["P0", "P1", "P2"]) assert.match(md, new RegExp(`\\*\\*${sev}\\*\\*`));
 });
