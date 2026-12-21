@@ -1,4 +1,4 @@
-import type { Household, PlayerStatus, QuestBoard, Verdict } from '../../api/types.ts';
+import type { Household, LinkedService, PlayerStatus, QuestBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
@@ -6,6 +6,7 @@ import type { ProofRedaction } from '../../audit/sample.ts';
 export type Recordings = { board: QuestBoard; household: Household; status: PlayerStatus; verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
   redactions: ProofRedaction[];
+  linkedServices: LinkedService[];
 };
 
 export const recordings: Recordings = {
@@ -37,4 +38,5 @@ export const recordings: Recordings = {
     invite: { code: 'FLAT3-7Q2K', expiresAt: '2026-12-12T09:00:00Z', expired: false },
     spotChecks: [{ proofId: 'proof-floors', chore: 'Floors', by: 'Ali' }, { proofId: 'proof-dishes', chore: 'Dishes', by: 'Sam', confirmedBy: 'Jo' }],
   },
+  linkedServices: [{ id: 'github', name: 'GitHub', status: 'connected', handle: 'persia' }],
 };

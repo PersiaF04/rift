@@ -1,5 +1,5 @@
 import type {
-  ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, PlayerStatus, ProofReceipt, ProofSubmission,
+  ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, LinkedService, PlayerStatus, ProofReceipt, ProofSubmission,
   ProofNonce, QuestBoard, Rift, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
@@ -21,4 +21,7 @@ export interface RiftProvider {
   auditQueue(): Promise<ApiResult<AuditQueue>>;
   getHousehold(): Promise<ApiResult<Household | null>>;
   setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  getLinkedServices(): Promise<ApiResult<LinkedService[]>>;
+  connectService(serviceId: string, key: IdempotencyKey): Promise<ApiResult<LinkedService>>;
+  disconnectService(serviceId: string, key: IdempotencyKey): Promise<ApiResult<LinkedService>>;
 }

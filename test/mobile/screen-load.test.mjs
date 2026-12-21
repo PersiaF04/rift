@@ -72,3 +72,10 @@ test("the result reads the verdict; a rejection is ready content, never an error
   assert.match(rejected.data.lines[0], /^Rejected: /);
   assert.notEqual((await loadScreen("Result", replay("empty"))).kind, "empty");
 });
+
+test("linked services loads the status list and reaches empty, offline and error states", async () => {
+  assert.deepEqual((await loadScreen("LinkedServices", replay("normal"))).data.lines, ["GitHub: Connected"]);
+  assert.deepEqual(await loadScreen("LinkedServices", replay("empty")), { kind: "empty" });
+  assert.deepEqual(await loadScreen("LinkedServices", replay("offline")), { kind: "offline" });
+  assert.deepEqual(await loadScreen("LinkedServices", replay("error")), { kind: "error", retryable: true });
+});

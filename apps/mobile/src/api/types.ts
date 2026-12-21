@@ -59,6 +59,9 @@ export type Household = { name: string; me: string; members: Member[]; chores: s
 
 export type AppealReceipt = { appealId: string; proofId: string };
 
+export type LinkedServiceStatus = 'disconnected' | 'connecting' | 'connected' | 'auth_failed' | 'revoked';
+export type LinkedService = { id: string; name: string; status: LinkedServiceStatus; handle?: string; note?: string };
+
 export type ApiError =
   | { kind: 'offline' }
   | { kind: 'unavailable' }

@@ -71,3 +71,13 @@ test("a retried appeal with the same key returns the first receipt", async () =>
   assert.equal(verdict.appealId, first.value.appealId, "reopening Result shows the open appeal");
   assert.equal((await provider.appeal("proof-replay", randomUUID())).value.appealId, first.value.appealId);
 });
+
+test("linked services connect and disconnect persist, replay by key, and reject unknown ids", async () => {
+  const provider = replay();
+  const key = randomUUID();
+  const disc = await provider.disconnectService("github", key);
+  assert.equal(disc.value.status, "disconnected");
+  assert.deepEqual(await provider.disconnectService("github", key), disc);
+  assert.equal((await provider.connectService("github", randomUUID())).value.status, "connected");
+  assert.deepEqual(await provider.connectService("nope", randomUUID()), { ok: false, error: { kind: "not_found" } });
+});

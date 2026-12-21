@@ -7,6 +7,7 @@ import { gate } from '../lens/gates.ts';
 import { redact, type LensDevice } from '../lens/redact.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
 import { resultProofId, verdictLines } from '../result/verdict.ts';
+import { serviceLine } from '../services/linked.ts';
 import type { ScreenState } from '../states/screenState.ts';
 
 type Loaded = { lines: string[] };
@@ -58,14 +59,15 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     : [`Invite code ${h.invite.code}`, 'QR code: placeholder, scanning is not built yet', `Expires ${h.invite.expiresAt.slice(0, 10)}`] })),
   SpotCheck: (p) => house(p, (h) => h.spotChecks.length ? { lines: h.spotChecks.map((c) =>
     c.confirmedBy ? `${c.chore} by ${c.by}: already confirmed by ${c.confirmedBy}` : `${c.chore} by ${c.by}: confirm or question`) } : null),
+  LinkedServices: async (p) => map(await p.getLinkedServices(), (list) => (list.length ? { lines: list.map(serviceLine) } : null)),
 };
 
-export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {
+export function toState<T>(result: ApiResult<T | null>): ScreenState<T> {
   if (result.ok) return result.value ? { kind: 'ready', data: result.value } : { kind: 'empty' };
   return errorState(result.error);
 }
 
-const errorState = (e: ApiError): ScreenState<Loaded> =>
+const errorState = (e: ApiError): ScreenState<never> =>
   e.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: e.kind === 'unavailable' || e.kind === 'rate_limited' };
 
 export async function loadScreen(name: RouteName, provider: RiftProvider, lens: LensDevice): Promise<ScreenState<Loaded>> {
@@ -73,8 +75,8 @@ export async function loadScreen(name: RouteName, provider: RiftProvider, lens: 
   return loader ? toState(await loader(provider, lens)) : { kind: 'ready', data: { lines: [] } };
 }
 
-const previews: Record<string, ScreenState<Loaded>> = {
+const previews: Record<string, ScreenState<never>> = {
   empty: { kind: 'empty' }, loading: { kind: 'loading' }, error: { kind: 'error', retryable: true }, offline: { kind: 'offline' },
 };
 
-export const previewState = (kind: string | undefined): ScreenState<Loaded> | undefined => (kind && Object.hasOwn(previews, kind) ? previews[kind] : undefined);
+export const previewState = <T = Loaded>(kind: string | undefined): ScreenState<T> | undefined => (kind && Object.hasOwn(previews, kind) ? previews[kind] : undefined);

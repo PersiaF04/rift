@@ -1,4 +1,4 @@
-import type { ApiError, ApiResult, IdempotencyKey, Rift } from '../../api/types.ts';
+import type { ApiError, ApiResult, IdempotencyKey, LinkedService, Rift } from '../../api/types.ts';
 import { buildAuditQueue } from '../../audit/sample.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
 import { recordings as defaults, type Recordings } from './recordings.ts';
@@ -36,8 +36,16 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   let household = recordings.household;
+  let services = (recordings.linkedServices ?? []).map((s) => ({ ...s }));
   const appeals = new Map<string, string>(); // proof id → its open appeal
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
+  const updateService = async (id: string, key: IdempotencyKey, patch: (s: LinkedService) => LinkedService): Promise<ApiResult<LinkedService>> => {
+    const res = await once(key, () => {
+      const i = services.findIndex((s) => s.id === id);
+      return i < 0 ? null : (services[i] = patch(services[i]));
+    });
+    return res.ok && !res.value ? { ok: false, error: { kind: 'not_found' } } : (res as ApiResult<LinkedService>);
+  };
 
   return {
     getQuestBoard: () => reply(() => (scenario === 'empty' ? { ...recordings.board, rifts: [] } : recordings.board)),
@@ -59,5 +67,8 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    getLinkedServices: () => reply(() => (scenario === 'empty' ? [] : services.map((s) => ({ ...s })))),
+    connectService: (id, key) => updateService(id, key, (s) => ({ ...s, status: 'connected', handle: s.handle ?? 'persia', note: undefined })),
+    disconnectService: (id, key) => updateService(id, key, (s) => ({ id: s.id, name: s.name, status: 'disconnected' })),
   };
 }
