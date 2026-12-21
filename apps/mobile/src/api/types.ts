@@ -47,6 +47,8 @@ export type Verdict =
   | { proofId: string; status: 'rejected'; reason: string; appealable: true; appealId?: string }; // appealId: an appeal is already open
 
 export type StatusHistoryItem = { id: string; title: string; detail: string; at: string };
+export type TrialTask = { id: string; taskType: 'chore' | 'coding' | 'reading' | 'study' | 'workout'; effort: 1 | 2 | 3; status: 'pending' | 'approved' };
+export type RankTrial = { id: string; fromRank: Rank; targetRank: Exclude<Rank, 'E'>; status: 'eligible' | 'open' | 'passed' | 'expired'; expiresAt?: string; tasks: TrialTask[] };
 
 export type PlayerStatus = {
   rank: Rank;
