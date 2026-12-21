@@ -31,6 +31,7 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   SpotCheck: ['approve', 'yes'],
   Friends: ['start duel', 'challenge friend', 'duel'],
   ProfileSetup: ['save', 'save my profile'],
+  Privacy: ['export', 'export my data'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
@@ -123,6 +124,7 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   SpotCheck: ['confirm', 'looks done'],
   Friends: ['challenge to a duel', 'start duel', 'challenge friend'],
   ProfileSetup: ['save profile', 'save my profile'],
+  Privacy: ['privacy', 'open privacy', 'my data'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {
