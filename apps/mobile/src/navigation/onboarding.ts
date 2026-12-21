@@ -8,8 +8,14 @@ export const onboarding: readonly { route: RouteName; page?: number; heading: st
   { route: 'CameraPriming', heading: t('onboarding.3.heading'), body: t('onboarding.3.body') },
 ];
 
+// A bare /welcome link (or non-numeric ?page) lands on page 1 instead of stranding the player.
+export function onboardingIndex(route: RouteName, page?: number): number {
+  const resolved = route === 'Welcome' && (page === undefined || Number.isNaN(page)) ? 1 : page;
+  return onboarding.findIndex((s) => s.route === route && s.page === resolved);
+}
+
 export function onboardingStep(route: RouteName, page?: number) {
-  const index = onboarding.findIndex((s) => s.route === route && s.page === page);
+  const index = onboardingIndex(route, page);
   if (index < 0) return undefined;
   const n = index + 1;
   const m = onboarding.length;

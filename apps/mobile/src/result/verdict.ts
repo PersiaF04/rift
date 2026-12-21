@@ -6,12 +6,21 @@ export const resultProofId = 'proof-replay';
 
 const eta = (s: number) => (s < 60 ? plural('verdict.etaSeconds', Math.ceil(s)) : plural('verdict.etaMinutes', Math.ceil(s / 60)));
 
+const hasEstimate = (s: number | undefined): s is number => typeof s === 'number' && Number.isFinite(s) && s > 0;
+
+// S7 copy: show an ETA only when the server returns one, never a fixed wait.
+export function judgingLoading(v?: Verdict): string {
+  return v?.status === 'pending_verification' && hasEstimate(v.estimateSeconds)
+    ? t('verdict.judgingEstimate', { eta: eta(v.estimateSeconds) })
+    : t('verdict.judging');
+}
+
 // S8 read plainly. A rejection is an outcome with Appeal beside it, never an error state;
 // a pending proof shows only the server's estimate, never a fixed wait.
 export function verdictLines(v: Verdict): string[] {
   if (v.status === 'approved') return [t('verdict.approved', { xp: v.xpAwarded }), ...(v.rankUp ? [t('verdict.rankUp', { rank: v.rankUp })] : [])];
   if (v.status === 'rejected') return [t('verdict.rejected', { reason: v.reason })];
-  return [t('verdict.pending'), v.estimateSeconds ? t('verdict.estimate', { eta: eta(v.estimateSeconds) }) : t('verdict.safe')];
+  return [t('verdict.pending'), hasEstimate(v.estimateSeconds) ? t('verdict.estimate', { eta: eta(v.estimateSeconds) }) : t('verdict.safe')];
 }
 
 export type Appeal =

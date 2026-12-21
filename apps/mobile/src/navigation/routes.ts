@@ -10,7 +10,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends';
 
 export type Route = {
   id: `S${number}`;
@@ -64,6 +64,9 @@ export const routes: readonly Route[] = [
     copy: { empty: { title: t('route.Invite.emptyTitle'), body: t('route.Invite.emptyBody') }, loading: t('route.Invite.loading') } },
   { id: 'S16', name: 'SpotCheck', title: t('route.SpotCheck.title'), primary: { label: t('route.SpotCheck.primary'), next: 'Household' },
     copy: { empty: { title: t('route.SpotCheck.emptyTitle'), body: t('route.SpotCheck.emptyBody') }, loading: t('route.SpotCheck.loading') } },
+  { id: 'S20', name: 'Friends', title: t('route.Friends.title'), primary: { label: t('route.Friends.primary') },
+    copy: { empty: { title: t('route.Friends.emptyTitle'), body: t('route.Friends.emptyBody') },
+      loading: t('route.Friends.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.Friends.offlineBody') } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';

@@ -7,7 +7,8 @@ import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import { gate } from '../lens/gates.ts';
 import { redact, type LensDevice } from '../lens/redact.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
-import { resultProofId, verdictLines } from '../result/verdict.ts';
+import { judgingLoading, resultProofId, verdictLines } from '../result/verdict.ts';
+import { boardLines, duelLine } from '../social/social.ts';
 import type { ScreenState } from '../states/screenState.ts';
 
 type Loaded = { lines: string[] };
@@ -43,6 +44,7 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     b.rifts.length ? { lines: b.rifts.map((r) => t(r.sample ? 'load.riftPreviewSample' : 'load.riftPreview', { title: r.title, xp: r.xpPreview })) } : null),
   RiftWindow: async (p) => map(await p.getQuestBoard(), (b) =>
     b.rifts[0] ? { lines: [b.rifts[0].title, t('load.effort', { effort: b.rifts[0].effort, max: 3 }), t('load.aboutXp', { xp: b.rifts[0].xpPreview })] } : null),
+  Judging: async (p) => map(await p.getVerdict(resultProofId), (v) => ({ lines: [judgingLoading(v)] })),
   Result: async (p) => map(await p.getVerdict(resultProofId), (v) => ({ lines: verdictLines(v) })),
   Tutorial: (p) => readTutorialRift(p),
   Status: async (p) => map(await p.getStatus(), (s) => s.xp === 0 ? null : {
@@ -60,6 +62,8 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     : [t('load.inviteCode', { code: h.invite.code }), t('load.inviteQr'), t('load.inviteExpires', { date: formatDate(h.invite.expiresAt) })] })),
   SpotCheck: (p) => house(p, (h) => h.spotChecks.length ? { lines: h.spotChecks.map((c) =>
     c.confirmedBy ? t('load.spotConfirmed', { chore: c.chore, by: c.by, confirmedBy: c.confirmedBy }) : t('load.spotPending', { chore: c.chore, by: c.by })) } : null),
+  Friends: async (p) => map(await p.getSocial(), (s) =>
+    s.friends.length || s.householdBoard.length ? { lines: [...boardLines(s.friends.length ? s.friendsBoard : s.householdBoard, s.friends.length ? 'friends' : 'household', s.resetsAt), ...s.duels.map(duelLine)] } : null),
 };
 
 export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {

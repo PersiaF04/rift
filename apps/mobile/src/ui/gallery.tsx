@@ -4,13 +4,16 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import type { Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import { copyFor } from '../navigation/routes.ts';
+import { RealityDiff } from '../reality-diff/RealityDiff.tsx';
 import { StateView } from '../states/StateView.tsx';
 import { SystemWindow } from '../system-window/SystemWindow.tsx';
 import { colors, space, type Scheme } from '../theme/tokens.ts';
 import { ThemeOverride, useTheme } from '../theme/useTheme.ts';
 import { Button } from './Button.tsx';
+import { RankAvatar } from './RankAvatar.tsx';
 import { RankBadge } from './RankBadge.tsx';
 import { StatBar } from './StatBar.tsx';
+import { SwitchRow } from './SwitchRow.tsx';
 import { Text } from './Text.tsx';
 
 const ranks: Rank[] = ['E', 'D', 'C', 'B', 'A', 'S'];
@@ -34,7 +37,11 @@ export function GalleryScreen() {
           <Button label={t('gallery.primary')} onPress={none} /><Button label={t('gallery.secondary')} variant="secondary" onPress={none} />
           <Button label={t('gallery.disabled')} disabled onPress={none} />
         </Section>
+        <Section title={t('gallery.switchRow')}>
+          <SwitchRow label={t('gallery.houseChat')} note={t('gallery.houseChatNote')} value={false} onValueChange={none} />
+        </Section>
         <Section title={t('gallery.rankBadge')}><View style={styles.row}>{ranks.map((r) => <RankBadge key={r} rank={r} />)}</View></Section>
+        <Section title={t('gallery.rankAvatar')}><View style={styles.row}>{ranks.map((r) => <RankAvatar key={r} rank={r} />)}</View></Section>
         <Section title={t('gallery.statBar')}>
           <StatBar name={t('stat.order')} value={12} max={20} /><StatBar name={t('stat.focus')} max={20} />
           <StatBar name={t('stat.vitality')} max={20} status="loading" /><StatBar name={t('stat.knowledge')} max={20} status="error" />
@@ -42,7 +49,10 @@ export function GalleryScreen() {
         <Section title={t('gallery.systemWindow')}>
           <SystemWindow visible modal={false} title={t('route.RiftWindow.title')} kicker={t('tutorial.1.kicker')}><Text>{t('gallery.specimenBody')}</Text></SystemWindow>
         </Section>
-        <Section title={t('gallery.states')}>{states.map((state) => <StateView key={state.kind} state={state} copy={copy} onAction={none} />)}</Section>
+        <Section title={t('gallery.realityDiff')}>
+          <RealityDiff before={{ id: 'before-1', label: t('gallery.deskBefore') }} after={{ id: 'after-1', label: t('gallery.deskAfter') }} />
+        </Section>
+        <Section title={t('gallery.states')}>{states.map((state) => <StateView key={state.kind} state={state} copy={copy} onAction={none} announce={false} />)}</Section>
       </ScrollView>
     </ThemeOverride>
   );
