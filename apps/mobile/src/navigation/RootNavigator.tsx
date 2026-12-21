@@ -1,12 +1,16 @@
 import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { ComponentType } from 'react';
 
 import { FriendsScreen } from '../screens/FriendsScreen.tsx';
 import { HouseholdScreen } from '../screens/HouseholdScreen.tsx';
+import { RankUpScreen, RiftWindowScreen } from '../screens/MomentScreens.tsx';
 import { PaywallScreen } from '../screens/PaywallScreen.tsx';
+import { PrivacyRoute } from '../screens/PrivacyScreen.tsx';
+import { ProfileSetupScreen } from '../screens/ProfileSetupScreen.tsx';
 import { ProofCaptureScreen } from '../screens/ProofCaptureScreen.tsx';
 import { ResultScreen } from '../screens/ResultScreen.tsx';
+import { StatusScreen } from '../screens/StatusScreen.tsx';
 import { StubScreen } from '../screens/StubScreen.tsx';
 import { TutorialScreen } from '../screens/TutorialScreen.tsx';
 import { WelcomeScreen } from '../screens/WelcomeScreen.tsx';
@@ -16,7 +20,8 @@ import { devScreens, initialParams, linking, type ParamList } from './linking.ts
 import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
-const screens: Partial<Record<RouteName, ComponentType<any>>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen, Household: HouseholdScreen, ProofCapture: ProofCaptureScreen, Result: ResultScreen, Friends: FriendsScreen, Paywall: PaywallScreen };
+type ScreenComponent = ComponentType<NativeStackScreenProps<ParamList, RouteName>>;
+const screens: Partial<Record<RouteName, ScreenComponent>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen as ScreenComponent, RiftWindow: RiftWindowScreen, RankUp: RankUpScreen, Household: HouseholdScreen, ProofCapture: ProofCaptureScreen as ScreenComponent, Result: ResultScreen, Friends: FriendsScreen as ScreenComponent, ProfileSetup: ProfileSetupScreen as ScreenComponent, Status: StatusScreen, Privacy: PrivacyRoute, Paywall: PaywallScreen };
 
 export function RootNavigator() {
   const { scheme, color } = useTheme();
