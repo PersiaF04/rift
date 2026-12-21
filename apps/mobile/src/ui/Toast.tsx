@@ -56,17 +56,14 @@ export function Toast({ visible, message, tone = 'info', actionLabel, onAction, 
   const borderColor = tone === 'error' ? color.danger : color.border;
   return (
     <Animated.View
-      accessible
       accessibilityLiveRegion={view.liveRegion}
-      accessibilityRole={view.role}
-      accessibilityLabel={view.announcement}
       style={[
         styles.toast,
         { backgroundColor: color.surface, borderColor, borderWidth: border[view.borderWeight] },
         { opacity, transform: [{ translateY }] },
       ]}
     >
-      <View style={styles.copy}>
+      <View accessible accessibilityRole={view.role} accessibilityLabel={view.announcement} style={styles.copy}>
         <View style={[styles.badge, { borderColor }]}><Text variant="caption">{view.badge}</Text></View>
         <Text variant="body">{message}</Text>
       </View>
