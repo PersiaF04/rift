@@ -65,8 +65,11 @@ test('every Echo earns on its seeded history and stays locked below threshold', 
   }
 });
 
-test('evaluateEchoes is data-driven and evaluates custom rules', () => {
+test('evaluateEchoes is data-driven and credits only the earning moments', () => {
   const custom = [{ id: 'custom-2', name: 'Custom', hint: 'Two clears.', purchasable: false, rule: { kind: 'count', min: 2, filter: {} } }];
-  assert.deepEqual(evaluateEchoes([ev(1), ev(2)], custom), [{ id: 'custom-2', momentIds: ['m1', 'm2'] }]);
-  assert.deepEqual(evaluateEchoes(SEEDED['dawn-runner'][0]).map((e) => e.id), ['first-seal', 'dawn-runner', 'surge-day']);
+  assert.deepEqual(evaluateEchoes([ev(1), ev(2), ev(3)], custom), [{ id: 'custom-2', momentIds: ['m1', 'm2'] }]);
+  const earned = evaluateEchoes(SEEDED['dawn-runner'][0]);
+  assert.deepEqual(earned.map((e) => e.id), ['first-seal', 'dawn-runner', 'surge-day']);
+  assert.deepEqual(earned[0].momentIds, ['m1']);
+  assert.deepEqual(earned[2].momentIds, ['m1', 'm2', 'm3', 'm4', 'm5']);
 });

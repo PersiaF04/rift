@@ -72,15 +72,16 @@ export function evaluateEcho(def: EchoDefinition, history: readonly PlayEvent[])
   const { rule } = def;
   const hits = history.filter((e) => matches(e, rule.filter));
   if (rule.kind === 'count') {
-    return hits.length >= rule.min ? { id: def.id, momentIds: hits.map((e) => e.id) } : null;
+    return hits.length >= rule.min ? { id: def.id, momentIds: hits.slice(0, rule.min).map((e) => e.id) } : null;
   }
   if (rule.kind === 'distinct_days' || rule.kind === 'distinct_field') {
     const seen = new Map<string, string>();
     for (const e of hits) {
       const key = rule.kind === 'distinct_field' ? e[rule.field] : e.at.slice(0, 10);
       if (key !== undefined && !seen.has(key)) seen.set(key, e.id);
+      if (seen.size >= rule.min) return { id: def.id, momentIds: [...seen.values()] };
     }
-    return seen.size >= rule.min ? { id: def.id, momentIds: [...seen.values()] } : null;
+    return null;
   }
   const perDay = new Map<string, string[]>();
   for (const e of hits) {
