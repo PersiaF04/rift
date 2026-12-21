@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, resultProofId, verdictLines } from "../../apps/mobile/src/result/verdict.ts";
 import { sealMotion, triggerSealFeedback } from "../../apps/mobile/src/result/seal.ts";
-import { appealStatusLine, inboxLines } from "../../apps/mobile/src/result/inbox.ts";
+import { appealStatusLine, inboxLines, topAppealProofId } from "../../apps/mobile/src/result/inbox.ts";
 
 const rejected = { proofId: "p1", status: "rejected", reason: "Wrong desk.", appealable: true };
 
@@ -67,4 +67,6 @@ test("S21 inbox lines spell out open, overturned and upheld appeal outcomes plai
     "Clear the floor: Appeal upheld — Still cluttered.",
   ]);
   assert.equal(appealStatusLine({ appealId: "a4", proofId: "p4", riftTitle: "Bins", status: "upheld", updatedAt: "2026-12-05T11:00:00Z" }), "Bins: Appeal upheld");
+  assert.equal(topAppealProofId([{ appealId: "a1", proofId: "p1", riftTitle: "Desk", status: "open", updatedAt: "2026-12-05T10:00:00Z" }]), "p1");
+  assert.equal(topAppealProofId([]), undefined);
 });

@@ -11,3 +11,4 @@ export function appealStatusLine(item: AppealItem): string {
 }
 
 export const inboxLines = (items: AppealItem[]): string[] => items.map(appealStatusLine);
+export const topAppealProofId = (items: readonly AppealItem[]): string | undefined => items[0]?.proofId;
