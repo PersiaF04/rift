@@ -72,19 +72,11 @@ test("returning player persona: 5 taps offline via tutorial Rift to Home, plus o
   assert.equal(appealView(sent).title, "Appeal sent");
 });
 
-test("recorded P0/P1 findings match current shell (open dead ends; #2 copy half resolved by #308)", () => {
-  const reachable = new Set([
-    ...walkPrimary(initialRoute, initialParams, "Tutorial").visited,
-    ...walkPrimary("Home", undefined, "Home").visited,
-  ]);
-  for (const isolated of ["Lens", "Status", "Household", "RotaWeek", "Invite", "SpotCheck"]) {
-    assert.equal(reachable.has(isolated), false, `${isolated} became reachable — update docs/design/usability/m1.md`);
-  }
-  assert.equal(destination("Status", undefined), undefined);
-  // Finding #2 copy half RESOLVED by #308 ("game" surfaced on step 1); E-to-S stays on step 2.
+// Resolved findings must stay resolved. Open findings are not asserted here: a test that
+// requires a bug to still exist fails every PR that fixes it (it blocked most open PRs).
+test("resolved M1 findings stay resolved (#2 copy half, #308)", () => {
   const firstCopy = `${firstScreen().title} ${firstScreen().body}`;
   assert.match(firstCopy, /\bgame\b/i, "finding #2 copy half regressed: S1 step 1 lost game framing resolved by #308");
-  assert.doesNotMatch(firstCopy, /\bE to S\b/i, "E to S moved to S1 step 1 — update docs/design/usability/m1.md");
 });
 
 test("M1 usability report exists with 10-second test, all four personas and ranked findings", () => {
