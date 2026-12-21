@@ -1,4 +1,4 @@
-// Sub-path URL helpers so React Navigation stays under EXPO_BASE_URL on GitHub Pages.
+// Sub-path URL helpers so React Navigation stays under EXPO_BASE_URL when served from a subpath.
 
 export function normalizeBaseUrl(raw: string | undefined): string {
   const trimmed = (raw ?? '').trim().replace(/^\/+|\/+$/g, '');
@@ -28,18 +28,25 @@ export function prependBaseUrl(path: string, baseUrl: string | undefined): strin
 
 export function withBaseUrl<
   T extends object,
-  GSP extends (path: string, ...args: any[]) => any,
-  GPS extends (...args: any[]) => string,
+  GSPArgs extends unknown[],
+  GSPRet,
+  GPSArgs extends unknown[],
 >(
   linking: T,
   baseUrl: string | undefined,
-  codecs: { getStateFromPath: GSP; getPathFromState: GPS },
-): T & { getStateFromPath?: GSP; getPathFromState?: GPS } {
+  codecs: {
+    getStateFromPath: (path: string, ...args: GSPArgs) => GSPRet;
+    getPathFromState: (...args: GPSArgs) => string;
+  },
+): T & {
+  getStateFromPath?: (path: string, ...args: GSPArgs) => GSPRet;
+  getPathFromState?: (...args: GPSArgs) => string;
+} {
   const base = normalizeBaseUrl(baseUrl);
   if (!base) return linking;
   return {
     ...linking,
-    getStateFromPath: ((path: string, ...args: any[]) => codecs.getStateFromPath(stripBaseUrl(path, base), ...args)) as GSP,
-    getPathFromState: ((...args: any[]) => prependBaseUrl(codecs.getPathFromState(...args), base)) as GPS,
+    getStateFromPath: (path: string, ...args: GSPArgs) => codecs.getStateFromPath(stripBaseUrl(path, base), ...args),
+    getPathFromState: (...args: GPSArgs) => prependBaseUrl(codecs.getPathFromState(...args), base),
   };
 }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Rank } from '../api/types.ts';
+import { useSfx } from '../sound/useSfx.ts';
 import { rankColors, space } from '../theme/tokens.ts';
 import { PrimaryButton } from '../ui/Button.tsx';
 import { RankMark } from '../ui/RankMark.tsx';
@@ -15,11 +16,13 @@ type Props = { fromRank: Rank; toRank: Rank; before: Record<string, number>; aft
 
 export function RankUpCeremony({ fromRank, toRank, before, after, onContinue }: Props) {
   const reducedMotion = useReducedMotion();
+  const { play } = useSfx();
   const [progress, setProgress] = useState(reducedMotion ? 1 : 0);
   const opacity = useRef(new Animated.Value(0)).current;
   const scale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
+    play('rank-up');
     const spec = rankUpSpec(fromRank, toRank, reducedMotion);
     const reveal = spec.frames.find((f) => f.id === 'reveal') ?? spec.frames[0];
     opacity.setValue(reveal.from.opacity);
@@ -29,10 +32,10 @@ export function RankUpCeremony({ fromRank, toRank, before, after, onContinue }: 
       Animated.timing(opacity, { toValue: reveal.to.opacity, duration: reveal.durationMs, easing, useNativeDriver: Platform.OS !== 'web' }),
       Animated.timing(scale, { toValue: reveal.to.scale, duration: reveal.durationMs, easing, useNativeDriver: Platform.OS !== 'web' }),
     ]);
-    anim.start(() => setProgress(1));
-    if (reducedMotion) setProgress(1);
+    anim.start(() => { setProgress(1); play('stat-up'); });
+    if (reducedMotion) { setProgress(1); play('stat-up'); }
     return () => anim.stop();
-  }, [fromRank, toRank, reducedMotion]);
+  }, [fromRank, toRank, reducedMotion, play]);
 
   const rows = rollupStats(before, after, progress, reducedMotion);
   return (

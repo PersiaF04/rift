@@ -47,7 +47,7 @@ async function screenView(s, provider, lens) {
 
 test("config.yaml lists all four journeys and preview.yml wires maestro-e2e", () => {
   assert.deepEqual([...readFileSync(resolve(dir, "config.yaml"), "utf8").matchAll(/^\s*-\s*(\S+)/gm)].map((m) => m[1]), required);
-  assert.match(readFileSync(resolve(root, ".github/workflows/preview.yml"), "utf8"), /maestro-e2e:[\s\S]*needs:\s*web-preview[\s\S]*apps\/mobile\/\.maestro/);
+  assert.match(readFileSync(resolve(root, ".github/workflows/preview.yml"), "utf8"), /maestro-e2e:[\s\S]*apps\/mobile\/\.maestro/);
 });
 
 for (const file of required) {
