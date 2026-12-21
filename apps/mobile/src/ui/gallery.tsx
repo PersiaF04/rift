@@ -3,11 +3,13 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import type { Rank } from '../api/types.ts';
 import { copyFor } from '../navigation/routes.ts';
+import { RealityDiff } from '../reality-diff/RealityDiff.tsx';
 import { StateView } from '../states/StateView.tsx';
 import { SystemWindow } from '../system-window/SystemWindow.tsx';
 import { colors, space, type Scheme } from '../theme/tokens.ts';
 import { ThemeOverride, useTheme } from '../theme/useTheme.ts';
 import { Button } from './Button.tsx';
+import { RankAvatar } from './RankAvatar.tsx';
 import { RankBadge } from './RankBadge.tsx';
 import { StatBar } from './StatBar.tsx';
 import { Text } from './Text.tsx';
@@ -34,12 +36,16 @@ export function GalleryScreen() {
           <Button label="Disabled" disabled onPress={none} />
         </Section>
         <Section title="Rank badge"><View style={styles.row}>{ranks.map((r) => <RankBadge key={r} rank={r} />)}</View></Section>
+        <Section title="Rank avatar"><View style={styles.row}>{ranks.map((r) => <RankAvatar key={r} rank={r} />)}</View></Section>
         <Section title="Stat bar">
           <StatBar name="Order" value={12} max={20} /><StatBar name="Focus" max={20} />
           <StatBar name="Vitality" max={20} status="loading" /><StatBar name="Knowledge" max={20} status="error" />
         </Section>
         <Section title="System window (follows the OS reduced-motion setting)">
           <SystemWindow visible modal={false} title="A Rift has opened" kicker="You have been assigned"><Text>Clear the desk.</Text></SystemWindow>
+        </Section>
+        <Section title="Reality Diff (follows the OS reduced-motion setting)">
+          <RealityDiff before={{ id: 'before-1', label: 'Desk before' }} after={{ id: 'after-1', label: 'Desk after' }} />
         </Section>
         <Section title="States">{states.map((state) => <StateView key={state.kind} state={state} copy={copy} onAction={none} />)}</Section>
       </ScrollView>
