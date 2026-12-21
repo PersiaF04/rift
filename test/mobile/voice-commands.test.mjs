@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { routes } from "../../apps/mobile/src/navigation/routes.ts";
+import { tutorial } from "../../apps/mobile/src/flow/onboardingSteps.ts";
 import { normalizeUtterance, parseVoiceCommand, voicePhrasesFor } from "../../apps/mobile/src/voice/commands.ts";
 import { createCaptionedSpeechOut, createScriptedSpeechIn } from "../../apps/mobile/src/voice/ports.ts";
 
@@ -11,9 +12,24 @@ test("every screen's primary action is reachable by its spoken label, aliases, a
     assert.ok(phrases.length >= 2, `${r.name} needs a label and at least one alias`);
     for (const phrase of [...phrases, "next", "go"]) {
       const cmd = parseVoiceCommand(phrase, r.name);
-      assert.deepEqual(cmd, { kind: "primary", route: r.name, label: r.primary.label, next: r.primary.next }, `${r.name}: "${phrase}"`);
+      assert.equal(cmd.kind, "primary", `${r.name}: "${phrase}"`);
+      assert.equal(cmd.label, r.primary.label);
     }
   }
+});
+
+test("onboarding pages and tutorial steps resolve their step-specific action and target", () => {
+  assert.deepEqual(parseVoiceCommand("start", "Welcome", { page: 1 }),
+    { kind: "primary", route: "Welcome", label: "Start", next: "Welcome", nextParams: { page: 2 }, nextTutorialStep: undefined });
+  assert.deepEqual(parseVoiceCommand("allow camera", "CameraPriming"),
+    { kind: "primary", route: "CameraPriming", label: "Allow camera", next: "Tutorial", nextParams: undefined, nextTutorialStep: undefined });
+  tutorial.forEach((step, i) => {
+    const cmd = parseVoiceCommand(step.action, "Tutorial", { tutorialStep: i });
+    assert.equal(cmd.kind, "primary");
+    assert.equal(cmd.label, step.action);
+    assert.equal(cmd.nextTutorialStep, i + 1 < tutorial.length ? i + 1 : undefined);
+    assert.equal(cmd.next, i + 1 < tutorial.length ? undefined : "Home");
+  });
 });
 
 test("utterance normalization ignores casing, punctuation and extra spaces", () => {
@@ -45,16 +61,13 @@ test("scripted speech-in replays turns, times out when exhausted, and stops earl
   assert.deepEqual(await mic.listen(), { ok: true, transcript: "accept" });
   assert.deepEqual(await mic.listen(), { ok: false, error: "denied" });
   assert.deepEqual(await mic.listen(), { ok: false, error: "timeout" });
-  const stoppable = createScriptedSpeechIn(["accept", "seal"]);
-  stoppable.stop();
-  assert.deepEqual(await stoppable.listen(), { ok: false, error: "timeout" });
+  const s = createScriptedSpeechIn(["accept"]); s.stop();
+  assert.deepEqual(await s.listen(), { ok: false, error: "timeout" });
 });
 
 test("captioned speech-out always emits captions even when muted", async () => {
-  const spoken = [];
-  const captions = [];
-  const raw = { async speak(t) { spoken.push(t); }, stop() {} };
-  const muted = createCaptionedSpeechOut(raw, { muted: true, onCaption: (c) => captions.push(c) });
+  const spoken = [], captions = [];
+  const muted = createCaptionedSpeechOut({ async speak(t) { spoken.push(t); }, stop() {} }, { muted: true, onCaption: (c) => captions.push(c) });
   await muted.speak("Rift open.");
   assert.deepEqual(captions, ["Rift open."]);
   assert.deepEqual(spoken, []);

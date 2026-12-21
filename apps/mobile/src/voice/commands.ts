@@ -1,17 +1,15 @@
+import { nextTutorialStep, tutorial } from '../flow/onboardingSteps.ts';
+import { destination, type Params } from '../navigation/linking.ts';
 import { route, type RouteName } from '../navigation/routes.ts';
 
 // Voice command router (E7.R2, E16.R3): every screen's primary action is reachable by
 // speaking its label, a short alias, or "next"/"go", plus global Keeper commands.
 
+export type VoiceContext = { page?: number; tutorialStep?: number };
 export type VoiceCommand =
-  | { kind: 'primary'; route: RouteName; label: string; next?: RouteName }
-  | { kind: 'recall' }
-  | { kind: 'appeal' }
-  | { kind: 'hands_busy'; on: boolean }
-  | { kind: 'navigate'; target: RouteName }
-  | { kind: 'repeat' }
-  | { kind: 'help' }
-  | { kind: 'stop' }
+  | { kind: 'primary'; route: RouteName; label: string; next?: RouteName; nextParams?: Params; nextTutorialStep?: number }
+  | { kind: 'recall' } | { kind: 'appeal' } | { kind: 'hands_busy'; on: boolean }
+  | { kind: 'navigate'; target: RouteName } | { kind: 'repeat' } | { kind: 'help' } | { kind: 'stop' }
   | { kind: 'unknown'; heard: string; hint: string };
 
 const primaryAliases: Record<RouteName, readonly string[]> = {
@@ -52,17 +50,30 @@ export function normalizeUtterance(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').trim().replace(/\s+/g, ' ');
 }
 
-export function voicePhrasesFor(name: RouteName): readonly string[] {
-  const { primary } = route(name);
+function activePrimary(current: RouteName, ctx?: VoiceContext) {
+  if (current === 'Tutorial' && ctx?.tutorialStep !== undefined) {
+    const step = tutorial[ctx.tutorialStep];
+    if (!step) return undefined;
+    const nextStep = nextTutorialStep(ctx.tutorialStep);
+    return { label: step.action, next: nextStep === undefined ? ('Home' as RouteName) : undefined, nextParams: undefined, nextTutorialStep: nextStep };
+  }
+  const { primary } = route(current);
+  if (!primary) return undefined;
+  const dest = destination(current, ctx?.page ? { page: ctx.page } : undefined);
+  return { label: primary.label, next: dest?.name, nextParams: dest?.params, nextTutorialStep: undefined };
+}
+
+export function voicePhrasesFor(name: RouteName, ctx?: VoiceContext): readonly string[] {
+  const primary = activePrimary(name, ctx);
   if (!primary) return [];
   return [normalizeUtterance(primary.label), ...primaryAliases[name]];
 }
 
-export function parseVoiceCommand(utterance: string, current: RouteName): VoiceCommand {
+export function parseVoiceCommand(utterance: string, current: RouteName, ctx?: VoiceContext): VoiceCommand {
   const heard = normalizeUtterance(utterance);
-  const { primary } = route(current);
-  const primaryMatch = primary && (voicePhrasesFor(current).includes(heard) || genericPrimary.has(heard));
-  if (primaryMatch) return { kind: 'primary', route: current, label: primary.label, next: primary.next };
+  const primary = activePrimary(current, ctx);
+  const primaryMatch = primary && (voicePhrasesFor(current, ctx).includes(heard) || genericPrimary.has(heard));
+  if (primaryMatch) return { kind: 'primary', route: current, ...primary };
   for (const [pattern, make] of globalRules) if (pattern.test(heard)) return make();
   const hint = primary ? `Say "${primary.label}" or "help".` : 'Say "home" or "help".';
   return { kind: 'unknown', heard, hint };
