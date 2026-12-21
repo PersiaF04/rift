@@ -47,6 +47,7 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
           </View>
           {usingSamples ? <Text variant="caption" muted>Sample Rifts for this energy level</Text> : null}
           {items.map((r) => <Text key={r.id}>{formatRiftLine(r)}</Text>)}
+          <Button variant="secondary" label="Quest library" onPress={() => navigation.push('QuestLibrary')} />
           <Button label="Open the top Rift" disabled={!top} onPress={() => top && navigation.push('RiftWindow', { riftId: top.id })} />
         </>
       ) : null}
