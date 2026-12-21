@@ -54,3 +54,20 @@ test('ESLint enforces complexity 10, max-lines 400 (no skip), and no-explicit-an
   assert.ok((await eslint.lintText('export const bad: any = 1;\n', { filePath }))[0].messages.some((m) => m.ruleId === '@typescript-eslint/no-explicit-any'));
   assert.deepEqual((await eslint.lintText('export const ok = 1;\n', { filePath }))[0].messages, []);
 });
+
+// #157: ratchet for the stricter checks left out of tsconfig.base.json. Workspaces that
+// typecheck cleanly with them opt in here; apps/mobile and services/api (and rules'
+// noUncheckedIndexedAccess) still have errors and are tracked on the issue.
+test('workspaces that pass them resolve noUncheckedIndexedAccess and exactOptionalPropertyTypes', () => {
+  const cases = [
+    ['apps/web/tsconfig.json', true, true],
+    ['packages/contracts/tsconfig.json', true, true],
+    ['packages/rules/tsconfig.json', undefined, true],
+    ['services/notifier/tsconfig.json', true, true],
+    ['services/realtime/tsconfig.json', true, true],
+  ];
+  for (const [rel, nuia, eopt] of cases) {
+    const opts = resolveTsconfig(rel);
+    assert.deepEqual([opts.noUncheckedIndexedAccess, opts.exactOptionalPropertyTypes], [nuia, eopt], rel);
+  }
+});
