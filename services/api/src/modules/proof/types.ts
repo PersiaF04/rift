@@ -3,3 +3,4 @@
 export type ProofNonce = { value: string; expiresAt: string };
 export type Attestation = { kind: 'placeholder' | 'app_attest' | 'play_integrity'; nonce: string; token: string | null };
 export type ProofReceipt = { proofId: string; status: 'pending_verification' };
+export type AppealReceipt = { appealId: string; proofId: string };
