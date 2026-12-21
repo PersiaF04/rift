@@ -10,7 +10,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings';
 
 export type Route = {
   id: `S${number}`;
@@ -74,6 +74,8 @@ export const routes: readonly Route[] = [
   { id: 'S24', name: 'Privacy', title: t('route.Privacy.title'), primary: { label: t('route.Privacy.primary') },
     copy: { loading: t('route.Privacy.loading'), error: { title: t('route.Privacy.errorTitle'), body: t('route.Privacy.errorBody'), action: t('route.Privacy.errorAction') },
       offline: { title: t('route.default.offlineTitle'), body: t('route.Privacy.offlineBody') } } },
+  { id: 'S23', name: 'KeeperSettings', title: t('route.KeeperSettings.title'), primary: { label: t('route.KeeperSettings.primary') },
+    copy: { loading: t('route.KeeperSettings.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.KeeperSettings.offlineBody') } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
