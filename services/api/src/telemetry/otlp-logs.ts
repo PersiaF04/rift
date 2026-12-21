@@ -51,28 +51,31 @@ export function toOtlpLogRecord(line: string): Record<string, unknown> | undefin
 
 export interface OtlpLogExporterDeps {
   env: Env; serviceName: string; fetch?: typeof globalThis.fetch;
-  maxBatchSize?: number; maxQueueSize?: number; onError?: (err: unknown) => void;
+  maxBatchSize?: number; maxQueueSize?: number; flushIntervalMs?: number; onError?: (err: unknown) => void;
 }
 
 export function createOtlpLogExporter(deps: OtlpLogExporterDeps) {
   const url = otlpLogsUrl(deps.env);
   const headers = { 'content-type': 'application/json', ...parseOtlpHeaders(deps.env.OTEL_EXPORTER_OTLP_LOGS_HEADERS ?? deps.env.OTEL_EXPORTER_OTLP_HEADERS) };
   const send = deps.fetch ?? globalThis.fetch;
-  const maxBatchSize = deps.maxBatchSize ?? 64;
-  const maxQueueSize = deps.maxQueueSize ?? 512;
+  const { maxBatchSize = 64, maxQueueSize = 512, flushIntervalMs = 5_000 } = deps;
   const queue: Record<string, unknown>[] = [];
+  const inflight = new Set<Promise<void>>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
 
   async function flush(): Promise<void> {
-    if (queue.length === 0) return;
-    const logRecords = queue.splice(0, queue.length);
-    const body = JSON.stringify({
-      resourceLogs: [{ resource: { attributes: [{ key: 'service.name', value: { stringValue: deps.serviceName } }] }, scopeLogs: [{ scope: { name: '@rift/api' }, logRecords }] }],
-    });
-    try {
-      const res = await send(url, { method: 'POST', headers, body });
-      if (!res.ok) deps.onError?.(new Error(`OTLP logs export failed: ${res.status}`));
-    } catch (err) { deps.onError?.(err); }
+    if (timer) { clearTimeout(timer); timer = undefined; }
+    if (queue.length > 0) {
+      const logRecords = queue.splice(0, queue.length);
+      const body = JSON.stringify({ resourceLogs: [{ resource: { attributes: [{ key: 'service.name', value: { stringValue: deps.serviceName } }] }, scopeLogs: [{ scope: { name: '@rift/api' }, logRecords }] }] });
+      const p = Promise.resolve().then(() => send(url, { method: 'POST', headers, body }))
+        .then((res) => { if (!res.ok) deps.onError?.(new Error(`OTLP logs export failed: ${res.status}`)); })
+        .catch((err) => { deps.onError?.(err); })
+        .finally(() => { inflight.delete(p); });
+      inflight.add(p);
+    }
+    await Promise.all([...inflight]);
   }
 
   return {
@@ -83,6 +86,7 @@ export function createOtlpLogExporter(deps: OtlpLogExporterDeps) {
       if (queue.length >= maxQueueSize) queue.shift();
       queue.push(rec);
       if (queue.length >= maxBatchSize) void flush();
+      else if (!timer && flushIntervalMs > 0) { timer = setTimeout(() => { timer = undefined; void flush(); }, flushIntervalMs); timer.unref?.(); }
     },
     flush,
     async shutdown() { closed = true; await flush(); },

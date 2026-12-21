@@ -8,13 +8,7 @@ import type { SpanExporter } from '@opentelemetry/sdk-trace';
 import { createOtlpLogExporter } from './otlp-logs.ts';
 
 export type Env = Record<string, string | undefined>;
-export interface TelemetryDeps {
-  env: Env;
-  spanExporter?: SpanExporter;
-  metricReader?: MetricReader;
-  write?: (line: string) => void;
-  logFetch?: typeof globalThis.fetch;
-}
+export interface TelemetryDeps { env: Env; spanExporter?: SpanExporter; metricReader?: MetricReader; write?: (line: string) => void; logFetch?: typeof globalThis.fetch }
 
 /** Standard OTEL_* names only; OTLP credentials stay in OTEL_EXPORTER_OTLP_HEADERS, read by the exporter. */
 export function exporterKind(env: Env, signal: 'TRACES' | 'METRICS' | 'LOGS'): 'otlp' | 'console' | 'none' {

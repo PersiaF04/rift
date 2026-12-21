@@ -41,38 +41,44 @@ test('initTelemetry exports trace-stamped OTLP/HTTP JSON logs without leaking pr
   const payload = JSON.parse(sent[0].init.body);
   const rec = payload.resourceLogs[0].scopeLogs[0].logRecords[0];
   assert.equal(payload.resourceLogs[0].resource.attributes[0].value.stringValue, 'rift-api-test');
-  assert.equal(rec.traceId, span.spanContext().traceId);
-  assert.equal(rec.spanId, span.spanContext().spanId);
-  assert.equal(rec.severityNumber, 13);
-  assert.equal(rec.body.stringValue, 'readiness check failed');
+  assert.deepEqual([rec.traceId, rec.spanId, rec.severityNumber, rec.body.stringValue],
+    [span.spanContext().traceId, span.spanContext().spanId, 13, 'readiness check failed']);
 });
 
 test('toOtlpLogRecord redacts private fields and preserves typed attributes', () => {
   const rec = toOtlpLogRecord(JSON.stringify({
-    at: '2026-01-01T00:00:00.000Z', level: 'error', msg: 'boom',
-    idempotencyKey: 'SECRET', taskType: 'dishes', attempts: 2, score: 0.95, ok: false,
+    at: '2026-01-01T00:00:00.000Z', level: 'error', msg: 'boom', idempotencyKey: 'SECRET', taskType: 'dishes', attempts: 2, score: 0.95, ok: false,
   }));
   assert.equal(rec.severityText, 'ERROR');
   assert.deepEqual(rec.attributes, [
-    { key: 'taskType', value: { stringValue: 'dishes' } },
-    { key: 'attempts', value: { intValue: '2' } },
-    { key: 'score', value: { doubleValue: 0.95 } },
-    { key: 'ok', value: { boolValue: false } },
+    { key: 'taskType', value: { stringValue: 'dishes' } }, { key: 'attempts', value: { intValue: '2' } },
+    { key: 'score', value: { doubleValue: 0.95 } }, { key: 'ok', value: { boolValue: false } },
   ]);
 });
 
-test('export errors are isolated via onError and shutdown stops enqueuing', async () => {
+test('errors are isolated, shutdown awaits in-flight uploads, and timer flushes sparse logs', async () => {
   const errors = [];
-  let calls = 0;
+  let release, calls = 0, finished = false;
   const logs = createOtlpLogExporter({
-    env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector:4318' }, serviceName: 'rift-api',
-    fetch: async () => { calls += 1; return new Response('err', { status: 500 }); },
+    env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector:4318' }, serviceName: 'rift-api', maxBatchSize: 1, flushIntervalMs: 10,
+    fetch: async () => { calls += 1; await new Promise((r) => { release = r; }); finished = true; return new Response('err', { status: 500 }); },
     onError: (e) => errors.push(e),
   });
   logs.enqueue(JSON.stringify({ at: '2026-01-01T00:00:00.000Z', level: 'info', msg: 'a' }));
-  await logs.shutdown();
+  const shuttingDown = logs.shutdown();
+  await new Promise((r) => setTimeout(r, 15));
+  assert.equal(finished, false);
+  release();
+  await shuttingDown;
   logs.enqueue(JSON.stringify({ at: '2026-01-01T00:00:00.000Z', level: 'info', msg: 'b' }));
-  await logs.flush();
-  assert.equal(calls, 1);
-  assert.equal(errors.length, 1);
+  assert.deepEqual([finished, calls, errors.length], [true, 1, 1]);
+
+  let timerSent = 0;
+  const sparse = createOtlpLogExporter({
+    env: { OTEL_EXPORTER_OTLP_ENDPOINT: 'http://collector:4318' }, serviceName: 'rift-api', flushIntervalMs: 10,
+    fetch: async () => { timerSent += 1; return new Response('', { status: 200 }); },
+  });
+  sparse.enqueue(JSON.stringify({ at: '2026-01-01T00:00:00.000Z', level: 'warn', msg: 'alone' }));
+  await new Promise((r) => setTimeout(r, 40));
+  assert.equal(timerSent, 1);
 });
