@@ -4,3 +4,6 @@ export * from "./player.ts";
 export * from "./household.ts";
 export * from "./quest.ts";
 export * from "./rota.ts";
+export * from "./verdict.ts";
+export * from "./xp.ts";
+export * from "./proof.ts";
