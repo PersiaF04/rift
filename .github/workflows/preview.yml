@@ -88,6 +88,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
+          arch: x86_64
           script: |
             curl -fsSL "${{ vars.MAESTRO_PREVIEW_APK_URL }}" -o /tmp/rift-preview.apk
             adb install -r /tmp/rift-preview.apk
