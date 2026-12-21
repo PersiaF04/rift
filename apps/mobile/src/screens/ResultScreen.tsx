@@ -29,13 +29,13 @@ const awardedXp = (v: Verdict) => (v.status === 'approved' ? v.xpAwarded : 0);
 
 function VerdictBody({ data, view, color, onAppeal }: { data: Verdict; view: AppealView | null; color: Record<ColorRole, string>; onAppeal: () => void }) {
   const verdict = verdictView(data);
-  const toneColor = verdict.tone === 'action' ? color.action : verdict.tone === 'danger' ? color.danger : color.textMuted;
+  const toneColor = { action: color.action, danger: color.danger, muted: color.textMuted }[verdict.tone];
   return (
     <View style={styles.stack}>
       <ProofSeal status={data.status} xpAwarded={awardedXp(data)} />
       <View style={[styles.verdict, verdict.tone === 'danger' && { borderLeftWidth: border.thick, borderLeftColor: color.danger, paddingLeft: space[3] }]}>
         <Text variant="caption" style={{ color: toneColor }}>{verdict.kicker}</Text>
-        <Text variant="display" style={styles.num}>{verdict.headline}</Text>
+        {data.status !== 'approved' ? <Text variant="display" style={styles.num}>{verdict.headline}</Text> : null}
         {verdict.xpAwarded !== undefined ? <StatBar name="XP awarded" value={verdict.xpAwarded} max={Math.max(100, verdict.xpAwarded)} /> : null}
         {verdict.rankUp ? (
           <View style={styles.rankRow}><RankBadge rank={verdict.rankUp} /><Text variant="label">{verdict.detail}</Text></View>
@@ -92,7 +92,7 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <SystemPanel kicker={`${screen.id} // SYSTEM`} title={screen.title} accent={state.kind === 'ready'}>
+      <SystemPanel kicker={`${screen.id} // SYSTEM`} accent={state.kind === 'ready'}>
         {state.kind === 'ready'
           ? <VerdictBody data={state.data} view={view} color={color} onAppeal={sendAppeal} />
           : <StateView state={state} copy={copyFor(nav.name)} onAction={load} />}
