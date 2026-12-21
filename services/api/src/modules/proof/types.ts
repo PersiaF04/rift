@@ -6,6 +6,7 @@ export type ProofNonce = { value: string; expiresAt: string };
 export type Attestation = { kind: 'placeholder' | 'app_attest' | 'play_integrity'; nonce: string; token: string | null };
 export type ProofReceipt = { proofId: string; status: 'pending_verification' };
 export type ProofStatus = 'pending_verification' | 'awaiting_confirmation' | 'approved' | 'rejected' | 'appealed';
+export type AppealReceipt = { appealId: string; proofId: string };
 
 export type ProofSubmission = {
   riftId: string; taskType: TaskType; effort: Effort; nonce: string; attestation: Attestation;
