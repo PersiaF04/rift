@@ -2,7 +2,7 @@ import { welcomeNext } from '../flow/onboardingSteps.ts';
 import { devRoutes, route, routes, type DevRouteName, type RouteName } from './routes.ts';
 
 // `state` previews a designed state and `scale` previews Dynamic Type (1..3): rift://welcome?scale=2.5
-export type Params = { page?: number; state?: string; scale?: number } | undefined;
+export type Params = { page?: number; state?: string; scale?: number; proofId?: string } | undefined;
 export type ParamList = Record<RouteName | DevRouteName, Params>;
 
 export function parseScale(raw: string | number | undefined): number | undefined {

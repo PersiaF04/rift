@@ -4,7 +4,9 @@ export type Role = 'lead' | 'member';
 export type Invite = { token: string; householdId: string; expiresAt: string; link: string; qrPayload: string };
 export type InviteRecord = { token: string; householdId: string; createdBy: string; expiresAt: number; revokedAt: number | null };
 export type RotaTurn = { id: string; householdId: string; assigneeId: string | null; status: 'open' | 'closed' };
-export type JoinResult = { ok: true; householdId: string; role: Role } | { ok: false; reason: 'not_found' | 'expired' | 'revoked' | 'already_member' };
+export type JoinResult = { ok: true; householdId: string; role: Role }
+  | { ok: false; reason: 'not_found' | 'expired' | 'revoked' | 'already_member' }
+  | { ok: false; reason: 'rate_limited'; retryAfterSeconds: number };
 export type LeaveResult = { ok: true; releasedTurnIds: string[] } | { ok: false; reason: 'not_member' | 'last_lead' };
 export type RoleResult = { ok: true } | { ok: false; reason: 'forbidden' | 'not_found' | 'last_lead' };
 export type RevokeResult = { ok: true } | { ok: false; reason: 'forbidden' | 'not_found' };
@@ -83,12 +85,24 @@ export function createMemoryHouseholdStore(initialTurns: RotaTurn[] = []): House
   };
 }
 
-export type HouseholdDeps = { store: HouseholdStore; now: () => number; ttlMs?: number; baseUrl?: string; random?: () => string };
+/** Join limiters run before the token lookup so invite tokens cannot be enumerated (E6.R1). */
+export type JoinLimiter = { allow(key: string): { ok: true } | { ok: false; retryAfterSeconds: number } };
+export type JoinLimiters = { user: JoinLimiter; ip: JoinLimiter };
+export type HouseholdDeps = {
+  store: HouseholdStore; now: () => number; ttlMs?: number; baseUrl?: string; random?: () => string; joinLimiters?: JoinLimiters;
+};
 export const DEFAULT_INVITE_TTL_MS = 7 * 24 * 60 * 60_000;
+/** 128 bits of base64url is 22 characters; anything shorter is guessable. */
+export const MIN_INVITE_TOKEN_CHARS = 22;
+
+export function assertStrongInviteToken(token: string): void {
+  if (!/^[A-Za-z0-9_-]+$/.test(token) || token.length < MIN_INVITE_TOKEN_CHARS) throw new Error('invite token must be >= 128-bit base64url');
+}
 
 export async function createInvite(deps: HouseholdDeps, householdId: string, actorId: string): Promise<{ ok: true; invite: Invite } | { ok: false; reason: 'forbidden' }> {
   if ((await deps.store.getRole(householdId, actorId)) !== 'lead') return { ok: false, reason: 'forbidden' };
   const token = (deps.random ?? (() => randomBytes(24).toString('base64url')))();
+  assertStrongInviteToken(token);
   const expiresAt = deps.now() + (deps.ttlMs ?? DEFAULT_INVITE_TTL_MS);
   await deps.store.insertInvite({ token, householdId, createdBy: actorId, expiresAt, revokedAt: null });
   const base = (deps.baseUrl ?? 'https://rift.app').replace(/\/$/, '');
@@ -96,6 +110,15 @@ export async function createInvite(deps: HouseholdDeps, householdId: string, act
 }
 
 export const revokeInvite = (deps: HouseholdDeps, householdId: string, actorId: string, token: string) => deps.store.revokeInvite(householdId, actorId, token, deps.now());
-export const joinByInvite = (deps: HouseholdDeps, playerId: string, token: string) => deps.store.joinByInvite(playerId, token, deps.now());
+export async function joinByInvite(deps: HouseholdDeps, playerId: string, token: string, ip?: string): Promise<JoinResult> {
+  const limiters = deps.joinLimiters;
+  if (limiters) {
+    // Fail closed: a join without a client IP shares one bucket instead of skipping the IP limit.
+    for (const verdict of [limiters.user.allow(playerId), limiters.ip.allow(ip || 'unknown-ip')]) {
+      if (!verdict.ok) return { ok: false, reason: 'rate_limited', retryAfterSeconds: verdict.retryAfterSeconds };
+    }
+  }
+  return deps.store.joinByInvite(playerId, token, deps.now());
+}
 export const setRole = (deps: HouseholdDeps, householdId: string, actorId: string, targetId: string, role: Role) => deps.store.setRole(householdId, actorId, targetId, role);
 export const leaveHousehold = (deps: HouseholdDeps, householdId: string, playerId: string) => deps.store.leave(householdId, playerId);
