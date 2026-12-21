@@ -62,7 +62,7 @@ jobs:
             args=(DATABASE_URL="$DATABASE_URL" REDIS_URL="$REDIS_URL")
             [ "$svc" = "api" ] && args+=(DATABASE_URL_DIRECT="$DATABASE_URL_DIRECT")
             flyctl secrets set --app "$app" --stage "${args[@]}"
-            flyctl deploy --config "services/$svc/fly.toml" --dockerfile Dockerfile --build-target "$svc" --region lhr --remote-only
+            flyctl deploy --config "services/$svc/fly.toml" --dockerfile Dockerfile --build-target "$svc" --primary-region lhr --remote-only
           done
           for svc in api realtime; do
             curl -fsS --retry 5 --retry-delay 3 --retry-all-errors "https://rift-staging-$svc.fly.dev/readyz"
