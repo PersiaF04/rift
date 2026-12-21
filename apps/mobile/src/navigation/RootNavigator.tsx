@@ -1,12 +1,20 @@
 import { NavigationContainer, DarkTheme, DefaultTheme, getStateFromPath } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { ComponentType } from 'react';
 
+import { FriendsScreen } from '../screens/FriendsScreen.tsx';
 import { HouseholdScreen } from '../screens/HouseholdScreen.tsx';
 import { InboxScreen } from '../screens/InboxScreen.tsx';
+import { KeeperSettingsScreen } from '../screens/KeeperSettingsScreen.tsx';
+import { LedgerScreen } from '../screens/LedgerScreen.tsx';
+import { RankUpScreen, RiftWindowScreen } from '../screens/MomentScreens.tsx';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen.tsx';
+import { PrivacyRoute } from '../screens/PrivacyScreen.tsx';
+import { ProfileSetupScreen } from '../screens/ProfileSetupScreen.tsx';
 import { ProofCaptureScreen } from '../screens/ProofCaptureScreen.tsx';
 import { ResultScreen } from '../screens/ResultScreen.tsx';
+import { SettingsScreen } from '../screens/SettingsScreen.tsx';
+import { StatusScreen } from '../screens/StatusScreen.tsx';
 import { StubScreen } from '../screens/StubScreen.tsx';
 import { TutorialScreen } from '../screens/TutorialScreen.tsx';
 import { WelcomeScreen } from '../screens/WelcomeScreen.tsx';
@@ -16,11 +24,8 @@ import { devScreens, initialParams, linking, resolveLinkPath, type ParamList } f
 import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
-const screens: Partial<Record<RouteName, ComponentType<any>>> = {
-  Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen,
-  Household: HouseholdScreen, ProofCapture: ProofCaptureScreen, Result: ResultScreen,
-  Inbox: InboxScreen, NotificationSettings: NotificationSettingsScreen,
-};
+type ScreenComponent = ComponentType<NativeStackScreenProps<ParamList, RouteName>>;
+const screens: Partial<Record<RouteName, ScreenComponent>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen as ScreenComponent, RiftWindow: RiftWindowScreen, RankUp: RankUpScreen, Household: HouseholdScreen, ProofCapture: ProofCaptureScreen as ScreenComponent, Result: ResultScreen, Friends: FriendsScreen as ScreenComponent, ProfileSetup: ProfileSetupScreen as ScreenComponent, Status: StatusScreen, Settings: SettingsScreen, Privacy: PrivacyRoute, KeeperSettings: KeeperSettingsScreen as ScreenComponent, Ledger: LedgerScreen as ScreenComponent, Inbox: InboxScreen, NotificationSettings: NotificationSettingsScreen };
 
 export function RootNavigator() {
   const { scheme, color } = useTheme();

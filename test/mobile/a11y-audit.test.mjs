@@ -19,7 +19,7 @@ const tags = (code) => [...code.matchAll(/<([A-Z][\w.]*)/g)].map((m) => {
   let depth = 0, quote = null, i = m.index + m[0].length;
   for (; i < code.length; i++) {
     const c = code[i];
-    if (quote) { if (c === quote) quote = null; } else if (c === "'" || c === '"' || c === "`") quote = c;
+    if (quote) { if (c === quote) quote = null; } else if ("'\"`".includes(c)) quote = c;
     else if (c === "{") depth++; else if (c === "}") depth--; else if (c === ">" && depth === 0) break;
   }
   return { name: m[1], props: code.slice(m.index, i), line: code.slice(0, m.index).split("\n").length };
@@ -28,7 +28,7 @@ const each = (fn) => Object.entries(files).flatMap(([file, code]) => tags(code).
 
 test("every screen and the gallery are in the audit", () => {
   for (const f of ["screens/WelcomeScreen.tsx", "screens/TutorialScreen.tsx", "screens/StubScreen.tsx",
-    "screens/HouseholdScreen.tsx", "screens/InboxScreen.tsx", "screens/NotificationSettingsScreen.tsx",
+    "screens/HouseholdScreen.tsx", "screens/LedgerScreen.tsx", "screens/InboxScreen.tsx", "screens/NotificationSettingsScreen.tsx",
     "ui/gallery.tsx", "states/StateView.tsx", "system-window/SystemWindow.tsx"]) src(f);
 });
 
@@ -36,7 +36,7 @@ test("every interactive element has a screen-reader label (and a role when it's 
   each(({ name, props, line }, file) => {
     if (!/\bon(Press|LongPress|ValueChange|ChangeText)=/.test(props)) return;
     const at = `${file}:${line} <${name}>`;
-    if (name === "Button" || name === "SwitchRow") return assert.match(props, /\blabel=(\{[^}\s]|"[^"]+")/, `${at} has no label`);
+    if (name === "Button" || name === "PrimaryButton" || name === "GhostButton" || name === "SwitchRow") return assert.match(props, /\blabel=(\{[^}\s]|"[^"]+")/, `${at} has no label`);
     assert.notEqual(name, "Switch", `${at} uses a bare Switch (31pt on iOS); use kit SwitchRow`);
     assert.match(props, /\baccessibilityLabel=/, `${at} has no accessibilityLabel`);
     if (name !== "TextInput") assert.match(props, /\baccessibilityRole=/, `${at} has no role`);
