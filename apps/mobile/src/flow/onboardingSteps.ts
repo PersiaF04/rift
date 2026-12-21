@@ -21,7 +21,7 @@ export type TutorialStep = { kicker: string; title: string; body: string; action
 export const tutorial: readonly TutorialStep[] = [
   { kicker: 'You have been assigned', title: 'A Rift has opened on your desk', body: 'Clear the desk. It takes about two minutes.', action: 'Accept' },
   { kicker: 'Rift in progress', title: 'Clear the desk', body: 'Put things away, bin the rubbish, wipe the surface. Tap when it is clear.', action: 'It is clear' },
-  { kicker: 'Proof', title: 'Seal your proof', body: 'Real Rifts take a before and after with the Lens. This one runs on trust.', action: 'Seal proof' },
+  { kicker: 'Proof', title: 'Seal your proof', body: 'The Lens hides faces, screens and papers on this phone, then seals your before and after.', action: 'Seal proof' },
   { kicker: 'Rift cleared', title: 'That is the loop', body: 'Open, clear, prove. XP lands once the server checks a proof.', action: 'Open the quest board' },
 ];
 
