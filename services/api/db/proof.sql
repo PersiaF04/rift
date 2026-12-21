@@ -37,3 +37,9 @@ CREATE TABLE IF NOT EXISTS xp_ledger (
   id bigserial PRIMARY KEY, player_id text NOT NULL, proof_id text NOT NULL UNIQUE REFERENCES proofs(id),
   xp int NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Appeals: one per proof, idempotent by (player_id, idempotency_key).
+CREATE TABLE IF NOT EXISTS appeals (
+  id text PRIMARY KEY, proof_id text NOT NULL UNIQUE REFERENCES proofs(id), player_id text NOT NULL,
+  idempotency_key text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), UNIQUE (player_id, idempotency_key)
+);
