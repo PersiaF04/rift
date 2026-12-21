@@ -45,8 +45,10 @@ export function extractDeclarations(files) {
     for (const stmt of splitTopLevel(stripComments(raw), ";")) {
       const m = /^(export\s+)?(const|type|interface|function)\s+(\w+)\b([\s\S]*)$/.exec(stmt);
       const re = !m && /^export\s+\*\s+from\s+["']([^"']+)["']$/.exec(stmt);
+      const named = !m && !re && /^export\s+(?:type\s+)?\{([\s\S]*)\}(?:\s+from\s+["']([^"']+)["'])?$/.exec(stmt);
       if (m) map.set(`${file}:${m[1] ? "" : "internal:"}${m[3]}`, norm(`${m[2]} ${m[3]}${m[4]}`));
       else if (re) map.set(`${file}:*:${re[1]}`, norm(stmt));
+      else if (named) for (const s of splitTopLevel(named[1])) map.set(`${file}:export:${norm(s)}`, `${norm(s)}:${named[2] ?? ""}`);
     }
   }
   return map;

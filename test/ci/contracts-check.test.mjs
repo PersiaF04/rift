@@ -25,12 +25,13 @@ test("breaking changes without a major bump fail; major bump passes", () => {
     ["required parent with optional child", `export const RankSchema = z.enum(["E", "D"]); export const PlayerSchema = z.strictObject({ id: z.string(), xp: z.number(), meta: z.strictObject({ note: z.string().optional() }) });`],
     ["changed field type", `export const RankSchema = z.enum(["E", "D"]); export const PlayerSchema = z.strictObject({ id: z.string(), xp: z.string() });`],
     ["removed enum value", `export const RankSchema = z.enum(["E"]); export const PlayerSchema = z.strictObject({ id: z.string(), xp: z.number() });`],
+    ["removed named re-export", `export const RankSchema = z.enum(["E", "D"]); export const PlayerSchema = z.strictObject({ id: z.string(), xp: z.number() }); export { RankSchema } from "./r.ts";`, `${BASE}\nexport { RankSchema, PlayerSchema } from "./r.ts";`],
   ];
-  for (const [label, headSrc] of cases) {
-    const fail = checkContracts({ baseVersion: "0.1.0", headVersion: "0.2.0", baseFiles: { "p.ts": BASE }, headFiles: { "p.ts": headSrc } });
+  for (const [label, headSrc, baseSrc = BASE] of cases) {
+    const fail = checkContracts({ baseVersion: "0.1.0", headVersion: "0.2.0", baseFiles: { "p.ts": baseSrc }, headFiles: { "p.ts": headSrc } });
     assert.equal(fail.ok, false, `${label} must fail on minor bump`);
     assert.equal(fail.requiredBump, "major");
-    const pass = checkContracts({ baseVersion: "0.1.0", headVersion: "1.0.0", baseFiles: { "p.ts": BASE }, headFiles: { "p.ts": headSrc } });
+    const pass = checkContracts({ baseVersion: "0.1.0", headVersion: "1.0.0", baseFiles: { "p.ts": baseSrc }, headFiles: { "p.ts": headSrc } });
     assert.equal(pass.ok, true, `${label} must pass on major bump`);
   }
 });
