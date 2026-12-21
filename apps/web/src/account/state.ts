@@ -34,7 +34,7 @@ export function describeAccountState(state: Exclude<AccountViewState, { kind: "r
         action: "Sign in again",
       };
     case "error":
-      return { role: "alert", title: "Account unavailable", body: state.message, action: state.retryable ? "Try again" : undefined };
+      return { role: "alert", title: "Account unavailable", body: state.message, ...(state.retryable ? { action: "Try again" } : {}) };
     case "offline":
       return { role: "alert", title: "You're offline", body: "Reconnect to manage your subscription, export data, or delete your account.", action: "Try again" };
   }
