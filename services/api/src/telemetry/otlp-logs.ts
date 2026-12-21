@@ -1,4 +1,4 @@
-import { PRIVATE_FIELD } from './log.ts';
+import { PRIVATE_FIELD, scrubPrivate } from './log.ts';
 
 type Env = Record<string, string | undefined>;
 type OtlpValue = { stringValue: string } | { boolValue: boolean } | { intValue: string } | { doubleValue: number };
@@ -37,7 +37,7 @@ export function toOtlpLogRecord(line: string): Record<string, unknown> | undefin
   const [severityNumber, severityText] = SEVERITY[String(parsed.level ?? 'info')] ?? SEVERITY.info;
   const attributes = Object.entries(parsed)
     .filter(([k, v]) => !RESERVED.has(k) && v !== undefined && !PRIVATE_FIELD.test(k))
-    .map(([key, value]) => ({ key, value: toAnyValue(value) }));
+    .map(([key, value]) => ({ key, value: toAnyValue(scrubPrivate(value)) }));
   return {
     timeUnixNano: `${BigInt(Number.isFinite(ms) ? ms : Date.now()) * 1_000_000n}`,
     severityNumber,
