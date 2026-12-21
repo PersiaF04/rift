@@ -7,6 +7,7 @@ import { gate } from '../lens/gates.ts';
 import { redact, type LensDevice } from '../lens/redact.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
 import { judgingLoading, resultProofId, verdictLines } from '../result/verdict.ts';
+import { boardLines, duelLine } from '../social/social.ts';
 import type { ScreenState } from '../states/screenState.ts';
 
 type Loaded = { lines: string[] };
@@ -61,6 +62,8 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     c.confirmedBy ? `${c.chore} by ${c.by}: already confirmed by ${c.confirmedBy}` : `${c.chore} by ${c.by}: confirm or question`) } : null),
   EchoGallery: async (p) => map(await p.getEchoes(), (list) =>
     list.length ? { lines: list.map((e) => (e.earnedAt ? `${e.name}: ${e.moments.length} moments` : `Locked: ${e.hint}`)) } : null),
+  Friends: async (p) => map(await p.getSocial(), (s) =>
+    s.friends.length || s.householdBoard.length ? { lines: [...boardLines(s.friends.length ? s.friendsBoard : s.householdBoard, s.friends.length ? 'friends' : 'household', s.resetsAt), ...s.duels.map(duelLine)] } : null),
 };
 
 export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {

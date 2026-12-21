@@ -9,7 +9,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'EchoGallery';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'EchoGallery' | 'Friends';
 
 export type Route = {
   id: `S${number}`;
@@ -66,6 +66,9 @@ export const routes: readonly Route[] = [
   { id: 'S19', name: 'EchoGallery', title: 'Echo gallery', primary: { label: 'Open an Echo' },
     copy: { empty: { title: 'No Echoes earned yet', body: 'Clear Rifts to unlock Echoes. Each mark holds the real moments behind it.' },
       loading: 'Loading your Echoes', offline: { title: "You're offline", body: 'Your Echoes load when you are back online.' } } },
+  { id: 'S20', name: 'Friends', title: 'Friends', primary: { label: 'Challenge to a duel' },
+    copy: { empty: { title: 'Invite friends', body: 'Share your handle or link. Household and friends boards appear once someone joins.' },
+      loading: 'Loading friends and boards', offline: { title: "You're offline", body: 'Showing your saved friends and weekly board.' } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
