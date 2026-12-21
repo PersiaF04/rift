@@ -37,10 +37,11 @@ test("an unknown Rift is not_found", async () => {
   assert.deepEqual(await replay().getRift("nope"), { ok: false, error: { kind: "not_found" } });
 });
 
-test("RIFT_PROVIDERS defaults to replay and rejects unknown providers or scenarios", () => {
-  assert.equal(typeof selectProvider(undefined, undefined).getQuestBoard, "function");
+test("RIFT_PROVIDERS defaults to http, keeps replay behind a flag, and rejects unknown values", () => {
+  assert.equal(typeof selectProvider(undefined, undefined, { apiUrl: "https://api.staging.rift.example" }).getQuestBoard, "function");
+  assert.throws(() => selectProvider(undefined, undefined), /EXPO_PUBLIC_API_URL/);
   assert.equal(typeof selectProvider("replay", "slow").getQuestBoard, "function");
-  assert.throws(() => selectProvider("http", undefined), /available: replay/);
+  assert.throws(() => selectProvider("bogus", undefined), /available: http, replay/);
   assert.throws(() => selectProvider("replay", "chaos"), /RIFT_REPLAY_SCENARIO/);
 });
 

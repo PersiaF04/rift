@@ -40,6 +40,8 @@ jobs:
         env:
           CI: 1
           EXPO_BASE_URL: /${{ github.event.repository.name }}/pr-${{ github.event.pull_request.number }}
+          EXPO_PUBLIC_API_URL: ${{ vars.STAGING_API_URL }}
+          RIFT_PROVIDERS: ${{ vars.STAGING_API_URL != '' && 'http' || 'replay' }}
       - uses: actions/upload-artifact@v4
         with:
           name: web-preview
