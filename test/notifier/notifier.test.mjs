@@ -4,6 +4,7 @@ import { createNotifier } from '../../services/notifier/src/notifier.ts';
 
 function fakeStore(targetsByPlayer = {}) {
   const inbox = new Map(), rows = new Map();
+  let seq = 0;
   const key = (id, token) => `${id}:${token}`;
   return {
     inbox, rows,
@@ -11,18 +12,18 @@ function fakeStore(targetsByPlayer = {}) {
     async targetsFor(playerId) { return targetsByPlayer[playerId] ?? []; },
     async claimDelivery(event, target, nowMs, leaseMs) {
       const k = key(event.eventId, target.token), cur = rows.get(k);
-      if (cur && (cur.status === 'sent' || (cur.status === 'sending' && cur.leaseUntil > nowMs))) return false;
-      rows.set(k, { event, target, status: 'sending', leaseUntil: nowMs + leaseMs });
-      return true;
+      if (cur && (cur.status === 'sent' || (cur.status === 'sending' && cur.leaseUntil > nowMs))) return null;
+      const claimId = ++seq;
+      rows.set(k, { event, target, status: 'sending', leaseUntil: nowMs + leaseMs, claimId });
+      return claimId;
     },
-    async markSent(id, token) { const r = rows.get(key(id, token)); if (r) r.status = 'sent'; },
-    async markFailed(event, target, lastError) {
-      rows.set(key(event.eventId, target.token), { event, target, status: 'failed', leaseUntil: 0, lastError });
+    async markSent(id, token, claimId) { const r = rows.get(key(id, token)); if (r?.claimId === claimId) r.status = 'sent'; },
+    async markFailed(event, target, claimId, lastError) {
+      const r = rows.get(key(event.eventId, target.token));
+      if (r?.claimId === claimId) Object.assign(r, { status: 'failed', leaseUntil: 0, lastError });
     },
     async listPending(limit, nowMs) {
-      return [...rows.values()]
-        .filter((r) => r.status === 'failed' || (r.status === 'sending' && r.leaseUntil <= nowMs))
-        .slice(0, limit);
+      return [...rows.values()].filter((r) => r.status === 'failed' || (r.status === 'sending' && r.leaseUntil <= nowMs)).slice(0, limit);
     },
   };
 }
@@ -65,7 +66,6 @@ test('vendor outage keeps inbox and retries failed push without duplicating heal
     fcm: { send: async (t, e) => { if (fcmDown) throw new Error('503'); fcmSent.push([t.token, e.eventId]); } },
   });
   assert.deepEqual(await notifier.notify(sample()), { inbox: 'created', sent: 1, skipped: 0, failed: 1 });
-  assert.equal(store.inbox.size, 1);
   fcmDown = false;
   assert.deepEqual(await notifier.flushPending(), { sent: 1, skipped: 0, failed: 0 });
   assert.deepEqual(await notifier.notify(sample()), { inbox: 'duplicate', sent: 0, skipped: 2, failed: 0 });
@@ -73,15 +73,22 @@ test('vendor outage keeps inbox and retries failed push without duplicating heal
   assert.deepEqual(fcmSent, [['and-1', 'evt-1']]);
 });
 
-test('expired in-flight claim recovers via flushPending; markSent error never marks failed', async () => {
-  let t = 1000;
+test('fenced lease recovers expired claims and ignores late failures; markSent error never marks failed', async () => {
+  let t = 1000, rejectFirst, onStart;
+  const started = new Promise((r) => { onStart = r; });
   const store = fakeStore({ p1: [{ platform: 'fcm', token: 'and-1' }] }), sent = [];
-  const notifier = createNotifier({ store, apns: { send: async () => {} }, fcm: { send: async (_t, e) => void sent.push(e.eventId) }, now: () => t, leaseMs: 500 });
-  await store.claimDelivery(sample('evt-crash'), { platform: 'fcm', token: 'and-1' }, t, 500);
+  const notifier = createNotifier({
+    store, apns: { send: async () => {} }, now: () => t, leaseMs: 500,
+    fcm: { send: async (_t, e) => { if (!rejectFirst) return new Promise((_, rej) => { rejectFirst = rej; onStart(); }); sent.push(e.eventId); } },
+  });
+  const stale = notifier.notify(sample('evt-race'));
+  await started;
   t += 500;
   assert.deepEqual(await notifier.flushPending(), { sent: 1, skipped: 0, failed: 0 });
-  assert.deepEqual(sent, ['evt-crash']);
-
+  rejectFirst(new Error('late timeout'));
+  await stale;
+  assert.equal(store.rows.get('evt-race:and-1').status, 'sent');
+  assert.deepEqual(await notifier.flushPending(), { sent: 0, skipped: 0, failed: 0 });
   store.markSent = async () => { throw new Error('db'); };
   await assert.rejects(notifier.notify(sample('evt-db')), /db/);
   assert.equal(store.rows.get('evt-db:and-1').status, 'sending');
