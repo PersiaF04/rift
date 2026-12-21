@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ComponentType } from 'react';
 
 import { HouseholdScreen } from '../screens/HouseholdScreen.tsx';
+import { ProofCaptureScreen } from '../screens/ProofCaptureScreen.tsx';
 import { ResultScreen } from '../screens/ResultScreen.tsx';
 import { RotaWeekScreen } from '../screens/RotaWeekScreen.tsx';
 import { StubScreen } from '../screens/StubScreen.tsx';
@@ -16,7 +17,7 @@ import { initialRoute, routes, type RouteName } from './routes.ts';
 const Stack = createNativeStackNavigator<ParamList>();
 const screens: Partial<Record<RouteName, ComponentType<any>>> = {
   Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen,
-  Household: HouseholdScreen, RotaWeek: RotaWeekScreen, Result: ResultScreen,
+  Household: HouseholdScreen, RotaWeek: RotaWeekScreen, ProofCapture: ProofCaptureScreen, Result: ResultScreen,
 };
 
 export function RootNavigator() {

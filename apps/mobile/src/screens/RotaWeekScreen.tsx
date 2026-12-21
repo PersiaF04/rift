@@ -23,7 +23,7 @@ export function RotaWeekScreen({ navigation, route: nav }: NativeStackScreenProp
   const { color } = useTheme();
   const screen = route(nav.name), next = destination(nav.name, nav.params), { state, retry } = useScreen(nav.name, nav.params?.state);
   const [house, setHouse] = useState<Household | null>(null), [peerId, setPeerId] = useState<string>(), [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState<{ text: string; seq: number }>(), keys = useRef(new Map<string, IdempotencyKey>());
+  const [status, setStatus] = useState<string>(), keys = useRef(new Map<string, IdempotencyKey>());
 
   useEffect(() => {
     let active = true;
@@ -31,19 +31,19 @@ export function RotaWeekScreen({ navigation, route: nav }: NativeStackScreenProp
     return () => { active = false; };
   }, [state.kind]);
 
-  useAnnounce(feedback?.text, feedback?.seq);
+  useAnnounce(status);
   const week = house ? rotaWeek(house.members, house.chores, house.claims) : [];
   const peers = house ? swapPeers(house.members, house.me) : [], peer = peers.find((m) => m.id === peerId) ?? peers[0];
   const incoming = (house?.swaps ?? []).filter((s) => s.status === 'pending' && s.toMemberId === house?.me);
   const conflict = house ? claimConflict(week, house.me) : undefined;
-  const note = feedback?.text ?? (conflict ? `${conflict.first.name} claimed it first: ${days[conflict.day]}, ${conflict.chore}. Pick another day.` : undefined);
+  const note = status ?? (conflict ? `${conflict.first.name} claimed it first: ${days[conflict.day]}, ${conflict.chore}. Pick another day.` : undefined);
   const nameOf = (id: string) => house?.members.find((m) => m.id === id)?.name ?? id;
   const keyFor = (id: string) => keys.current.get(id) ?? (keys.current.set(id, newKey()), keys.current.get(id)!);
   const run = async <T,>(id: string, call: (k: IdempotencyKey) => Promise<ApiResult<T>>, pick: (v: T) => Household, msg: (r: ApiResult<T>) => string) => {
     setBusy(true);
     const r = await call(keyFor(id));
     if (r.ok) { keys.current.delete(id); setHouse(pick(r.value)); }
-    setFeedback((p) => ({ text: msg(r), seq: (p?.seq ?? 0) + 1 }));
+    setStatus(msg(r));
     setBusy(false);
   };
 
