@@ -2,10 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { createKeyFactory } from "../../apps/mobile/src/api/idempotency.ts";
+import { copyFor, route } from "../../apps/mobile/src/navigation/routes.ts";
 import { createReplayLinkedServices, previewLinkedState, primaryTarget, serviceRowView, toLinkedState } from "../../apps/mobile/src/services/linkedServices.ts";
 
 const instant = () => Promise.resolve();
 const key = (n) => createKeyFactory(() => `00000000-0000-4000-8000-0000000000${n}`)();
+
+test("S28 route matches screens.md copy and Connect primary action", () => {
+  assert.equal(route("LinkedServices").id, "S28");
+  assert.equal(route("LinkedServices").primary.label, "Connect");
+  const copy = copyFor("LinkedServices");
+  assert.deepEqual([copy.empty.title, copy.loading, copy.error.title, copy.error.action], ["None linked", "Connecting", "Auth failed", "Retry"]);
+});
 
 test("auth_failed and revoked states render as alerts, protect past awards, and offer recovery", () => {
   const failed = serviceRowView({ id: "github", name: "GitHub", scope: "Public commits", status: "auth_failed" });

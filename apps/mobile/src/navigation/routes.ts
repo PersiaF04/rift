@@ -9,7 +9,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'LinkedServices';
 
 export type Route = {
   id: `S${number}`;
@@ -63,6 +63,11 @@ export const routes: readonly Route[] = [
     copy: { empty: { title: 'No invite yet', body: 'Ask a housemate to send you their link.' }, loading: 'Checking the invite' } },
   { id: 'S16', name: 'SpotCheck', title: 'Spot-check', primary: { label: 'Confirm', next: 'Household' },
     copy: { empty: { title: 'Nothing to check', body: 'When a housemate clears a Rift, it shows here for you to confirm.' }, loading: 'Loading spot-checks' } },
+  { id: 'S28', name: 'LinkedServices', title: 'Linked services', primary: { label: 'Connect' },
+    copy: { empty: { title: 'None linked', body: 'Connect a service to verify coding or reading Rifts.', action: 'Connect' },
+      loading: 'Connecting',
+      error: { title: 'Auth failed', body: 'Sign-in did not complete. Nothing was lost.', action: 'Retry' },
+      offline: { title: "You're offline", body: 'Linked services need a connection to sign in or disconnect.' } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
