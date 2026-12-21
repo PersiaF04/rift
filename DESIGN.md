@@ -49,6 +49,9 @@ Source of truth: `apps/mobile/src/theme/tokens.ts` (dark field is the primary sc
 ## Requirements implemented
 
 - [x] Direction picked (#11) and tokens derived into `DESIGN.md` and `apps/mobile/src/theme/tokens.ts`.
+- [x] Manhwa System primitives (`SystemPanel`, `RankMark`, `StatRow`/`StatBar`, `PrimaryButton`/`GhostButton`, `SystemAlert`).
+- [x] Centred phone-width web shell (`max 430px`) on dark field (`WebShell`).
+- [x] Welcome onboarding restyled (`WelcomeScreen`), Rift-open alert (`RiftOpenAlert`), Rank-up ceremony (`RankUpCeremony`), and remaining screens swept.
 
 ## Exceptions
 

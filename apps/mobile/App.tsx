@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { RootNavigator } from './src/navigation/RootNavigator.tsx';
+import { WebShell } from './src/ui/WebShell.tsx';
 
 const WEB_FONTS_HREF =
   'https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=IBM+Plex+Sans:wght@400;600;700&display=swap';
@@ -20,7 +21,9 @@ export default function App() {
   }, []);
   return (
     <SafeAreaProvider>
-      <RootNavigator />
+      <WebShell>
+        <RootNavigator />
+      </WebShell>
       <StatusBar style="light" />
     </SafeAreaProvider>
   );
