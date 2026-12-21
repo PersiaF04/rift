@@ -2,9 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
-const SERVICES = [
-  ['api', 3000, true], ['workers', 3001, false], ['notifier', 3002, false], ['realtime', 3003, true],
-];
+const SERVICES = [['api', 3000, true], ['workers', 3001, false], ['notifier', 3002, false], ['realtime', 3003, true]];
 const workflow = readFileSync('.github/workflows/deploy-staging.yml', 'utf8');
 
 test('every service has a fly.toml targeting lhr, its Dockerfile target, and health checks', () => {
@@ -21,7 +19,7 @@ test('every service has a fly.toml targeting lhr, its Dockerfile target, and hea
   assert.match(readFileSync('services/api/fly.toml', 'utf8'), /\[deploy\][\s\S]*release_command\s*=.*DATABASE_URL_DIRECT.*migrate\.ts/);
 });
 
-test('deploy-staging workflow targets staging on push to main and skips cleanly when secrets are missing', () => {
+test('deploy-staging workflow targets staging on push to main and skips cleanly only when secrets are missing', () => {
   assert.match(workflow, /push:\s*\n\s*branches:\s*\[main\]/);
   assert.equal((workflow.match(/^\s+environment:\s*staging$/gm) ?? []).length, 2);
   assert.match(workflow, /if:\s*needs\.check-secrets\.outputs\.ready == 'true'/);
@@ -29,12 +27,15 @@ test('deploy-staging workflow targets staging on push to main and skips cleanly 
   assert.doesNotMatch(workflow, /^\s+if:.*[^a-zA-Z0-9_-]secrets\./m);
 });
 
-test('deploy-staging workflow reads only the four staging secrets and deploys api first', () => {
+test('deploy-staging idempotently creates personal-org apps, syncs secrets, deploys lhr, and verifies health', () => {
   const expected = ['DATABASE_URL', 'DATABASE_URL_DIRECT', 'FLY_API_TOKEN', 'REDIS_URL'];
   const referenced = [...new Set([...workflow.matchAll(/secrets\.([A-Z0-9_]+)/g)].map((m) => m[1]))].sort();
   assert.deepEqual(referenced, expected);
-  assert.match(workflow, /flyctl secrets set --app rift-staging-api --stage/);
-  assert.match(workflow, /flyctl deploy --config services\/api\/fly\.toml/);
-  assert.match(workflow, /for svc in workers notifier realtime; do/);
+  assert.match(workflow, /flyctl apps list --org personal --json/);
+  assert.match(workflow, /flyctl apps create "\$app" --org personal/);
+  assert.match(workflow, /flyctl secrets set --app "\$app" --stage/);
+  assert.match(workflow, /flyctl deploy --config "services\/\$svc\/fly\.toml" --dockerfile Dockerfile --build-target "\$svc" --region lhr --remote-only/);
+  assert.match(workflow, /https:\/\/rift-staging-\$svc\.fly\.dev\/readyz/);
+  assert.match(workflow, /flyctl checks list --app "rift-staging-\$svc" --json/);
   assert.doesNotMatch(workflow, /postgres:\/\/|rediss:\/\/|fo1_/i);
 });
