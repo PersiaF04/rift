@@ -3,7 +3,10 @@ import type { RouteName } from '../navigation/routes.ts';
 
 // Fallback proof id when Result opens without a proofId param (e.g. direct deep link in replay).
 export const resultProofId = 'proof-replay';
-export const resolveProofId = (proofId?: string): string => proofId?.trim() || resultProofId;
+export function resolveProofId(proofId?: unknown): string {
+  const raw = Array.isArray(proofId) ? proofId[0] : proofId;
+  return typeof raw === 'string' && raw.trim() ? raw.trim() : resultProofId;
+}
 export const nextAfterVerdict = (v: Verdict): RouteName => (v.status === 'approved' && v.rankUp ? 'RankUp' : 'Home');
 
 const eta = (s: number) => (s < 60 ? `${Math.ceil(s)} seconds` : Math.ceil(s / 60) === 1 ? '1 minute' : `${Math.ceil(s / 60)} minutes`);
