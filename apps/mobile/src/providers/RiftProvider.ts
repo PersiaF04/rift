@@ -1,6 +1,7 @@
 import type {
-  AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, Duel, IdempotencyKey, InboxItem, NotificationSettings, PlayerProfile, PlayerStatus, ProfileInput,
-  ProofNonce, ProofReceipt, ProofSubmission, QuestBoard, Rift, SocialBoard, Verdict, Household,
+  AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, Duel, IdempotencyKey, InboxItem, Ledger, LedgerShare,
+  NotificationSettings, PlayerProfile, PlayerStatus, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
+  QuestBoard, Rift, SocialBoard, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
 import type { DataExportReceipt, DeleteReceipt, PrivacySummary } from '../privacy/data.ts';
@@ -22,6 +23,8 @@ export interface RiftProvider {
   auditQueue(): Promise<ApiResult<AuditQueue>>;
   getHousehold(): Promise<ApiResult<Household | null>>;
   setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  getLedger(): Promise<ApiResult<Ledger | null>>;
+  shareLedger(ledgerId: string, key: IdempotencyKey): Promise<ApiResult<LedgerShare>>;
   getProfile(): Promise<ApiResult<PlayerProfile | null>>;
   saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
   getSocial(): Promise<ApiResult<SocialBoard>>;
