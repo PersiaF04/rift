@@ -3,8 +3,8 @@ export const MODULE = 'proof';
 // Public port of the proof module; other modules import only this file.
 export type Port = Record<string, never>;
 
-export { issueNonce, consumeNonce, createMemoryNonceStore } from './nonce.ts';
-export type { NonceStore, NonceDeps } from './nonce.ts';
+export { issueNonce, consumeNonce, pruneNonces, createMemoryNonceStore, NonceLimitError, DEFAULT_MAX_ACTIVE_NONCES } from './nonce.ts';
+export type { NonceStore, NonceDeps, CappedInsert } from './nonce.ts';
 export { createFakeVerifier } from './attestation.ts';
 export type { AttestationVerifier, AttestationResult } from './attestation.ts';
 export { createMemoryRateLimiter } from './rate-limit.ts';
