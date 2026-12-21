@@ -8,7 +8,7 @@ import type { StateCopy } from '../states/screenState.ts';
 
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
-  | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
+  | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'RankTrial' | 'Tutorial'
   | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'SignIn' | 'AccountClaim';
 
 export type Route = {
@@ -51,9 +51,13 @@ export const routes: readonly Route[] = [
   { id: 'S10', name: 'Home', title: 'Quest board', primary: { label: 'Open the top Rift', next: 'RiftWindow' },
     copy: { empty: { title: 'Sample Rifts for today', body: 'Clear one to see how proof and XP work.' }, loading: "Loading today's Rifts",
       offline: { title: "You're offline", body: 'Showing the board saved on this phone.' } } },
-  { id: 'S11', name: 'Status', title: 'Status', primary: { label: 'Start Rank Trial' },
+  { id: 'S11', name: 'Status', title: 'Status', primary: { label: 'Start Rank Trial', next: 'RankTrial' },
     copy: { empty: { title: 'New player', body: 'Discipline, Focus, Order, Knowledge and Vitality grow from the Rifts you clear.' },
       loading: 'Loading your status', offline: { title: "You're offline", body: 'Showing your last saved status.' } } },
+  { id: 'S12', name: 'RankTrial', title: 'Rank Trial', primary: { label: 'Begin trial', next: 'Home' },
+    copy: { empty: { title: 'No trial yet', body: 'Earn more XP to unlock your next Rank Trial.' }, loading: 'Loading your Rank Trial',
+      error: { title: "The trial didn't load", body: 'Your progress is saved. Resume later or try again.' },
+      offline: { title: 'Resume later', body: 'Your trial progress is saved. Pick up where you left off when you are back online.' } } },
   { id: 'S13', name: 'Household', title: 'Your house', primary: { label: 'Claim my turn', next: 'RotaWeek' },
     copy: { empty: { title: 'Invite your house', body: 'Share your link or QR code. The rota starts when someone joins.' }, loading: 'Loading your house',
       offline: { title: "You're offline", body: 'Your house and rota load when you are back online.' } } },
