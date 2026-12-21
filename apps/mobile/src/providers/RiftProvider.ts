@@ -22,5 +22,6 @@ export interface RiftProvider {
   getHousehold(): Promise<ApiResult<Household | null>>;
   setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
   claimSlot(day: number, key: IdempotencyKey): Promise<ApiResult<ClaimResult>>;
-  swapSlot(day: number, withMemberId: string, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  requestSwap(day: number, withMemberId: string, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  respondSwap(swapId: string, accept: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
 }

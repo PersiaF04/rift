@@ -27,14 +27,13 @@ export function claimConflict(slots: readonly Slot[], memberId: string): { day: 
   return undefined;
 }
 
-export const swapTarget = (members: readonly Member[], me: string): Member | undefined => members.find((m) => m.id !== me);
+export const slotOwner = (slot: Slot): string => firstClaim(slot.claims)?.memberId ?? slot.member.id;
+export const swapPeers = (members: readonly Member[], me: string): Member[] => members.filter((m) => m.id !== me);
 
-export function claimFeedback(result: ApiResult<ClaimResult>, day: number, chore: string): string {
-  if (!result.ok) return "That didn't save. Try again.";
-  if (result.value.status === 'conflict') return `${result.value.first.name} claimed it first: ${days[day]}, ${chore}. Pick another day.`;
-  return `Claimed ${days[day]}: ${chore}.`;
-}
-
-export function swapFeedback(result: ApiResult<Household>, day: number, chore: string, withName: string): string {
-  return result.ok ? `Swapped ${days[day]} (${chore}) with ${withName}.` : "That didn't save. Try again.";
-}
+const errMsg = "That didn't save. Try again.";
+export const claimFeedback = (r: ApiResult<ClaimResult>, day: number, chore: string): string => !r.ok ? errMsg
+  : r.value.status === 'conflict' ? `${r.value.first.name} claimed it first: ${days[day]}, ${chore}. Pick another day.` : `Claimed ${days[day]}: ${chore}.`;
+export const swapRequestFeedback = (r: ApiResult<Household>, day: number, chore: string, withName: string): string =>
+  r.ok ? `Swap requested for ${days[day]} (${chore}) with ${withName}. Waiting for acceptance.` : errMsg;
+export const swapResponseFeedback = (r: ApiResult<Household>, day: number, chore: string, fromName: string, accept: boolean): string =>
+  r.ok ? `${accept ? 'Accepted' : 'Declined'} ${fromName}'s swap for ${days[day]} (${chore}).` : errMsg;

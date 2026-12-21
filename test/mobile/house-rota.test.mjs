@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { claimConflict, claimFeedback, rotaWeek, swapFeedback, swapTarget } from "../../apps/mobile/src/house/rota.ts";
+import { claimConflict, claimFeedback, rotaWeek, slotOwner, swapPeers, swapRequestFeedback, swapResponseFeedback } from "../../apps/mobile/src/house/rota.ts";
 
 const members = ["Persia", "Sam", "Ali", "Jo"].map((name) => ({ id: name.toLowerCase(), name }));
 const claim = (day, name, at) => ({ day, memberId: name.toLowerCase(), name, at });
@@ -29,13 +29,14 @@ test("a same-instant tie resolves the same way on every phone", () => {
   assert.equal(claimConflict(week, "ali"), undefined);
 });
 
-test("claim and swap feedback spell out success, Sam's conflict and errors", () => {
+test("claim and swap feedback spell out success, Sam's conflict, pending swaps and errors", () => {
   assert.equal(claimFeedback({ ok: true, value: { status: "claimed" } }, 0, "Bins"), "Claimed Mon: Bins.");
-  assert.equal(claimFeedback({ ok: true, value: { status: "conflict", first: claim(2, "Sam", "08:00") } }, 2, "Floors"),
-    "Sam claimed it first: Wed, Floors. Pick another day.");
+  assert.equal(claimFeedback({ ok: true, value: { status: "conflict", first: claim(2, "Sam", "08:00") } }, 2, "Floors"), "Sam claimed it first: Wed, Floors. Pick another day.");
   assert.equal(claimFeedback({ ok: false, error: { kind: "offline" } }, 0, "Bins"), "That didn't save. Try again.");
-  assert.equal(swapFeedback({ ok: true, value: {} }, 0, "Bins", "Sam"), "Swapped Mon (Bins) with Sam.");
-  assert.equal(swapFeedback({ ok: false, error: { kind: "unavailable" } }, 0, "Bins", "Sam"), "That didn't save. Try again.");
-  assert.equal(swapTarget(members, "persia").name, "Sam");
-  assert.equal(swapTarget([members[0]], "persia"), undefined);
+  assert.equal(swapRequestFeedback({ ok: true, value: {} }, 0, "Bins", "Ali"), "Swap requested for Mon (Bins) with Ali. Waiting for acceptance.");
+  assert.equal(swapRequestFeedback({ ok: false, error: { kind: "unavailable" } }, 0, "Bins", "Ali"), "That didn't save. Try again.");
+  assert.deepEqual([true, false].map((a) => swapResponseFeedback({ ok: true, value: {} }, 1, "Dishes", "Sam", a)),
+    ["Accepted Sam's swap for Tue (Dishes).", "Declined Sam's swap for Tue (Dishes)."]);
+  assert.deepEqual(swapPeers(members, "persia").map((m) => m.name), ["Sam", "Ali", "Jo"]);
+  assert.equal(slotOwner(rotaWeek(members, ["Bins"], [claim(0, "Jo", "08:00")])[0]), "jo");
 });

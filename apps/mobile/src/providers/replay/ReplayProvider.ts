@@ -40,12 +40,12 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   const appeals = new Map<string, string>(); // proof id → its open appeal
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
 
+  const ownerOf = (h: Household, day: number) => firstClaim(h.claims.filter((c) => c.day === day))?.memberId ?? h.members[day % h.members.length]?.id;
   async function withHouse<T>(key: IdempotencyKey, run: (h: Household) => ApiResult<T>): Promise<ApiResult<T>> {
     const seen = applied.get(key);
     if (seen) return seen as ApiResult<T>;
     const base = await reply(() => (scenario === 'empty' ? null : household));
-    if (!base.ok) return base;
-    if (!base.value) return { ok: false, error: { kind: 'not_found' } };
+    if (!base.ok || !base.value) return base.ok ? { ok: false, error: { kind: 'not_found' } } : base;
     const res = run(base.value);
     if (res.ok) applied.set(key, res);
     return res;
@@ -76,18 +76,24 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
       if (!Number.isInteger(day) || day < 0 || day > 6 || !me) return { ok: false, error: { kind: 'invalid', message: 'Invalid claim' } };
       const existing = firstClaim(h.claims.filter((c) => c.day === day));
       if (existing && existing.memberId !== me.id) return { ok: true, value: { status: 'conflict', first: existing, household: h } };
-      if (!h.claims.some((c) => c.day === day && c.memberId === me.id)) {
+      if (!h.claims.some((c) => c.day === day && c.memberId === me.id))
         household = { ...h, claims: [...h.claims, { day, memberId: me.id, name: me.name, at: new Date().toISOString() }] };
-      }
       return { ok: true, value: { status: 'claimed', household } };
     }),
-    swapSlot: (day, withMemberId, key) => withHouse(key, (h) => {
+    requestSwap: (day, withMemberId, key) => withHouse(key, (h) => {
       const peer = h.members.find((m) => m.id === withMemberId);
-      const owner = firstClaim(h.claims.filter((c) => c.day === day))?.memberId ?? h.members[day % h.members.length]?.id;
-      if (!Number.isInteger(day) || day < 0 || day > 6 || !peer || peer.id === h.me || owner !== h.me) {
-        return { ok: false, error: { kind: 'invalid', message: 'Invalid swap' } };
-      }
-      household = { ...h, claims: [...h.claims.filter((c) => c.day !== day), { day, memberId: peer.id, name: peer.name, at: new Date().toISOString() }] };
+      if (!Number.isInteger(day) || day < 0 || day > 6 || !peer || peer.id === h.me || ownerOf(h, day) !== h.me) return { ok: false, error: { kind: 'invalid', message: 'Invalid swap' } };
+      const swaps = h.swaps ?? [];
+      if (!swaps.some((s) => s.status === 'pending' && s.day === day && s.fromMemberId === h.me && s.toMemberId === peer.id))
+        household = { ...h, swaps: [...swaps, { id: `swap-${++sequence}`, day, fromMemberId: h.me, toMemberId: peer.id, status: 'pending' }] };
+      return { ok: true, value: household };
+    }),
+    respondSwap: (swapId, accept, key) => withHouse(key, (h) => {
+      const swaps = h.swaps ?? [], req = swaps.find((s) => s.id === swapId && s.status === 'pending' && s.toMemberId === h.me);
+      const to = req && h.members.find((m) => m.id === req.toMemberId);
+      if (!req || !to || (accept && ownerOf(h, req.day) !== req.fromMemberId)) return { ok: false, error: { kind: 'invalid', message: 'Invalid swap response' } };
+      household = { ...h, swaps: swaps.map((s) => (s.id === req.id ? { ...s, status: accept ? 'accepted' as const : 'declined' as const } : s)),
+        claims: accept ? [...h.claims.filter((c) => c.day !== req.day), { day: req.day, memberId: to.id, name: to.name, at: new Date().toISOString() }] : h.claims };
       return { ok: true, value: household };
     }),
   };
