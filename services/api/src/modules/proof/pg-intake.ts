@@ -35,8 +35,10 @@ export function createPgProofIntake(db: Db): { intake: ProofIntakeStore; nonces:
   const q = (): Queryable => current.getStore() ?? db;
 
   const nonces: NonceStore = {
-    // SERIALIZABLE: two concurrent count-then-insert txs conflict (40001, retried) instead of overshooting the cap.
+    // READ COMMITTED + per-player advisory lock: statements after the lock see every earlier commit, so the
+    // count is exact, and different players never conflict (SERIALIZABLE predicate locks made them abort).
     insert: (value, rec, cap, now) => db.tx(async (tx) => {
+      await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [rec.playerId]);
       const { rows } = await tx.query(
         'SELECT count(*)::int AS n, min(expires_at) AS oldest FROM nonces WHERE player_id = $1 AND used_at IS NULL AND expires_at > $2',
         [rec.playerId, new Date(now)]);
@@ -44,7 +46,7 @@ export function createPgProofIntake(db: Db): { intake: ProofIntakeStore; nonces:
       await tx.query('INSERT INTO nonces (value, player_id, rift_id, expires_at, used_at) VALUES ($1, $2, $3, $4, $5)',
         [value, rec.playerId, rec.riftId, new Date(rec.expiresAt), rec.usedAt === null ? null : new Date(rec.usedAt)]);
       return { ok: true as const };
-    }, { isolation: 'SERIALIZABLE' }),
+    }, { isolation: 'READ COMMITTED' }),
     async prune(now) {
       return (await db.query('DELETE FROM nonces WHERE expires_at <= $1', [new Date(now)])).rowCount ?? 0;
     },

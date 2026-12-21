@@ -9,7 +9,7 @@ export type CappedInsert = { ok: true } | { ok: false; oldestExpiresAt: number }
 export interface NonceStore {
   /**
    * Inserts unless the player already holds `cap` active (unused, unexpired) nonces. Atomic per player:
-   * SQL counts then inserts in one SERIALIZABLE tx (see proof_nonces.sql).
+   * SQL takes a per-player advisory lock, counts, then inserts in one READ COMMITTED tx (see proof_nonces.sql).
    */
   insert(value: string, rec: NonceRecord, cap: number, now: number): Promise<CappedInsert>;
   /** Deletes every nonce with `expires_at <= now` (used or not); returns how many. Uses `nonces_expires_at_idx`. */

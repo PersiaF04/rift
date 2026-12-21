@@ -30,7 +30,9 @@ async function harness(t) {
   };
   const count = async (table) => Number((await pg.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n);
   const usedAt = async (v) => (await pg.query('SELECT used_at FROM nonces WHERE value = $1', [v])).rows[0].used_at;
-  return { deps, isolations, count, usedAt, nonce: () => issueNonce(deps.nonces, 'p1', 'r1') };
+  // `isolations` records intake txs only: nonce issue runs READ COMMITTED under a per-player lock (asserted below).
+  const nonce = async () => { const n = await issueNonce(deps.nonces, 'p1', 'r1'); isolations.length = 0; return n; };
+  return { deps, isolations, count, usedAt, nonce };
 }
 
 const req = (nonce) => ({
@@ -85,8 +87,10 @@ test('concurrent nonce issues never exceed the per-player cap, and prune deletes
   assert.equal(r.filter((x) => x.status === 'fulfilled').length, 3);
   assert.ok(r.filter((x) => x.status === 'rejected').every((x) => x.reason instanceof NonceLimitError && x.reason.retryAfterSeconds > 0));
   assert.equal(await h.count('nonces'), 3);
-  assert.ok(h.isolations.every((i) => i === 'SERIALIZABLE'), String(h.isolations));
+  assert.ok(h.isolations.length === 8 && h.isolations.every((i) => i === 'READ COMMITTED'), String(h.isolations));
+  const others = await Promise.all(Array.from({ length: 8 }, (_, i) => issueNonce(deps, `other-${i}`, 'r1')));
+  assert.equal(others.length, 8, 'different players never conflict');
   assert.equal(await pruneNonces({ store: deps.store, now: () => Date.now() }), 0);
-  assert.equal(await pruneNonces({ store: deps.store, now: () => Date.now() + 10 * 60_000 }), 3);
+  assert.equal(await pruneNonces({ store: deps.store, now: () => Date.now() + 10 * 60_000 }), 11);
   assert.equal(await h.count('nonces'), 0);
 });
