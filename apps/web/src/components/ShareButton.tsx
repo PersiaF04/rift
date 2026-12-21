@@ -6,15 +6,16 @@ export function ShareButton({ url, label }: { url: string; label: string }) {
   const [notice, setNotice] = useState("");
 
   async function onShare() {
+    const target = typeof window !== "undefined" ? new URL(new URL(url).pathname, window.location.origin).toString() : url;
     try {
       if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
+        await navigator.clipboard.writeText(target);
         setNotice("Domain link copied.");
         return;
       }
-      setNotice(`Share link: ${url}`);
+      setNotice(`Share link: ${target}`);
     } catch {
-      setNotice(`Copy failed. Share link: ${url}`);
+      setNotice(`Copy failed. Share link: ${target}`);
     }
   }
 
