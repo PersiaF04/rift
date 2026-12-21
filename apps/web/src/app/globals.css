@@ -1,14 +1,23 @@
-/* Neutral placeholder tokens matching apps/mobile/src/theme/tokens.ts until DESIGN.md direction is picked. */
+/* Manhwa System design tokens matching DESIGN.md and apps/mobile/src/theme/tokens.ts. */
 :root {
-  --ground: #f5f5f5;
-  --surface: #ffffff;
-  --border: #5c5c5c;
-  --text: #141414;
-  --text-muted: #4a4a4a;
-  --action: #262626;
-  --on-action: #ffffff;
-  --danger: #8a1c1c;
-  --focus: #141414;
+  --ground: #090c10;
+  --surface: #111722;
+  --border: #4ea8ba;
+  --text: #eef6fa;
+  --text-muted: #96b0bf;
+  --action: #38e8ff;
+  --on-action: #061318;
+  --danger: #ff7a8a;
+  --focus: #38e8ff;
+  --glow: rgba(56, 232, 255, 0.28);
+  --rank-e: #9ba8b4;
+  --rank-d: #5ce1a6;
+  --rank-c: #38e8ff;
+  --rank-b: #9ba6ff;
+  --rank-a: #ffa347;
+  --rank-s: #ffd452;
+  --font-display: "Chakra Petch", system-ui, -apple-system, sans-serif;
+  --font-text: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -19,24 +28,29 @@
   --type-title: 20px;
   --type-body: 16px;
   --type-caption: 13px;
-  --radius-sm: 4px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
   --touch: 44px;
-  --duration-fast: 120ms;
+  --duration-fast: 110ms;
 }
 
-@media (prefers-color-scheme: dark) {
+@media (prefers-color-scheme: light) {
   :root {
-    --ground: #121212;
-    --surface: #1e1e1e;
-    --border: #a3a3a3;
-    --text: #f0f0f0;
-    --text-muted: #bdbdbd;
-    --action: #e6e6e6;
-    --on-action: #141414;
-    --danger: #f2a7a7;
-    --focus: #f0f0f0;
+    --ground: #f2f6f8;
+    --surface: #ffffff;
+    --border: #3d6b78;
+    --text: #0b141a;
+    --text-muted: #3c5460;
+    --action: #085d70;
+    --on-action: #ffffff;
+    --danger: #a61c2e;
+    --focus: #085d70;
+    --glow: rgba(8, 93, 112, 0.18);
   }
 }
+
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; } }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; background: var(--ground); color: var(--text); font: 400 var(--type-body)/1.5 system-ui, -apple-system, sans-serif; }
