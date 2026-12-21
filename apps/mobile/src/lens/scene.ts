@@ -34,30 +34,7 @@ function nowMs(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
 
-export function extractFeatures(frame: Frame): { features: Features; structured: boolean } | null {
-  const { width, height, rgba } = frame;
-  if (width <= 0 || height <= 0 || rgba.length !== width * height * 4) return null;
-  const lum = new Float32Array(GRID * GRID);
-  let top = 0, topN = 0, mid = 0, midN = 0, bot = 0, botN = 0;
-  let warmth = 0, sat = 0, spec = 0, minL = 1, maxL = 0;
-  for (let gy = 0; gy < GRID; gy++) {
-    const y = Math.min(height - 1, Math.floor(((gy + 0.5) * height) / GRID));
-    for (let gx = 0; gx < GRID; gx++) {
-      const x = Math.min(width - 1, Math.floor(((gx + 0.5) * width) / GRID));
-      const idx = (y * width + x) * 4;
-      const r = rgba[idx] / 255, g = rgba[idx + 1] / 255, b = rgba[idx + 2] / 255;
-      const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-      const s = mx > 1e-4 ? (mx - mn) / mx : 0;
-      lum[gy * GRID + gx] = l;
-      if (l < minL) minL = l;
-      if (l > maxL) maxL = l;
-      if (gy < 5) { top += l; topN++; } else if (gy < 11) { mid += l; midN++; } else { bot += l; botN++; }
-      warmth += (r - b + 1) * 0.5;
-      sat += s;
-      if (l > 0.78 && s < 0.16) spec++;
-    }
-  }
+function computeEdges(lum: Float32Array): [number, number] {
   let hSum = 0, vSum = 0;
   for (let gy = 0; gy < GRID; gy++) {
     for (let gx = 0; gx < GRID; gx++) {
@@ -66,10 +43,43 @@ export function extractFeatures(frame: Frame): { features: Features; structured:
       if (gx + 1 < GRID) vSum += Math.abs(lum[gy * GRID + gx + 1] - l);
     }
   }
-  const n = GRID * GRID, edges = GRID * (GRID - 1);
-  const hEdge = Math.min(1, (hSum / edges) * 2.5);
-  const vEdge = Math.min(1, (vSum / edges) * 2.5);
-  const features: Features = [top / topN, mid / midN, bot / botN, warmth / n, sat / n, spec / n, hEdge, vEdge];
+  const edges = GRID * (GRID - 1);
+  return [Math.min(1, (hSum / edges) * 2.5), Math.min(1, (vSum / edges) * 2.5)];
+}
+
+function sampleCell(rgba: Frame['rgba'], idx: number) {
+  const r = rgba[idx] / 255, g = rgba[idx + 1] / 255, b = rgba[idx + 2] / 255;
+  const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  const s = mx > 1e-4 ? (mx - mn) / mx : 0;
+  return { l, s, w: (r - b + 1) * 0.5, spec: l > 0.78 && s < 0.16 ? 1 : 0 };
+}
+
+export function extractFeatures(frame: Frame): { features: Features; structured: boolean } | null {
+  const { width, height, rgba } = frame;
+  if (width <= 0 || height <= 0 || rgba.length !== width * height * 4) return null;
+  const lum = new Float32Array(GRID * GRID);
+  const bandSum = [0, 0, 0], bandN = [0, 0, 0];
+  let warmth = 0, sat = 0, spec = 0, minL = 1, maxL = 0;
+  for (let gy = 0; gy < GRID; gy++) {
+    const y = Math.min(height - 1, Math.floor(((gy + 0.5) * height) / GRID));
+    const band = gy < 5 ? 0 : gy < 11 ? 1 : 2;
+    for (let gx = 0; gx < GRID; gx++) {
+      const x = Math.min(width - 1, Math.floor(((gx + 0.5) * width) / GRID));
+      const c = sampleCell(rgba, (y * width + x) * 4);
+      lum[gy * GRID + gx] = c.l;
+      minL = Math.min(minL, c.l);
+      maxL = Math.max(maxL, c.l);
+      bandSum[band] += c.l;
+      bandN[band]++;
+      warmth += c.w;
+      sat += c.s;
+      spec += c.spec;
+    }
+  }
+  const n = GRID * GRID;
+  const [hEdge, vEdge] = computeEdges(lum);
+  const features: Features = [bandSum[0] / bandN[0], bandSum[1] / bandN[1], bandSum[2] / bandN[2], warmth / n, sat / n, spec / n, hEdge, vEdge];
   return { features, structured: maxL - minL >= 0.03 || hEdge + vEdge >= 0.02 };
 }
 

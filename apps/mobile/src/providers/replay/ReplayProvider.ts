@@ -1,22 +1,24 @@
-import type { ApiError, ApiResult, IdempotencyKey, LinkedService, Rift } from '../../api/types.ts';
+import type { ApiError, ApiResult, AuthErrorKind, AuthResult, IdempotencyKey, LinkedService, PlayerProfile, Rift } from '../../api/types.ts';
 import { buildAuditQueue } from '../../audit/sample.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
 import { recordings as defaults, type Recordings } from './recordings.ts';
 
 // `scenario` lets every designed state be reached with no backend:
-// normal, empty board, server error, offline, slow responses (shows loading), or a rejected proof.
-export type ReplayScenario = 'normal' | 'empty' | 'error' | 'offline' | 'slow' | 'rejected';
+// normal, empty board, server error, offline, slow responses (shows loading), rejected proof, or auth errors.
+export type ReplayScenario = 'normal' | 'empty' | 'error' | 'offline' | 'slow' | 'rejected' | 'cancelled' | 'account_exists';
 
 type Options = {
   scenario?: ReplayScenario;
+  now?: () => Date;
   recordings?: Recordings;
   auditRate?: number;
   sleep?: (ms: number) => Promise<void>;
 };
 
+const DAY_MS = 86_400_000;
 const failures: Partial<Record<ReplayScenario, ApiError>> = { error: { kind: 'unavailable' }, offline: { kind: 'offline' } };
 
-export function createReplayProvider({ scenario = 'normal', recordings = defaults, auditRate, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }: Options = {}): RiftProvider {
+export function createReplayProvider({ scenario = 'normal', recordings = defaults, auditRate, now = () => new Date(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }: Options = {}): RiftProvider {
   const applied = new Map<IdempotencyKey, ApiResult<unknown>>();
   let sequence = 0;
 
@@ -36,8 +38,16 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   let household = recordings.household;
-  let services = (recordings.linkedServices ?? []).map((s) => ({ ...s }));
-  let profile = recordings.profile;
+  const services = (recordings.linkedServices ?? []).map((s) => ({ ...s }));
+  let profile: PlayerProfile | null = scenario === 'empty' ? null : recordings.profile;
+  let social = recordings.social;
+  let keeperSettings = recordings.keeperSettings;
+  let notificationSettings = recordings.notificationSettings;
+  let account = recordings.account;
+  const authApplied = new Map<IdempotencyKey, AuthResult>();
+  const authFailures: Partial<Record<ReplayScenario, AuthErrorKind>> = {
+    offline: 'network', error: 'unavailable', cancelled: 'cancelled', account_exists: 'account_exists',
+  };
   const appeals = new Map<string, string>(); // proof id → its open appeal
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
   const updateService = async (id: string, key: IdempotencyKey, patch: (s: LinkedService) => LinkedService): Promise<ApiResult<LinkedService>> => {
@@ -71,7 +81,57 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     getLinkedServices: () => reply(() => (scenario === 'empty' ? [] : services.map((s) => ({ ...s })))),
     connectService: (id, key) => updateService(id, key, (s) => ({ ...s, status: 'connected', handle: s.handle ?? 'persia', note: undefined })),
     disconnectService: (id, key) => updateService(id, key, (s) => ({ id: s.id, name: s.name, status: 'disconnected' })),
-    getProfile: () => reply(() => (scenario === 'empty' ? null : profile)),
-    saveProfile: (input, key) => once(key, () => (profile = { ...profile, ...input })),
+    getLedger: () => reply(() => (scenario === 'empty' ? null : recordings.ledger)),
+    shareLedger: (ledgerId, key) => once(key, () => {
+      const shareId = `share-${++sequence}`;
+      return { shareId, url: `https://rift.app/ledger/${ledgerId}/${shareId}`, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString() };
+    }),
+    getProfile: () => reply(() => profile),
+    saveProfile: (input, key) => once(key, () => (profile = { rank: profile?.rank ?? recordings.profile.rank, ...input })),
+    getSocial: () => reply(() => (scenario === 'empty' ? { ...social, friends: [], householdBoard: [], friendsBoard: [], duels: [] } : social)),
+    async challengeDuel(opponentId, key) {
+      const friend = social.friends.find((f) => f.id === opponentId);
+      if (!friend) return reply(() => null).then((r) => (r.ok ? { ok: false as const, error: { kind: 'not_found' as const } } : r));
+      return once(key, () => {
+        const open = social.duels.find((d) => d.opponentId === opponentId && (d.status === 'pending' || d.status === 'active'));
+        if (open) return open;
+        const duel = { duelId: `duel-${++sequence}`, opponentId, opponentName: friend.name, status: 'pending' as const, myXp: 0, opponentXp: 0, endsAt: social.resetsAt };
+        return (social = { ...social, duels: [...social.duels, duel] }), duel;
+      });
+    },
+    getKeeperSettings: () => reply(() => keeperSettings),
+    saveKeeperSettings: (next, key) => once(key, () => (keeperSettings = { ...next, updatedAt: new Date().toISOString() })),
+    getInbox: () => reply(() => (scenario === 'empty' ? [] : recordings.inbox)),
+    getNotificationSettings: () => reply(() => notificationSettings),
+    saveNotificationSettings: (settings, key) => once(key, () => (notificationSettings = settings)),
+    getAccount: () => reply(() => account),
+    async authenticate(req, key) {
+      const seen = authApplied.get(key);
+      if (seen) return seen;
+      await sleep(scenario === 'slow' ? 1500 : 150);
+      const failure = authFailures[scenario];
+      if (failure) return { ok: false, error: { kind: failure, provider: req.provider } };
+      const claimedFrom = req.mode === 'claim' && account.anonymous ? (req.anonymousPlayerId ?? account.playerId) : undefined;
+      account = {
+        playerId: req.mode === 'claim' ? account.playerId : 'player-replay',
+        anonymous: false,
+        provider: req.provider,
+        ...(claimedFrom ? { claimedFromAnonymousId: claimedFrom } : {}),
+      };
+      const result: AuthResult = { ok: true, value: account };
+      authApplied.set(key, result);
+      return result;
+    },
+    getPrivacySummary: () => reply(() => ({
+      profile: profile ? `@${profile.handle}, Rank ${profile.rank}` : 'none',
+      redactedProofCount: recordings.redactions.filter((r) => r.redactionVerdict === 'passed').length,
+      householdName: scenario === 'empty' ? undefined : household.name,
+      auditRowCount: buildAuditQueue(recordings.redactions, auditRate).rows.length,
+    })),
+    exportData: (key) => once(key, () => ({ exportId: `export-${++sequence}`, expiresAt: new Date(now().getTime() + 7 * DAY_MS).toISOString(), formats: ['json', 'images'] as const })),
+    deleteAccount: (key) => once(key, () => {
+      const at = now().getTime();
+      return { scheduledAt: new Date(at).toISOString(), hardDeleteBy: new Date(at + 30 * DAY_MS).toISOString() };
+    }),
   };
 }
