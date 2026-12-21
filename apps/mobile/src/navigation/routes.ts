@@ -9,7 +9,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Privacy';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Privacy' | 'QuestLibrary' | 'CustomQuest';
 
 export type Route = {
   id: `S${number}`;
@@ -72,6 +72,10 @@ export const routes: readonly Route[] = [
   { id: 'S24', name: 'Privacy', title: 'Privacy and data', primary: { label: 'Export my data' },
     copy: { loading: 'Loading what RIFT holds', error: { title: "Your data summary didn't load", body: 'Nothing was changed.', action: 'Try again' },
       offline: { title: "You're offline", body: 'Export and deletion need a connection. Nothing was changed.' } } },
+  { id: 'S26', name: 'QuestLibrary', title: 'Quest library', primary: { label: 'Add quest', next: 'Home' },
+    copy: { loading: 'Loading quests', offline: { title: "You're offline", body: 'Showing the quest library saved on this phone.' } } },
+  { id: 'S27', name: 'CustomQuest', title: 'Custom quest', primary: { label: 'Save quest', next: 'Home' },
+    copy: { offline: { title: "You're offline", body: 'Reconnect to save a custom quest.' } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
