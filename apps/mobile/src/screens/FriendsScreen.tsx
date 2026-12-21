@@ -13,6 +13,7 @@ import type { ScreenState } from '../states/screenState.ts';
 import { space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 const newKey = createKeyFactory(randomUUID);
@@ -35,7 +36,7 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
     setState(r.value.friends.length || r.value.householdBoard.length ? { kind: 'ready', data: r.value } : { kind: 'empty' });
   }, [preview]);
   useEffect(() => { load(); }, [load]);
-  if (state.kind !== 'ready') return <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}><Text variant="title">Friends</Text><StateView state={state} copy={copyFor('Friends')} onAction={load} />{state.kind === 'empty' && inviteHandle ? <Text variant="label">Your handle: {inviteHandle}</Text> : null}</ScrollView>;
+  if (state.kind !== 'ready') return <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}><SystemPanel kicker="S20 // SOCIAL" title="Friends"><StateView state={state} copy={copyFor('Friends')} onAction={load} />{state.kind === 'empty' && inviteHandle ? <Text variant="label">Your handle: {inviteHandle}</Text> : null}</SystemPanel></ScrollView>;
   const board = state.data, available = challengeable(board.friends, board.duels), view = challengeView(challenge);
   const send = async (opponentId: string, opponentName: string) => {
     key.current ??= newKey(); // made on first tap; retries of this challenge reuse it
@@ -46,7 +47,7 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
   };
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Friends</Text>
+      <SystemPanel kicker="S20 // SOCIAL" title="Weekly boards & duels" accent>
       <View style={styles.row}>
         <Button label={scope === 'friends' ? 'Friends (shown)' : 'Friends'} variant="secondary" onPress={() => setScope('friends')} />
         <Button label={scope === 'household' ? 'Household (shown)' : 'Household'} variant="secondary" onPress={() => setScope('household')} />
@@ -68,6 +69,7 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
         <Button label={challenge.kind === 'sending' ? view.action! : 'Challenge to a duel'} disabled={view.busy || !available.length}
           onPress={() => { key.current = null; if (available[0]) setChallenge({ kind: 'picking', selectedId: available[0].id }); }} />
       )}
+      </SystemPanel>
     </ScrollView>
   );
 }
