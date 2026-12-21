@@ -1,4 +1,4 @@
-import type { Echo, Household, PlayerProfile, PlayerStatus, QuestBoard, Verdict } from '../../api/types.ts';
+import type { Echo, Household, InboxItem, NotificationSettings, PlayerProfile, PlayerStatus, QuestBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
@@ -6,7 +6,7 @@ import type { ProofRedaction } from '../../audit/sample.ts';
 export type Recordings = { board: QuestBoard; household: Household; profile: PlayerProfile; status: PlayerStatus; echoes: Echo[];
   verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
-  redactions: ProofRedaction[];
+  redactions: ProofRedaction[]; inbox: InboxItem[]; notificationSettings: NotificationSettings;
 };
 
 export const recordings: Recordings = {
@@ -48,4 +48,13 @@ export const recordings: Recordings = {
     { id: 'night-watch', name: 'Night Watch', hint: 'Clear 10 Rifts after 22:00.', moments: [] },
     { id: 'code-smith', name: 'Code Smith', hint: 'Clear 10 coding Rifts.', moments: [] },
   ],
+  inbox: [
+    { id: 'n-1', kind: 'rift_waiting', title: 'A Rift is waiting', body: 'Empty the sink is open in Flat 3.', createdAt: '2026-12-05T09:30:00Z', read: false, target: { kind: 'rift_waiting', riftId: 'rift-sink' } },
+    { id: 'n-2', kind: 'proof_judged', title: 'Proof sealed', body: 'Clear the desk approved for 40 XP.', createdAt: '2026-12-05T09:15:00Z', read: false, target: { kind: 'proof_judged', proofId: 'proof-replay' } },
+    { id: 'n-3', kind: 'ledger_ready', title: 'Weekly Ledger ready', body: 'Week 49 is drawn and waiting.', createdAt: '2026-12-05T08:00:00Z', read: true, target: { kind: 'ledger_ready', ledgerId: '2026-W49' } },
+  ],
+  notificationSettings: {
+    quietHours: { enabled: true, startHour: 22, endHour: 8 }, weeklyCap: 14, smartSend: true,
+    kinds: { rota_turn: true, rift_waiting: true, proof_judged: true, appeal_outcome: true, rank_up: true, ledger_ready: true, duel_result: true },
+  },
 };

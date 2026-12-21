@@ -1,5 +1,5 @@
 import type {
-  ActiveRift, ApiResult, AppealReceipt, Echo, IdempotencyKey, PlayerProfile, PlayerStatus, ProfileInput,
+  ActiveRift, ApiResult, AppealReceipt, Echo, IdempotencyKey, InboxItem, NotificationSettings, PlayerProfile, PlayerStatus, ProfileInput,
   ProofNonce, ProofReceipt, ProofSubmission, QuestBoard, Rift, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
@@ -24,4 +24,7 @@ export interface RiftProvider {
   getEchoes(): Promise<ApiResult<Echo[]>>;
   getProfile(): Promise<ApiResult<PlayerProfile | null>>;
   saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
+  getInbox(): Promise<ApiResult<InboxItem[]>>;
+  getNotificationSettings(): Promise<ApiResult<NotificationSettings>>;
+  saveNotificationSettings(settings: NotificationSettings, key: IdempotencyKey): Promise<ApiResult<NotificationSettings>>;
 }
