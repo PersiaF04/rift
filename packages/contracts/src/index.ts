@@ -5,3 +5,6 @@ export * from "./household.ts";
 export * from "./quest.ts";
 export * from "./rota.ts";
 export * from "./identity.ts";
+export * from "./verdict.ts";
+export * from "./xp.ts";
+export * from "./proof.ts";
