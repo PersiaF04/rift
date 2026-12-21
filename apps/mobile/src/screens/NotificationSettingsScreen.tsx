@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { NotificationKind, NotificationSettings } from '../api/types.ts';
@@ -13,6 +13,7 @@ import { StateView } from '../states/StateView.tsx';
 import { space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
+import { SwitchRow } from '../ui/SwitchRow.tsx';
 import { Text } from '../ui/Text.tsx';
 import { useScreen } from './useScreen.ts';
 
@@ -42,21 +43,25 @@ export function NotificationSettingsScreen({ route: nav }: NativeStackScreenProp
       <Text variant="title">Notifications</Text>
       {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('NotificationSettings')} onAction={retry} /> : !draft ? <StateView state={{ kind: 'loading' }} copy={copyFor('NotificationSettings')} /> : (
         <View style={styles.list}>
-          <View style={styles.row}>
-            <View style={styles.text}><Text variant="label">Quiet hours</Text><Text variant="caption" muted>{draft.quietHours.enabled ? `${hour(draft.quietHours.startHour)}–${hour(draft.quietHours.endHour)}` : 'Off'}</Text></View>
-            <Switch value={draft.quietHours.enabled} accessibilityLabel="Quiet hours" onValueChange={(enabled) => setDraft({ ...draft, quietHours: { ...draft.quietHours, enabled } })} />
-          </View>
-          <View style={styles.row}>
-            <View style={styles.text}><Text variant="label">Smart send time</Text><Text variant="caption" muted>Match your usual energy pattern</Text></View>
-            <Switch value={draft.smartSend} accessibilityLabel="Smart send time" onValueChange={(smartSend) => setDraft({ ...draft, smartSend })} />
-          </View>
+          <SwitchRow
+            label="Quiet hours"
+            note={draft.quietHours.enabled ? `${hour(draft.quietHours.startHour)}–${hour(draft.quietHours.endHour)}` : 'Off'}
+            value={draft.quietHours.enabled}
+            onValueChange={(enabled) => setDraft({ ...draft, quietHours: { ...draft.quietHours, enabled } })}
+          />
+          <SwitchRow
+            label="Smart send time"
+            note="Match your usual energy pattern"
+            value={draft.smartSend}
+            onValueChange={(smartSend) => setDraft({ ...draft, smartSend })}
+          />
           <View style={styles.row}>
             <Text variant="label" style={styles.text}>Weekly cap: {draft.weeklyCap}</Text>
             <Button label="-1" variant="secondary" onPress={() => shiftCap(-1)} />
             <Button label="+1" variant="secondary" onPress={() => shiftCap(1)} />
           </View>
           {notificationKinds.map(({ kind, label }) => (
-            <View key={kind} style={styles.row}><Text style={styles.text}>{label}</Text><Switch value={draft.kinds[kind]} accessibilityLabel={label} onValueChange={(on) => toggleKind(kind, on)} /></View>
+            <SwitchRow key={kind} label={label} value={draft.kinds[kind]} onValueChange={(on) => toggleKind(kind, on)} />
           ))}
           {status ? <Text variant="caption" muted accessibilityLiveRegion="polite">{status}</Text> : null}
           <Button label="Save" onPress={save} />

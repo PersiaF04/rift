@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { destination, linking, pathFor, resolveLinkPath } from "../../apps/mobile/src/navigation/linking.ts";
+import { destination, linking, parseScale, pathFor, resolveLinkPath } from "../../apps/mobile/src/navigation/linking.ts";
 import { routes } from "../../apps/mobile/src/navigation/routes.ts";
 
 test("every screen has a unique kebab-case deep link", () => {
@@ -45,4 +45,13 @@ test("resolveLinkPath routes shorthand notification paths to their exact screens
   assert.deepEqual(resolveLinkPath("/proof/proof-replay"), { routes: [{ name: "Result", params: { proofId: "proof-replay" } }] });
   assert.deepEqual(resolveLinkPath("/ledger/2026-W49"), { routes: [{ name: "Ledger", params: { ledgerId: "2026-W49" } }] });
   assert.equal(resolveLinkPath("/welcome?page=2"), undefined);
+});
+
+test("parseScale clamps Dynamic Type preview scale to 1..3 and rejects bad input", () => {
+  assert.equal(parseScale("2.5"), 2.5);
+  assert.equal(parseScale("5"), 3);
+  assert.equal(parseScale("0.5"), 1);
+  assert.equal(parseScale("0"), undefined);
+  assert.equal(parseScale("bad"), undefined);
+  assert.equal(parseScale(undefined), undefined);
 });
