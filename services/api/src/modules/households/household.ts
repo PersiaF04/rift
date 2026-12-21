@@ -60,9 +60,9 @@ export async function joinHousehold(d: Deps, a: Actor & { token: string; key: st
     const i = inv.rows[0];
     if (!i) return bad;
     const state = { expiresAt: new Date(i.expires_at).getTime(), revokedAt: i.revoked_at && new Date(i.revoked_at).getTime(), uses: i.uses, maxUses: i.max_uses };
+    if (inviteStatus(state, d.now().getTime()) !== 'ok') return bad;
     const member = await tx.query('SELECT 1 FROM members WHERE household_id=$1 AND player_id=$2', [i.household_id, a.playerId]);
     if ((member.rowCount ?? 0) > 0) return { ok: true, householdId: i.household_id, alreadyMember: true } as const;
-    if (inviteStatus(state, d.now().getTime()) !== 'ok') return bad;
     await tx.query("INSERT INTO members (household_id, player_id, role, joined_at) VALUES ($1,$2,'member',$3)", [i.household_id, a.playerId, d.now()]);
     await tx.query('UPDATE invites SET uses = uses + 1 WHERE id=$1', [i.id]);
     return { ok: true, householdId: i.household_id, alreadyMember: false } as const;

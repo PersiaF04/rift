@@ -47,6 +47,7 @@ test('invite: expiring, hashed, same error for unknown/expired/revoked, concurre
     clock.t += 1000;
     const bad = { ok: false, reason: 'invalid_invite' };
     assert.deepEqual((await joinHousehold(d, { playerId: c, token: inv.token, key: k() })).response, bad);
+    assert.deepEqual((await joinHousehold(d, { playerId: b, token: inv.token, key: k() })).response, bad);
     assert.deepEqual((await joinHousehold(d, { playerId: c, token: 'nope', key: k() })).response, bad);
     const inv2 = await createInvite(d, { playerId: ps[0], householdId });
     assert.equal(await revokeInvite(d, { playerId: ps[0], householdId, token: inv2.token }), true);
