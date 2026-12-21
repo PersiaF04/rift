@@ -103,6 +103,14 @@ export const en = {
   'gallery.switchRow': 'Switch row', 'gallery.houseChat': 'House chat', 'gallery.houseChatNote': 'Off. Nothing is posted.',
   'gallery.rankAvatar': 'Rank avatar', 'gallery.realityDiff': 'Reality Diff (follows the OS reduced-motion setting)',
   'gallery.deskBefore': 'Desk before', 'gallery.deskAfter': 'Desk after',
+  'common.cancel': 'Cancel', 'privacy.title': 'Privacy and data', 'proof.sendQueued': 'Send queued proof',
+  'realityDiff.unavailableTitle': 'Reality Diff unavailable', 'realityDiff.unavailableBody': 'Capture both before and after frames to compare.',
+  'realityDiff.before': 'Before', 'realityDiff.after': 'After', 'realityDiff.sealed': 'Rift sealed',
+  'realityDiff.replay': 'Replay diff', 'realityDiff.skip': 'Skip to after',
+  'friends.yourHandle': 'Your handle: {handle}', 'friends.noFriends': 'No friends yet. Share {handle} to invite friends.',
+  'friends.scopeFriends': 'Friends', 'friends.scopeFriendsShown': 'Friends (shown)',
+  'friends.scopeHousehold': 'Household', 'friends.scopeHouseholdShown': 'Household (shown)',
+  'friends.weeklyDuels': 'Weekly duels', 'friends.noDuels': 'No active duels this week.', 'friends.selectedSuffix': ' — selected',
 } as const satisfies Record<string, string | PluralForms>;
 
 export type MessageKey = keyof typeof en;

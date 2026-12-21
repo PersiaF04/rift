@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, ProofNonce } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import { captureStep, captureSummary, flushQueue, sealAndSend, type CapturedFrame } from '../lens/capture.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor } from '../navigation/routes.ts';
@@ -23,8 +24,10 @@ const newKey = createKeyFactory(randomUUID), defaultRiftId = 'rift-desk';
 // S6: before/after capture wired to on-device redaction, sealProof/submitProof and the offline queue.
 export function ProofCaptureScreen({ navigation, route: nav }: Props) {
   const { color } = useTheme();
-  const [before, setBefore] = useState<CapturedFrame | null>(null), [after, setAfter] = useState<CapturedFrame | null>(null);
-  const [nonce, setNonce] = useState<ProofNonce | undefined>(), [phase, setPhase] = useState<ScreenState<null>>({ kind: 'ready', data: null });
+  const [before, setBefore] = useState<CapturedFrame | null>(null);
+  const [after, setAfter] = useState<CapturedFrame | null>(null);
+  const [nonce, setNonce] = useState<ProofNonce | undefined>();
+  const [phase, setPhase] = useState<ScreenState<null>>({ kind: 'ready', data: null });
   const key = useRef<IdempotencyKey | null>(null);
   useEffect(() => { provider.getProofNonce(defaultRiftId).then((r) => r.ok && setNonce(r.value)); }, []);
 
@@ -51,11 +54,11 @@ export function ProofCaptureScreen({ navigation, route: nav }: Props) {
   const view = previewState(nav.params?.state) ?? phase;
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Before and after</Text>
+      <Text variant="title">{t('route.ProofCapture.title')}</Text>
       {view.kind !== 'ready' ? (
         <>
           <StateView state={view} copy={copyFor('ProofCapture')} onAction={() => setPhase({ kind: 'ready', data: null })} />
-          {view.kind === 'offline' && proofQueue.list().length > 0 ? <Button label="Send queued proof" variant="secondary" onPress={flush} /> : null}
+          {view.kind === 'offline' && proofQueue.list().length > 0 ? <Button label={t('proof.sendQueued')} variant="secondary" onPress={flush} /> : null}
         </>
       ) : (
         <>
@@ -63,7 +66,7 @@ export function ProofCaptureScreen({ navigation, route: nav }: Props) {
           <Button label={before ? 'Retake before' : 'Capture before'} variant="secondary" onPress={() => shoot('before')} />
           <Text muted>{captureSummary(after, 'After')}</Text>
           <Button label={after ? 'Retake after' : 'Capture after'} variant="secondary" onPress={() => shoot('after')} />
-          <Button label="Seal proof" disabled={!before || !after} onPress={seal} />
+          <Button label={t('route.ProofCapture.primary')} disabled={!before || !after} onPress={seal} />
         </>
       )}
     </ScrollView>

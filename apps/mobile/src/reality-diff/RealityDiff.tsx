@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef } from 'react';
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
 
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
+import { t } from '../i18n/index.ts';
 import { border, radius, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
@@ -42,8 +43,8 @@ export function RealityDiff({ before, after, feedback = defaultFeedback, onSettl
   if (!before || !after) {
     return (
       <View style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}>
-        <Text variant="label">Reality Diff unavailable</Text>
-        <Text variant="caption" muted>Capture both before and after frames to compare.</Text>
+        <Text variant="label">{t('realityDiff.unavailableTitle')}</Text>
+        <Text variant="caption" muted>{t('realityDiff.unavailableBody')}</Text>
       </View>
     );
   }
@@ -54,14 +55,14 @@ export function RealityDiff({ before, after, feedback = defaultFeedback, onSettl
     <Animated.View style={[styles.card, { backgroundColor: color.surface, borderColor: color.border, transform: [{ scale: pose.scale }] }]}>
       <Text variant="caption" muted accessibilityLiveRegion="polite">{spec.caption}</Text>
       <View style={[styles.stage, { backgroundColor: color.ground, borderColor: color.border }]}>
-        <View style={styles.pane}><Text variant="caption" muted>Before</Text><Text variant="body">{before.label}</Text></View>
+        <View style={styles.pane}><Text variant="caption" muted>{t('realityDiff.before')}</Text><Text variant="body">{before.label}</Text></View>
         <Animated.View style={[StyleSheet.absoluteFill, styles.afterPane, { width, opacity: pose.afterOpacity, backgroundColor: color.surface, borderColor: color.border }]}>
-          <Text variant="caption" muted>After</Text>
+          <Text variant="caption" muted>{t('realityDiff.after')}</Text>
           <Text variant="body">{after.label}</Text>
         </Animated.View>
       </View>
-      <Animated.View style={{ opacity: pose.stampOpacity }}><Text variant="label">Rift sealed</Text></Animated.View>
-      <Button variant="secondary" label={phase === 'settled' ? 'Replay diff' : 'Skip to after'} onPress={() => dispatch(phase === 'settled' ? 'play' : 'skip')} />
+      <Animated.View style={{ opacity: pose.stampOpacity }}><Text variant="label">{t('realityDiff.sealed')}</Text></Animated.View>
+      <Button variant="secondary" label={t(phase === 'settled' ? 'realityDiff.replay' : 'realityDiff.skip')} onPress={() => dispatch(phase === 'settled' ? 'play' : 'skip')} />
     </Animated.View>
   );
 }
