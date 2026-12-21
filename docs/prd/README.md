@@ -9,6 +9,7 @@ The full product, beyond the first playable in `BRIEF.md`. `BRIEF.md` stays the 
 | [epics-platform.md](epics-platform.md) | E11–E20: billing, web, privacy, design system, platform, quality, launch |
 | [screens.md](screens.md) | Every screen with its primary action and its empty, loading, error and offline states |
 | [ai-costs.md](ai-costs.md) | AI cost ceiling accounting, atomic reservation, rate limits and outage fallbacks per journey |
+| [verification-gate.md](verification-gate.md) | Verification gate thresholds, holdout sets and device cohorts per task type (E3.R3) |
 
 ## Vision
 

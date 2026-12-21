@@ -1,9 +1,10 @@
-import type { Household, InboxItem, NotificationSettings, PlayerProfile, PlayerStatus, QuestBoard, Verdict } from '../../api/types.ts';
+import type { AccountSession, Household, InboxItem, NotificationSettings, PlayerProfile, PlayerStatus, QuestBoard, SocialBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
 // (BRIEF.md: sample data instead of blank states) until seeds and fixtures land (Claude's lane).
-export type Recordings = { board: QuestBoard; household: Household; profile: PlayerProfile; status: PlayerStatus; verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
+export type Recordings = { board: QuestBoard; household: Household; profile: PlayerProfile; status: PlayerStatus; social: SocialBoard; account: AccountSession;
+  verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
   redactions: ProofRedaction[]; inbox: InboxItem[]; notificationSettings: NotificationSettings;
 };
@@ -20,8 +21,13 @@ export const recordings: Recordings = {
   status: {
     rank: 'E', xp: 120, xpToNextRank: 380, trialEligible: false,
     stats: { discipline: 3, focus: 2, order: 4, knowledge: 1, vitality: 2 },
+    history: [
+      { id: 'h-1', title: 'Clear the desk', detail: '+40 XP · Order', at: '2026-12-05' },
+      { id: 'h-2', title: 'Empty the sink', detail: '+60 XP · Discipline', at: '2026-12-04' },
+    ],
   },
   profile: { handle: 'persia', rank: 'E', timezone: 'Europe/London', energyPattern: 'morning' },
+  account: { playerId: 'anon-replay', anonymous: true },
   verdict: { status: 'approved', xpAwarded: 40 },
   rejection: { status: 'rejected', reason: 'The after photo shows a different desk.', appealable: true },
   redactions: [
@@ -37,6 +43,13 @@ export const recordings: Recordings = {
       { day: 2, memberId: 'm-persia', name: 'Persia', at: '2026-12-05T08:05:00Z' }],
     invite: { code: 'FLAT3-7Q2K', expiresAt: '2026-12-12T09:00:00Z', expired: false },
     spotChecks: [{ proofId: 'proof-floors', chore: 'Floors', by: 'Ali' }, { proofId: 'proof-dishes', chore: 'Dishes', by: 'Sam', confirmedBy: 'Jo' }],
+  },
+  social: {
+    inviteHandle: '@persia', resetsAt: '2026-12-07T00:00:00Z',
+    friends: [{ id: 'm-sam', handle: '@sam', name: 'Sam', rank: 'D', weeklyXp: 180 }, { id: 'm-ali', handle: '@ali', name: 'Ali', rank: 'E', weeklyXp: 140 }, { id: 'm-jo', handle: '@jo', name: 'Jo', rank: 'E', weeklyXp: 95 }],
+    householdBoard: [{ id: 'm-sam', name: 'Sam', rank: 'D', xp: 180 }, { id: 'm-ali', name: 'Ali', rank: 'E', xp: 140 }, { id: 'm-persia', name: 'Persia', rank: 'E', xp: 120, me: true }, { id: 'm-jo', name: 'Jo', rank: 'E', xp: 95 }],
+    friendsBoard: [{ id: 'm-sam', name: 'Sam', rank: 'D', xp: 180 }, { id: 'm-ali', name: 'Ali', rank: 'E', xp: 140 }, { id: 'm-persia', name: 'Persia', rank: 'E', xp: 120, me: true }],
+    duels: [{ duelId: 'duel-ali', opponentId: 'm-ali', opponentName: 'Ali', status: 'active', myXp: 120, opponentXp: 140, endsAt: '2026-12-07T00:00:00Z' }],
   },
   inbox: [
     { id: 'n-1', kind: 'rift_waiting', title: 'A Rift is waiting', body: 'Empty the sink is open in Flat 3.', createdAt: '2026-12-05T09:30:00Z', read: false, target: { kind: 'rift_waiting', riftId: 'rift-sink' } },
