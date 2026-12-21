@@ -59,5 +59,10 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    getLedger: () => reply(() => (scenario === 'empty' ? null : recordings.ledger)),
+    shareLedger: (ledgerId, key) => once(key, () => {
+      const shareId = `share-${++sequence}`;
+      return { shareId, url: `https://rift.app/ledger/${ledgerId}/${shareId}`, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString() };
+    }),
   };
 }

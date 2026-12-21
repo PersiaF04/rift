@@ -59,6 +59,10 @@ export type Household = { name: string; me: string; members: Member[]; chores: s
 
 export type AppealReceipt = { appealId: string; proofId: string };
 
+export type LedgerPanel = { id: string; kind: 'rift_clear' | 'rank_up' | 'house_win'; title: string; narration: string; impact?: string; redactedRef?: string };
+export type Ledger = { id: string; weekOf: string; status: 'ready' | 'pending'; panels: LedgerPanel[] };
+export type LedgerShare = { shareId: string; url: string; expiresAt: string };
+
 export type ApiError =
   | { kind: 'offline' }
   | { kind: 'unavailable' }
