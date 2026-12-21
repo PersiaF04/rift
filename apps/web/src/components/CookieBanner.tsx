@@ -43,7 +43,7 @@ export function CookieBanner() {
         <button type="button" className="btn" onClick={() => pick(acceptAll())}>Accept analytics</button>
         <Link href="/legal/cookies" className="nav-link">Manage choices</Link>
       </div>
-      {error ? <p className="muted status" role="status" aria-live="polite">{error}</p> : null}
+      <div className={error ? 'muted status' : undefined} role="status" aria-live="polite">{error}</div>
     </aside>
   );
 }
