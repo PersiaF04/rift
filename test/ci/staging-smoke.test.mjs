@@ -12,8 +12,9 @@ test('resolveSmokeConfig skips only when staging env/URL is absent, defaults to 
   assert.equal(resolveSmokeConfig({ STAGING_ENV_READY: 'true' }).baseUrl, DEFAULT_STAGING_API_URL);
   assert.throws(() => resolveSmokeConfig({ STAGING_API_URL: 'not-a-url' }), /Invalid STAGING_API_URL/);
   assert.throws(() => resolveSmokeConfig({ STAGING_API_URL: 'ftp://rift-staging-api.fly.dev' }), /http or https/);
+  assert.throws(() => resolveSmokeConfig({ STAGING_API_URL: 'http://rift-staging-api.fly.dev', STAGING_SMOKE_TOKEN: 'sec' }), /requires an https/);
   const cfg = resolveSmokeConfig({ STAGING_API_URL: 'https://rift-staging-api.fly.dev///', STAGING_SMOKE_TOKEN: 'sec' });
-  assert.deepEqual({ skip: cfg.skip, baseUrl: cfg.baseUrl, token: cfg.token }, { skip: false, baseUrl: DEFAULT_STAGING_API_URL, token: 'sec' });
+  assert.deepEqual({ skip: cfg.skip, baseUrl: cfg.baseUrl, token: cfg.token, maxPolls: cfg.maxPolls }, { skip: false, baseUrl: DEFAULT_STAGING_API_URL, token: 'sec', maxPolls: 20 });
 });
 
 test('runStagingSmoke skips cleanly when absent and fails fast on HTTP error', async () => {

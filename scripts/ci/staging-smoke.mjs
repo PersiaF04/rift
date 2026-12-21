@@ -12,10 +12,14 @@ export function resolveSmokeConfig(env = {}) {
   let parsed;
   try { parsed = new URL(rawUrl); } catch { throw new Error('Invalid STAGING_API_URL: must be an http(s) URL'); }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Invalid STAGING_API_URL: must use http or https');
+  const token = env.STAGING_SMOKE_TOKEN?.trim() || null;
+  if (token && parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+    throw new Error('STAGING_SMOKE_TOKEN requires an https STAGING_API_URL');
+  }
   return {
-    skip: false, baseUrl: rawUrl.replace(/\/+$/, ''), token: env.STAGING_SMOKE_TOKEN?.trim() || null,
+    skip: false, baseUrl: rawUrl.replace(/\/+$/, ''), token,
     timeoutMs: posInt(env.STAGING_SMOKE_TIMEOUT_MS, 10_000), pollMs: posInt(env.STAGING_SMOKE_POLL_MS, 1_000),
-    maxPolls: posInt(env.STAGING_SMOKE_MAX_POLLS, 15),
+    maxPolls: posInt(env.STAGING_SMOKE_MAX_POLLS, 20),
   };
 }
 
