@@ -1,3 +1,5 @@
+import { formatPercent, t } from '../i18n/index.ts';
+
 // Every screen renders one of these. Only `ready` shows real content; the others are
 // designed states with words (screens.md: never raw JSON or a spinner on its own).
 export type ScreenState<T> =
@@ -15,7 +17,7 @@ export type StateCopy = {
 };
 
 export type StateView = {
-  status: 'Nothing here yet' | 'Loading' | 'Something went wrong' | 'Offline';
+  status: string;
   title: string;
   body?: string;
   action?: string;
@@ -32,20 +34,24 @@ export function describeState<T>(state: Exclude<ScreenState<T>, { kind: 'ready' 
   switch (state.kind) {
     case 'empty':
       return copy.empty
-        ? { status: 'Nothing here yet', ...copy.empty }
-        : { status: 'Nothing here yet', title: 'Nothing here yet' };
+        ? { status: t('state.empty'), ...copy.empty }
+        : { status: t('state.empty'), title: t('state.empty') };
     case 'loading':
       return state.progress === undefined
-        ? { status: 'Loading', title: copy.loading }
-        : { status: 'Loading', title: `${copy.loading} ${percent(state.progress)}%`, progress: percent(state.progress) };
+        ? { status: t('state.loading'), title: copy.loading }
+        : {
+          status: t('state.loading'),
+          title: t('state.loadingProgress', { label: copy.loading, percent: formatPercent(state.progress) }),
+          progress: percent(state.progress),
+        };
     case 'error':
       return {
-        status: 'Something went wrong',
+        status: t('state.error'),
         title: copy.error.title,
         body: copy.error.body,
-        action: state.retryable ? copy.error.action ?? 'Try again' : undefined,
+        action: state.retryable ? copy.error.action ?? t('state.retry') : undefined,
       };
     case 'offline':
-      return { status: 'Offline', ...copy.offline };
+      return { status: t('state.offline'), ...copy.offline };
   }
 }

@@ -62,3 +62,15 @@ test('only assigned reviewer can decide; concurrent decisions have one winner an
   assert.equal(replay.ok, true);
   assert.equal(replay.spotCheck.status, win.spotCheck.status);
 });
+
+test('self-spot-check fails closed: store rejects reviewer = submitter and sampling never self-assigns', async () => {
+  const store = createMemorySpotCheckStore();
+  const base = { id: 'x', householdId: 'h1', proofId: 'p9', submitterId: 'u1', reviewerId: 'u1', status: 'pending', note: null,
+    sampleIdempotencyKey: 'k9', decideIdempotencyKey: null, createdAt: 0, decidedAt: null };
+  await assert.rejects(store.insert(base), /reviewer_id <> submitter_id/);
+  assert.equal(await store.findSample('k9', 'p9'), null);
+  const deps = mk([0, 0]);
+  await configureSampleRate(deps, 'h1', 1);
+  const s = await maybeSampleProof(deps, { householdId: 'h1', proofId: 'p1', submitterId: 'u1', memberIds: ['u1', 'u1'], idempotencyKey: 'k1' });
+  assert.deepEqual(s, { sampled: false });
+});
