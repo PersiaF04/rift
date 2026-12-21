@@ -1,5 +1,6 @@
 // Contracts, XP strength factors and validation for non-camera proof kinds (E3.R2).
-// Re-export wire types from packages/contracts and multipliers from packages/rules once they land on main.
+// Multipliers come from packages/rules so the server and app share one source of truth.
+import { PROOF_CONFIG } from '@rift/rules';
 
 export type NonCameraProofKind = 'linked_service' | 'housemate' | 'recall';
 export type LinkedServiceProvider = 'github' | 'open_library' | 'csv_import';
@@ -7,11 +8,10 @@ export type LinkedServiceProvider = 'github' | 'open_library' | 'csv_import';
 export const LINKED_SERVICE_PROVIDERS: readonly LinkedServiceProvider[] = ['github', 'open_library', 'csv_import'];
 export const MIN_RECALL_PROMPTS = 2;
 
-// Mirrors packages/rules PROOF_CONFIG multipliers for the non-camera proof kinds.
 export const PROOF_STRENGTH_FACTOR: Readonly<Record<NonCameraProofKind, number>> = {
-  linked_service: 0.9,
-  recall: 0.7,
-  housemate: 0.6,
+  linked_service: PROOF_CONFIG.linkedServiceMultiplier,
+  recall: PROOF_CONFIG.recallMultiplier,
+  housemate: PROOF_CONFIG.confirmedMultiplier,
 };
 
 export type LinkedServiceProof = { kind: 'linked_service'; provider: LinkedServiceProvider; externalEventId: string; occurredAt: string; referenceUrl?: string };
