@@ -153,6 +153,7 @@ flowchart TB
   e_api -.->|"enqueues Ledger and reel<br/>jobs<br/><i>[Postgres queue]</i>"| e_media_workers
   e_media_workers -->|"generates narration and<br/>portraits<br/><i>[HTTPS]</i>"| e_voice_ai
   e_media_workers -->|"writes kept media<br/><i>[HTTPS]</i>"| e_media_store
+  e_media_workers -->|"releases shed reservations<br/><i>[SQL]</i>"| e_db
   classDef person fill:#08427B,stroke:#052E56,color:#FFFFFF
   classDef external fill:#6B6477,stroke:#4D4757,color:#FFFFFF
   classDef container fill:#438DD5,stroke:#2E6295,color:#FFFFFF
@@ -231,7 +232,7 @@ sequenceDiagram
   e_player->>e_mobile: points the Lens at the room and clears the Rift [camera]
   e_mobile->>e_identity: attests the capture with a server nonce [App Attest / Play Integrity]
   e_mobile->>e_api: sends the redacted proof with an idempotency key [HTTPS JSON]
-  e_api->>e_db: records the proof and enqueues judging in one transaction [SQL]
+  e_api->>e_db: records the proof, reserves AI budget (or writes witness confirmation if over ceiling) and enqueues judging in one transaction [SQL]
   e_api-->>e_proof_workers: delivers the job after commit [Postgres queue]
   e_proof_workers->>e_vision_ai: asks only when the on-device check is unsure [HTTPS]
   e_proof_workers->>e_db: records the verdict and the XP award [SQL]
