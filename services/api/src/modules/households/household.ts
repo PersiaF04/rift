@@ -47,17 +47,22 @@ export type JoinResult = { ok: true; householdId: string; alreadyMember: boolean
 
 export async function joinHousehold(d: Deps, a: Actor & { token: string; key: string }) {
   return withIdempotency<JoinResult>(d.db, `household.join:${a.playerId}`, a.key, async (tx) => {
-    const inv = await tx.query<{ id: string; household_id: string; expires_at: Date; revoked_at: Date | null; uses: number; max_uses: number; closed_at: Date | null }>(
-      'SELECT i.id, i.household_id, i.expires_at, i.revoked_at, i.uses, i.max_uses, h.closed_at FROM invites i JOIN households h ON h.id = i.household_id WHERE i.token_hash=$1 FOR UPDATE OF i',
-      [hashToken(a.token)],
+    const bad = { ok: false, reason: 'invalid_invite' } as const;
+    const hash = hashToken(a.token);
+    const ref = await tx.query<{ household_id: string }>('SELECT household_id FROM invites WHERE token_hash=$1', [hash]);
+    if (!ref.rows[0]) return bad;
+    const h = await tx.query<{ closed_at: Date | null }>('SELECT closed_at FROM households WHERE id=$1 FOR SHARE', [ref.rows[0].household_id]);
+    if (!h.rows[0] || h.rows[0].closed_at) return bad;
+    const inv = await tx.query<{ id: string; household_id: string; expires_at: Date; revoked_at: Date | null; uses: number; max_uses: number }>(
+      'SELECT id, household_id, expires_at, revoked_at, uses, max_uses FROM invites WHERE token_hash=$1 FOR UPDATE',
+      [hash],
     );
     const i = inv.rows[0];
-    const state = i && { expiresAt: new Date(i.expires_at).getTime(), revokedAt: i.revoked_at && new Date(i.revoked_at).getTime(), uses: i.uses, maxUses: i.max_uses };
-    const bad = { ok: false, reason: 'invalid_invite' } as const;
-    if (!i || i.closed_at) return bad;
+    if (!i) return bad;
+    const state = { expiresAt: new Date(i.expires_at).getTime(), revokedAt: i.revoked_at && new Date(i.revoked_at).getTime(), uses: i.uses, maxUses: i.max_uses };
     const member = await tx.query('SELECT 1 FROM members WHERE household_id=$1 AND player_id=$2', [i.household_id, a.playerId]);
     if ((member.rowCount ?? 0) > 0) return { ok: true, householdId: i.household_id, alreadyMember: true } as const;
-    if (inviteStatus(state!, d.now().getTime()) !== 'ok') return bad;
+    if (inviteStatus(state, d.now().getTime()) !== 'ok') return bad;
     await tx.query("INSERT INTO members (household_id, player_id, role, joined_at) VALUES ($1,$2,'member',$3)", [i.household_id, a.playerId, d.now()]);
     await tx.query('UPDATE invites SET uses = uses + 1 WHERE id=$1', [i.id]);
     return { ok: true, householdId: i.household_id, alreadyMember: false } as const;
