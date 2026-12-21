@@ -81,7 +81,8 @@ test("recorded P0/P1 findings match the current shell (navigation dead ends and 
     assert.equal(reachable.has(isolated), false, `${isolated} became reachable — update docs/design/usability/m1.md`);
   }
   assert.equal(destination("Status", undefined), undefined);
-  assert.doesNotMatch(`${firstScreen().title} ${firstScreen().body}`, /\b(game|E to S)\b/i);
+  assert.match(`${firstScreen().title} ${firstScreen().body}`, /\bgame\b/i);
+  assert.doesNotMatch(`${firstScreen().title} ${firstScreen().body}`, /\bE to S\b/i);
 });
 
 test("M1 usability report exists with 10-second test, all four personas and ranked findings", () => {

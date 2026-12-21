@@ -65,6 +65,11 @@ export type AppealReceipt = { appealId: string; proofId: string };
 export type ProblemReportSubmission = { description: string; screen?: string; screenshotRef?: string }; // redacted on the phone; never unredacted
 export type ProblemReportReceipt = { reportId: string; hasScreenshot: boolean };
 
+export type BoardScope = 'household' | 'friends';
+export type Friend = { id: string; handle: string; name: string; rank: Rank; weeklyXp: number };
+export type BoardEntry = { id: string; name: string; rank: Rank; xp: number; me?: boolean };
+export type Duel = { duelId: string; opponentId: string; opponentName: string; status: 'pending' | 'active' | 'won' | 'lost' | 'draw'; myXp: number; opponentXp: number; endsAt: string };
+export type SocialBoard = { inviteHandle: string; friends: Friend[]; householdBoard: BoardEntry[]; friendsBoard: BoardEntry[]; duels: Duel[]; resetsAt: string };
 // E11.R1–R4: push mirror inbox, 7 notification kinds, quiet hours, per-kind toggles and weekly cap.
 export type NotificationKind =
   | 'rota_turn' | 'rift_waiting' | 'proof_judged' | 'appeal_outcome' | 'rank_up' | 'ledger_ready' | 'duel_result';
