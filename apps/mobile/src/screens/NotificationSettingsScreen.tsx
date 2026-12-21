@@ -95,6 +95,6 @@ export function NotificationSettingsScreen({ initial = defaultNotificationSettin
 const styles = StyleSheet.create({
   safe: { flex: 1 }, content: { gap: space[4], padding: space[4] }, section: { gap: space[2] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3] }, flex: { flex: 1 },
-  input: { flex: 1, minHeight: touchTarget, borderWidth: border.thin, borderRadius: radius.sm, paddingHorizontal: space[3] },
+  input: { flex: 1, minWidth: touchTarget, minHeight: touchTarget, borderWidth: border.thin, borderRadius: radius.sm, paddingHorizontal: space[3] },
   footer: { borderTopWidth: border.thin, padding: space[4] },
 });
