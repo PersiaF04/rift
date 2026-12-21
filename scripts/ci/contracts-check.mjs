@@ -33,7 +33,7 @@ function splitTopLevel(src, sep = ",") {
     if (ch === '"' || ch === "'" || ch === "`") { quote = ch; continue; }
     if ("({[".includes(ch)) depth++;
     else if (")}]".includes(ch)) depth--;
-    else if (depth === 0 && (ch === sep || (sep === ";" && ch === "\n" && /^(?:export|const|type|interface|function)\b/.test(src.slice(i + 1).trimStart())))) {
+    else if (depth === 0 && (ch === sep || (sep === ";" && ch === "\n" && /^export\b/.test(src.slice(i + 1).trimStart())))) {
       const part = src.slice(start, i).trim(); if (part) parts.push(part); start = i + 1;
     }
   }
