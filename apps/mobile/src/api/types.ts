@@ -67,6 +67,27 @@ export type QuietHours = { enabled: boolean; startHour: number; endHour: number 
 export type KeeperSettings = { tone: KeeperTone; quietHours: QuietHours; updatedAt: string };
 export type KeeperSettingsInput = Omit<KeeperSettings, 'updatedAt'>;
 
+// E11.R1–R4: push mirror inbox, 7 notification kinds, quiet hours, per-kind toggles and weekly cap.
+export type NotificationKind =
+  | 'rota_turn' | 'rift_waiting' | 'proof_judged' | 'appeal_outcome' | 'rank_up' | 'ledger_ready' | 'duel_result';
+
+export type NotificationTarget =
+  | { kind: 'rota_turn'; householdId: string; day?: number }
+  | { kind: 'rift_waiting'; riftId: string }
+  | { kind: 'proof_judged'; proofId: string }
+  | { kind: 'appeal_outcome'; proofId: string; appealId: string }
+  | { kind: 'rank_up'; rank: Rank }
+  | { kind: 'ledger_ready'; ledgerId: string }
+  | { kind: 'duel_result'; duelId: string };
+
+export type InboxItem = {
+  id: string; kind: NotificationKind; title: string; body: string;
+  createdAt: string; read: boolean; target: NotificationTarget;
+};
+
+export type NotificationSettings = {
+  quietHours: QuietHours; kinds: Record<NotificationKind, boolean>; weeklyCap: number; smartSend: boolean;
+};
 export type ApiError =
   | { kind: 'offline' }
   | { kind: 'unavailable' }

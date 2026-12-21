@@ -1,6 +1,6 @@
 import type {
-  ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, KeeperSettings, KeeperSettingsInput,
-  PlayerProfile, PlayerStatus, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
+  ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput,
+  NotificationSettings, PlayerProfile, PlayerStatus, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
   QuestBoard, Rift, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
@@ -26,4 +26,7 @@ export interface RiftProvider {
   saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
   getKeeperSettings(): Promise<ApiResult<KeeperSettings>>;
   saveKeeperSettings(settings: KeeperSettingsInput, key: IdempotencyKey): Promise<ApiResult<KeeperSettings>>;
+  getInbox(): Promise<ApiResult<InboxItem[]>>;
+  getNotificationSettings(): Promise<ApiResult<NotificationSettings>>;
+  saveNotificationSettings(settings: NotificationSettings, key: IdempotencyKey): Promise<ApiResult<NotificationSettings>>;
 }

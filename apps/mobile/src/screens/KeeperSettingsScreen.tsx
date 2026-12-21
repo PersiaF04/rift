@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { KeeperSettingsInput, KeeperTone } from '../api/types.ts';
@@ -14,6 +14,7 @@ import type { ScreenState } from '../states/screenState.ts';
 import { space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
+import { SwitchRow } from '../ui/SwitchRow.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
@@ -54,10 +55,12 @@ export function KeeperSettingsScreen({ route: nav }: NativeStackScreenProps<Para
           <Text variant="label">Keeper tone</Text>
           <View style={styles.row}>{tones.map((t) => <Button key={t} variant="secondary" label={draft.tone === t ? `${toneCopy[t].label} (selected)` : toneCopy[t].label} onPress={() => setDraft({ ...draft, tone: t })} />)}</View>
           <Text variant="caption" muted>{toneCopy[draft.tone].sample}</Text>
-          <View style={styles.row}>
-            <View style={styles.flex}><Text variant="label">Quiet hours</Text><Text variant="caption" muted>{draft.quietHours.enabled ? `Silent ${formatHour(draft.quietHours.startHour)} to ${formatHour(draft.quietHours.endHour)}` : 'Off'}</Text></View>
-            <Switch value={draft.quietHours.enabled} accessibilityLabel="Quiet hours" onValueChange={(enabled) => setQuiet({ enabled })} />
-          </View>
+          <SwitchRow
+            label="Quiet hours"
+            note={draft.quietHours.enabled ? `Silent ${formatHour(draft.quietHours.startHour)} to ${formatHour(draft.quietHours.endHour)}` : 'Off'}
+            value={draft.quietHours.enabled}
+            onValueChange={(enabled) => setQuiet({ enabled })}
+          />
           {draft.quietHours.enabled ? (['startHour', 'endHour'] as const).map((f) => (
             <View key={f} style={styles.row}>
               <Text variant="body" style={styles.flex}>{f === 'startHour' ? 'Start' : 'End'}: {formatHour(draft.quietHours[f])}</Text>
