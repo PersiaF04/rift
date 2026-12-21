@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { extname, join, resolve } from 'node:path';
+import { extname, join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -55,13 +55,14 @@ export function ffmpegPreviewArgs(concatFile, outMp4, durationSeconds) {
 
 export function startStaticServer(rootDir) {
   const root = resolve(rootDir);
+  const rootPrefix = root.endsWith(sep) ? root : `${root}${sep}`;
   const indexFile = join(root, 'index.html');
   const basePrefix = readFileSync(indexFile, 'utf8').match(/src="([^"]*)\/_expo\//)?.[1] ?? '';
   const server = createServer((req, res) => {
     const raw = (req.url ?? '/').split('?')[0];
     const reqPath = basePrefix && raw.startsWith(`${basePrefix}/`) ? raw.slice(basePrefix.length) : raw;
     const candidate = resolve(root, `.${reqPath}`);
-    const isFile = candidate.startsWith(`${root}/`) && existsSync(candidate) && statSync(candidate).isFile();
+    const isFile = candidate.startsWith(rootPrefix) && existsSync(candidate) && statSync(candidate).isFile();
     if (!isFile && extname(reqPath)) { res.writeHead(404); res.end(); return; }
     const file = isFile ? candidate : indexFile;
     res.writeHead(200, { 'content-type': MIME[extname(file)] ?? 'application/octet-stream' });
