@@ -59,6 +59,14 @@ export type Household = { name: string; me: string; members: Member[]; chores: s
 
 export type AppealReceipt = { appealId: string; proofId: string };
 
+export type FriendPrivacy = 'summary' | 'full';
+export type Friend = { id: string; handle: string; name: string; privacy: FriendPrivacy; weeklyXp: number; muted?: boolean };
+export type LeaderboardScope = 'household' | 'friends';
+export type LeaderboardEntry = { playerId: string; name: string; weeklyXp: number; isMe?: boolean };
+export type DuelStatus = 'pending' | 'active' | 'won' | 'lost' | 'tied';
+export type Duel = { id: string; opponentId: string; opponentName: string; myXp: number; opponentXp: number; endsAt: string; status: DuelStatus };
+export type SocialSnapshot = { inviteCode: string; friends: Friend[]; leaderboards: Record<LeaderboardScope, LeaderboardEntry[]>; duels: Duel[]; resetsAt: string };
+
 export type ApiError =
   | { kind: 'offline' }
   | { kind: 'unavailable' }

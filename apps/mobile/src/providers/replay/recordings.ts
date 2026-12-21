@@ -1,9 +1,9 @@
-import type { Household, PlayerStatus, QuestBoard, Verdict } from '../../api/types.ts';
+import type { Household, PlayerStatus, QuestBoard, SocialSnapshot, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
 // (BRIEF.md: sample data instead of blank states) until seeds and fixtures land (Claude's lane).
-export type Recordings = { board: QuestBoard; household: Household; status: PlayerStatus; verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
+export type Recordings = { board: QuestBoard; household: Household; social: SocialSnapshot; status: PlayerStatus; verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
   redactions: ProofRedaction[];
 };
@@ -36,5 +36,28 @@ export const recordings: Recordings = {
       { day: 2, memberId: 'm-persia', name: 'Persia', at: '2026-12-05T08:05:00Z' }],
     invite: { code: 'FLAT3-7Q2K', expiresAt: '2026-12-12T09:00:00Z', expired: false },
     spotChecks: [{ proofId: 'proof-floors', chore: 'Floors', by: 'Ali' }, { proofId: 'proof-dishes', chore: 'Dishes', by: 'Sam', confirmedBy: 'Jo' }],
+  },
+  social: {
+    inviteCode: 'RIFT-F9K2', resetsAt: '2026-12-14T00:00:00Z',
+    friends: [
+      { id: 'm-sam', handle: '@sam', name: 'Sam', privacy: 'full', weeklyXp: 160 },
+      { id: 'm-ali', handle: '@ali', name: 'Ali', privacy: 'summary', weeklyXp: 140 },
+      { id: 'm-jo', handle: '@jo', name: 'Jo', privacy: 'summary', weeklyXp: 90 },
+    ],
+    leaderboards: {
+      household: [
+        { playerId: 'm-sam', name: 'Sam', weeklyXp: 160 },
+        { playerId: 'm-persia', name: 'Persia', weeklyXp: 120, isMe: true },
+        { playerId: 'm-ali', name: 'Ali', weeklyXp: 140 },
+        { playerId: 'm-jo', name: 'Jo', weeklyXp: 90 },
+      ],
+      friends: [
+        { playerId: 'm-sam', name: 'Sam', weeklyXp: 160 },
+        { playerId: 'm-ali', name: 'Ali', weeklyXp: 140 },
+        { playerId: 'm-persia', name: 'Persia', weeklyXp: 120, isMe: true },
+        { playerId: 'm-jo', name: 'Jo', weeklyXp: 90 },
+      ],
+    },
+    duels: [{ id: 'duel-1', opponentId: 'm-ali', opponentName: 'Ali', myXp: 120, opponentXp: 140, endsAt: '2026-12-14T00:00:00Z', status: 'active' }],
   },
 };
