@@ -42,10 +42,7 @@ async function screenView(s, provider, lens) {
   assert.equal(loaded.kind, "ready", `${s.name} not ready`);
   const r = route(s.name);
   const v = s.name === "Result" && s.appeal ? appealView(s.appeal) : null;
-  return {
-    texts: [r.title, ...loaded.data.lines, r.primary?.label, v?.title, v?.note, v?.action].filter(Boolean),
-    buttons: [r.primary?.label, v?.action].filter(Boolean),
-  };
+  return { texts: [r.title, ...loaded.data.lines, r.primary?.label, v?.title, v?.note, v?.action].filter(Boolean), buttons: [r.primary?.label, v?.action].filter(Boolean) };
 }
 
 test("config.yaml lists all four journeys and preview.yml wires maestro-e2e", () => {
