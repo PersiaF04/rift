@@ -1,4 +1,4 @@
-import type { ApiError, ApiResult, IdempotencyKey, Rift } from '../../api/types.ts';
+import type { ApiError, ApiResult, IdempotencyKey, PlayerProfile, Rift } from '../../api/types.ts';
 import { buildAuditQueue } from '../../audit/sample.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
 import { recordings as defaults, type Recordings } from './recordings.ts';
@@ -36,7 +36,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   let household = recordings.household;
-  let profile = recordings.profile;
+  let profile: PlayerProfile | null = scenario === 'empty' ? null : recordings.profile;
   let social = recordings.social;
   let notificationSettings = recordings.notificationSettings;
   const appeals = new Map<string, string>(); // proof id → its open appeal
@@ -62,8 +62,8 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
-    getProfile: () => reply(() => (scenario === 'empty' ? null : profile)),
-    saveProfile: (input, key) => once(key, () => (profile = { ...profile, ...input })),
+    getProfile: () => reply(() => profile),
+    saveProfile: (input, key) => once(key, () => (profile = { rank: profile?.rank ?? recordings.profile.rank, ...input })),
     getSocial: () => reply(() => (scenario === 'empty' ? { ...social, friends: [], householdBoard: [], friendsBoard: [], duels: [] } : social)),
     async challengeDuel(opponentId, key) {
       const friend = social.friends.find((f) => f.id === opponentId);
