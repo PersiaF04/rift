@@ -1,7 +1,10 @@
 import type { ApiError, ApiResult, AppealReceipt, Verdict } from '../api/types.ts';
+import type { RouteName } from '../navigation/routes.ts';
 
-// Until Judging passes the proof id in route params, S8 reads the replay proof.
+// Fallback proof id when Result opens without a proofId param (e.g. direct deep link in replay).
 export const resultProofId = 'proof-replay';
+export const resolveProofId = (proofId?: string): string => proofId?.trim() || resultProofId;
+export const nextAfterVerdict = (v: Verdict): RouteName => (v.status === 'approved' && v.rankUp ? 'RankUp' : 'Home');
 
 const eta = (s: number) => (s < 60 ? `${Math.ceil(s)} seconds` : Math.ceil(s / 60) === 1 ? '1 minute' : `${Math.ceil(s / 60)} minutes`);
 

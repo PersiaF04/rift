@@ -2,7 +2,7 @@ import { welcomeNext } from '../flow/onboardingSteps.ts';
 import { devRoutes, route, routes, type DevRouteName, type RouteName } from './routes.ts';
 
 // `state` previews a designed state on any screen: rift://welcome?state=offline
-export type Params = { page?: number; state?: string } | undefined;
+export type Params = { page?: number; state?: string; proofId?: string } | undefined;
 export type ParamList = Record<RouteName | DevRouteName, Params>;
 
 // The first screen opens on onboarding page 1.
