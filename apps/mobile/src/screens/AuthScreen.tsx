@@ -32,7 +32,7 @@ export function AuthScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
   const [auth, setAuth] = useState<AuthState>(() => initialAuthState(nav.params?.state));
   const [anonId, setAnonId] = useState<string | undefined>();
   const last = useRef<{ provider: AuthProvider; key: IdempotencyKey } | null>(null);
-  const screenPreview = previewState(nav.params?.state);
+  const [preview, setPreview] = useState(() => previewState(nav.params?.state));
 
   useEffect(() => {
     provider.getAccount().then((r) => { if (r.ok && r.value.anonymous) setAnonId(r.value.playerId); });
@@ -45,10 +45,10 @@ export function AuthScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
     setAuth(afterAuth(await provider.authenticate({ mode, provider: chosen, anonymousPlayerId: mode === 'claim' ? anonId : undefined }, key)));
   };
 
-  if (screenPreview && screenPreview.kind !== 'ready') {
+  if (preview && preview.kind !== 'ready') {
     return (
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-        <StateView state={screenPreview} copy={copyFor(nav.name)} onAction={() => setAuth({ kind: 'ready' })} />
+        <StateView state={preview} copy={copyFor(nav.name)} onAction={() => setPreview(undefined)} />
       </ScrollView>
     );
   }
