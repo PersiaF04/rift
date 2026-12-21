@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pg from 'pg';
 import type { Db, Isolation, Queryable } from './ports.ts';
 
 export const MIGRATION_LOCK_KEY = 20261221;
@@ -9,7 +10,6 @@ export const DEFAULT_MIGRATIONS_DIR = fileURLToPath(new URL('../../db', import.m
 export interface MigrationFile { name: string; sql: string; checksum: string }
 export interface MigrationResult { applied: string[]; skipped: string[] }
 export interface ClosableDb extends Db { close(): Promise<void> }
-
 export async function loadMigrations(dir = DEFAULT_MIGRATIONS_DIR): Promise<MigrationFile[]> {
   const names = (await readdir(dir)).filter((f) => f.endsWith('.sql')).sort();
   return Promise.all(names.map(async (name) => {
@@ -17,8 +17,7 @@ export async function loadMigrations(dir = DEFAULT_MIGRATIONS_DIR): Promise<Migr
     return { name, sql, checksum: createHash('sha256').update(sql).digest('hex') };
   }));
 }
-
-/** Applies pending SQL migrations under an advisory lock in one SERIALIZABLE transaction. */
+/** Applies pending SQL migrations under pg_advisory_xact_lock (READ COMMITTED so post-lock reads see latest commits). */
 export async function runMigrations(db: Db, migrations?: MigrationFile[], dir?: string): Promise<MigrationResult> {
   const files = migrations ?? await loadMigrations(dir);
   const applied: string[] = [], skipped: string[] = [];
@@ -38,19 +37,14 @@ export async function runMigrations(db: Db, migrations?: MigrationFile[], dir?: 
       await tx.query('INSERT INTO schema_migrations (name, checksum) VALUES ($1, $2)', [m.name, m.checksum]);
       applied.push(m.name);
     }
-  }, { isolation: 'SERIALIZABLE' });
+  }, { isolation: 'READ COMMITTED' });
   return { applied, skipped };
 }
 
-type PgClient = { query(sql: string, params?: unknown[]): Promise<{ rows: Record<string, unknown>[] }>; release(): void };
-type PgPool = { query: PgClient['query']; connect(): Promise<PgClient>; end(): Promise<void> };
-
-export async function openPgDb(connectionString: string): Promise<ClosableDb> {
+export function openPgDb(connectionString: string): ClosableDb {
   if (!connectionString.trim()) throw new Error('DATABASE_URL is required');
-  const mod = 'pg';
-  const { Pool } = (await import(mod)).default as { Pool: new (o: { connectionString: string }) => PgPool };
-  const pool = new Pool({ connectionString });
-  const wrap = (c: Pick<PgClient, 'query'>): Queryable => ({ query: async (sql, p) => ({ rows: (await c.query(sql, p)).rows }) });
+  const pool = new pg.Pool({ connectionString });
+  const wrap = (c: pg.Pool | pg.PoolClient): Queryable => ({ query: async (sql, p) => ({ rows: (await c.query(sql, p)).rows }) });
   return {
     ...wrap(pool),
     async tx(fn, o: { isolation?: Isolation } = {}) {
@@ -68,6 +62,6 @@ export async function openPgDb(connectionString: string): Promise<ClosableDb> {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const db = await openPgDb(process.env.DATABASE_URL ?? '');
+  const db = openPgDb(process.env.DATABASE_URL ?? '');
   try { console.log(JSON.stringify(await runMigrations(db))); } finally { await db.close(); }
 }
