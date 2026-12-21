@@ -2,9 +2,9 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
-import { border, space } from '../theme/tokens.ts';
+import { border, radius, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
-import { Button } from '../ui/Button.tsx';
+import { PrimaryButton } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
 import { describeState, statusRole, type ScreenState, type StateCopy } from './screenState.ts';
 
@@ -33,12 +33,12 @@ export function StateView<T>({ state, copy, onAction, announce = true }: Props<T
       ) : null}
       <Text variant="title">{view.title}</Text>
       {view.body ? <Text muted>{view.body}</Text> : null}
-      {view.action && onAction ? <Button label={view.action} onPress={onAction} /> : null}
+      {view.action && onAction ? <PrimaryButton label={view.action} onPress={onAction} /> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { gap: space[3], padding: space[4], alignItems: 'flex-start' },
-  status: { borderWidth: border.thin, paddingHorizontal: space[2], paddingVertical: space[1] },
+  root: { gap: space[3], paddingVertical: space[2], alignItems: 'flex-start' },
+  status: { borderWidth: border.thin, borderRadius: radius.sm, paddingHorizontal: space[2], paddingVertical: space[1] },
 });
