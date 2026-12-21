@@ -34,7 +34,7 @@ type SealInput = { riftId: string; before: Frame | null; after: Frame | null; pr
 
 export async function sealAndSend({ riftId, before, after, provider, queue, key, now = new Date(), nonce, attest }: SealInput): Promise<SealResult> {
   if (!before || !after || !isRedacted(before) || !isRedacted(after)) return { ok: false, kind: 'redaction_failed' };
-  let activeNonce = nonce;
+  let activeNonce = nonce && Date.parse(nonce.expiresAt) > now.getTime() ? nonce : undefined;
   if (!activeNonce) {
     const res = await provider.getProofNonce(riftId);
     if (!res.ok) return { ok: false, kind: res.error.kind === 'offline' ? 'offline' : 'unavailable' };

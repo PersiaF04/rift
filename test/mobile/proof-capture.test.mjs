@@ -24,8 +24,9 @@ test("captureStep returns a redacted frame and fails closed when capture or dete
 
 test("sealAndSend submits redacted before/after proof in replay and refuses unredacted frames", async () => {
   const { provider, calls } = spy(), queue = createMemoryQueue(), [before, after] = [await captureStep(lens), await captureStep(lens)];
-  const sent = await sealAndSend({ riftId, before: before.frame, after: after.frame, provider, queue, key: randomUUID() });
+  const sent = await sealAndSend({ riftId, before: before.frame, after: after.frame, provider, queue, key: randomUUID(), nonce: { value: "stale", expiresAt: "2000-01-01T00:00:00Z" } });
   assert.equal(sent.ok && !sent.queued && sent.receipt.status, "pending_verification");
+  assert.notEqual(calls[0].p.nonce, "stale", "expired cached nonce is refreshed before sealing");
   assert.equal(calls.length, 1);
   assert.equal(queue.list().length, 0);
   const bad = await sealAndSend({ riftId, before: await lens.capture(), after: after.frame, provider, queue, key: randomUUID() });
