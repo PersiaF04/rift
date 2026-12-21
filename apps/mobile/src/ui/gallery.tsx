@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import type { Rank } from '../api/types.ts';
 import { copyFor } from '../navigation/routes.ts';
+import { RealityDiff } from '../reality-diff/RealityDiff.tsx';
 import { StateView } from '../states/StateView.tsx';
 import { SystemWindow } from '../system-window/SystemWindow.tsx';
 import { colors, space, type Scheme } from '../theme/tokens.ts';
@@ -40,6 +41,9 @@ export function GalleryScreen() {
         </Section>
         <Section title="System window (follows the OS reduced-motion setting)">
           <SystemWindow visible modal={false} title="A Rift has opened" kicker="You have been assigned"><Text>Clear the desk.</Text></SystemWindow>
+        </Section>
+        <Section title="Reality Diff (follows the OS reduced-motion setting)">
+          <RealityDiff before={{ id: 'before-1', label: 'Desk before' }} after={{ id: 'after-1', label: 'Desk after' }} />
         </Section>
         <Section title="States">{states.map((state) => <StateView key={state.kind} state={state} copy={copy} onAction={none} />)}</Section>
       </ScrollView>
