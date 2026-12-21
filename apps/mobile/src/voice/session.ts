@@ -1,6 +1,6 @@
 import type { ApiError, IdempotencyKey, Rift, Verdict } from '../api/types.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
-import { normalizeUtterance, parseVoiceCommand } from './commands.ts';
+import { parseVoiceCommand } from './commands.ts';
 import { createCaptionedSpeechOut, silentSpeechOut, unavailableSpeechIn, type SpeechInPort, type SpeechOutPort } from './ports.ts';
 import { appealSpeech, listenErrorLine, recallQuestions, riftPrompt, verdictSpeech } from './recall.ts';
 
@@ -67,9 +67,9 @@ export function createVoiceSession({
       emit({ recallStep: (i + 1) as 1 | 2 }); await say(questions[i]);
       const heard = await listenOnce();
       if (heard === null) return state;
-      const norm = normalizeUtterance(heard);
-      if (!norm || norm === 'repeat') { i--; continue; }
-      if (norm === 'stop') return say('Recall paused.');
+      const cmd = parseVoiceCommand(heard, 'ActiveRift');
+      if (!heard.trim() || cmd.kind === 'repeat') { i--; continue; }
+      if (cmd.kind === 'stop' || (cmd.kind === 'hands_busy' && !cmd.on)) return say('Recall paused.');
       answers.push(heard.trim()); emit({ answers: [...answers] });
     }
     const nonceRes = await provider.getProofNonce(rift.id);
