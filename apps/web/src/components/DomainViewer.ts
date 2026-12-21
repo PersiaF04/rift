@@ -54,8 +54,10 @@ export function DomainViewer({ model, onRetry }: DomainViewerProps) {
   const handleShare = async () => {
     const origin = globalThis.location?.origin;
     const url = origin && origin !== "null" ? `${origin}${new URL(model.shareUrl).pathname}` : model.shareUrl;
+    const clipboard = globalThis.navigator?.clipboard;
+    if (!clipboard?.writeText) { setShareStatus(`Share link: ${url}`); return; }
     try {
-      await globalThis.navigator?.clipboard?.writeText(url);
+      await clipboard.writeText(url);
       setShareStatus(`Link copied: ${url}`);
     } catch {
       setShareStatus(`Share link: ${url}`);
