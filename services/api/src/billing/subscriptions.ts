@@ -7,7 +7,7 @@ import {
 /** Named isolation for event ingestion and restore races (DDIA 8); Postgres adds SELECT ... FOR UPDATE. */
 export const SUBSCRIPTION_ISOLATION: Isolation = 'SERIALIZABLE';
 
-export type BillingErrorCode = 'invalid_event' | 'invalid_receipt' | 'receipt_owned_by_another_player' | 'subscription_identity_mismatch';
+export type BillingErrorCode = 'invalid_event' | 'receipt_owned_by_another_player' | 'subscription_identity_mismatch';
 export class BillingError extends Error {
   readonly code: BillingErrorCode;
   constructor(code: BillingErrorCode, message: string = code) { super(message); this.name = 'BillingError'; this.code = code; }
