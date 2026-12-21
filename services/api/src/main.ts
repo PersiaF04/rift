@@ -36,8 +36,8 @@ export function startApi(env: Env = process.env) {
   realtime?.attach(server);
   server.listen(Number(env.PORT ?? 3000), env.HOST ?? '0.0.0.0');
   const stop = async () => {
-    await new Promise<void>((r) => server.close(() => r()));
     await realtime?.stop();
+    await new Promise<void>((r) => server.close(() => r()));
     await notifier?.stop();
     await bus?.close();
     await telemetry.shutdown();
