@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
 
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
@@ -58,9 +58,12 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
   const biggest = biggestMomentIndex(panels);
   const view = shareView(share);
   const onShare = async () => {
+    if (share.kind === 'shared') return void Share.share({ message: share.share.url, url: share.share.url }).catch(() => {});
     shareKey.current ??= newKey();
     setShare({ kind: 'sharing' });
-    setShare(afterShare(await provider.shareLedger(state.data.id, shareKey.current)));
+    const res = await provider.shareLedger(state.data.id, shareKey.current);
+    setShare(afterShare(res));
+    if (res.ok) Share.share({ message: res.value.url, url: res.value.url }).catch(() => {});
   };
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
@@ -71,7 +74,7 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
       ))}
       <View style={styles.shareBox}>
         {view.title ? <Text variant="label">{view.title}</Text> : null}
-        {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
+        {view.note ? <Text variant="caption" muted selectable accessibilityLiveRegion="polite">{view.note}</Text> : null}
         {view.action ? <Button label={view.action} disabled={view.busy} onPress={onShare} /> : null}
       </View>
     </ScrollView>
