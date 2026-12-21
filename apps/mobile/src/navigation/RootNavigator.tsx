@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import type { ComponentType } from 'react';
 
 import { HouseholdScreen } from '../screens/HouseholdScreen.tsx';
+import { RankTrialScreen } from '../screens/RankTrialScreen.tsx';
 import { ResultScreen } from '../screens/ResultScreen.tsx';
 import { StatusScreen } from '../screens/StatusScreen.tsx';
 import { StubScreen } from '../screens/StubScreen.tsx';
@@ -14,7 +15,7 @@ import { devScreens, initialParams, linking, type ParamList } from './linking.ts
 import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
-const screens: Partial<Record<RouteName, ComponentType<any>>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen, Household: HouseholdScreen, Result: ResultScreen, Status: StatusScreen };
+const screens: Partial<Record<RouteName, ComponentType<any>>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen, Household: HouseholdScreen, Result: ResultScreen, Status: StatusScreen, RankTrial: RankTrialScreen };
 
 export function RootNavigator() {
   const { scheme, color } = useTheme();
