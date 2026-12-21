@@ -12,9 +12,10 @@ export const recordings: Recordings = {
   board: {
     asOf: '2026-12-05T09:00:00Z',
     rifts: [
-      { id: 'rift-desk', title: 'Clear the desk', surface: 'desk', effort: 1, xpPreview: 40, proofKind: 'camera', sample: true },
-      { id: 'rift-sink', title: 'Empty the sink', surface: 'sink', effort: 2, xpPreview: 60, proofKind: 'camera', sample: true },
-      { id: 'rift-floor', title: 'Clear the floor', surface: 'floor', effort: 2, xpPreview: 60, proofKind: 'housemate', sample: true },
+      { id: 'rift-desk', title: 'Clear the desk', surface: 'desk', kind: 'chore', cadence: 'daily', effort: 1, xpPreview: 40, proofKind: 'camera', sample: true },
+      { id: 'rift-sink', title: 'Empty the sink', surface: 'sink', kind: 'chore', cadence: 'daily', effort: 2, xpPreview: 60, proofKind: 'camera', sample: true },
+      { id: 'rift-floor', title: 'Clear the floor', surface: 'floor', kind: 'chore', cadence: 'weekly', effort: 2, xpPreview: 60, proofKind: 'housemate', sample: true },
+      { id: 'rift-weekly-code', title: 'Solve two coding drills', kind: 'coding', cadence: 'weekly', effort: 3, xpPreview: 90, proofKind: 'linked_service', sample: true },
     ],
   },
   status: {

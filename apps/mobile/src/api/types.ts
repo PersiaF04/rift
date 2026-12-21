@@ -9,6 +9,9 @@ export type ProofKind = 'camera' | 'linked_service' | 'housemate' | 'recall';
 export type EnergyPattern = 'morning' | 'afternoon' | 'evening' | 'night';
 export type PlayerProfile = { handle: string; rank: Rank; timezone: string; energyPattern: EnergyPattern };
 export type ProfileInput = Omit<PlayerProfile, 'rank'>;
+export type Energy = 'low' | 'steady' | 'high';
+export type Cadence = 'daily' | 'weekly';
+export type QuestKind = 'chore' | 'coding' | 'reading';
 
 export type IdempotencyKey = string & { readonly __brand: 'IdempotencyKey' };
 
@@ -16,11 +19,15 @@ export type Rift = {
   id: string;
   title: string;
   surface?: Surface;
+  kind?: QuestKind;
+  cadence?: Cadence;
   effort: 1 | 2 | 3;
   xpPreview: number; // the server decides the award; this is only a preview
   proofKind: ProofKind;
   sample: boolean;
 };
+
+export type NewQuest = { title: string; kind: QuestKind; effort: 1 | 2 | 3; cadence: Cadence; proofKind: ProofKind };
 
 export type QuestBoard = { rifts: Rift[]; asOf: string };
 
