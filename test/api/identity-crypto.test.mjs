@@ -12,19 +12,27 @@ const makeAuthData = (rpId, signCount, flags = 0x01) => {
   return b;
 };
 
-test('passkey verifier validates WebAuthn register/assert frames, rpIdHash, origin and ECDSA signature', async () => {
+test('passkey verifier validates WebAuthn frames, rpIdHash, origin, flags, challenge and key', async () => {
   const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
   const pem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+  const edPem = generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' }).toString();
   const verifier = createLiveIdentityVerifier({
     allowedOrigins: ['https://rift.app'], audiences: { apple: [], google: [] }, resolveKey: async () => null, now: () => 10_000,
   });
   const regCh = { challenge: 'c-reg', rpId: 'rift.app', kind: 'register', expiresAt: new Date(20_000).toISOString() };
-  const reg = await verifier.verifyPasskeyRegister({
+  const mkReg = (ov = {}) => ({
     challenge: 'c-reg', credentialId: 'cred-1', publicKey: pem,
-    clientDataJSON: b64u(JSON.stringify({ type: 'webauthn.create', challenge: 'c-reg', origin: 'https://rift.app' })),
-    authenticatorData: makeAuthData('rift.app', 1).toString('base64url'),
-  }, regCh);
-  assert.deepEqual(reg, { ok: true, value: { credentialId: 'cred-1', publicKey: pem, signCount: 1 } });
+    clientDataJSON: b64u(JSON.stringify({ type: ov.type ?? 'webauthn.create', challenge: ov.ch ?? 'c-reg', origin: ov.origin ?? 'https://rift.app' })),
+    authenticatorData: (ov.ad ?? makeAuthData(ov.rpId ?? 'rift.app', 1, ov.flags ?? 0x01)).toString('base64url'),
+    ...(ov.pk !== undefined ? { publicKey: ov.pk } : {}),
+  });
+  assert.deepEqual(await verifier.verifyPasskeyRegister(mkReg(), regCh), { ok: true, value: { credentialId: 'cred-1', publicKey: pem, signCount: 1 } });
+  assert.equal((await verifier.verifyPasskeyRegister(mkReg({ type: 'webauthn.get' }), regCh)).code, 'invalid_challenge');
+  assert.equal((await verifier.verifyPasskeyRegister(mkReg({ ch: 'wrong' }), regCh)).code, 'invalid_challenge');
+  assert.equal((await verifier.verifyPasskeyRegister(mkReg({ flags: 0x00 }), regCh)).code, 'invalid_challenge');
+  assert.equal((await verifier.verifyPasskeyRegister(mkReg({ ad: Buffer.alloc(36) }), regCh)).code, 'invalid_challenge');
+  assert.equal((await verifier.verifyPasskeyRegister(mkReg({ pk: 'not-a-key' }), regCh)).code, 'invalid_credential');
+  assert.equal((await verifier.verifyPasskeyRegister(mkReg({ pk: edPem }), regCh)).code, 'invalid_credential');
 
   const assertCh = { challenge: 'c-get', rpId: 'rift.app', kind: 'assert', expiresAt: new Date(20_000).toISOString() };
   const mkAssert = (origin, rpId, tamper = false) => {
@@ -40,25 +48,42 @@ test('passkey verifier validates WebAuthn register/assert frames, rpIdHash, orig
   assert.equal((await verifier.verifyPasskeyAssert(mkAssert('https://rift.app', 'rift.app', true), assertCh, pem)).code, 'invalid_credential');
 });
 
-test('Apple and Google OIDC JWT verifier enforces signature, alg allowlist, iss, aud, exp and nonce', async () => {
-  const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-  const makeJwt = (hdr, claims, key = privateKey) => {
+test('OIDC JWT verifier enforces RS256/ES256 signatures, key types, claims, resolver errors and timeouts', async () => {
+  const rsa1 = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const rsa2 = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const ec = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const rsaPem = rsa1.publicKey.export({ type: 'spki', format: 'pem' }).toString();
+  const makeJwt = (hdr, claims, key = rsa1.privateKey, opts = {}) => {
     const body = `${b64u(JSON.stringify(hdr))}.${b64u(JSON.stringify(claims))}`;
-    const sig = key ? sign('sha256', Buffer.from(body), key).toString('base64url') : '';
+    const sig = key ? sign('sha256', Buffer.from(body), opts.dsaEncoding ? { key, dsaEncoding: opts.dsaEncoding } : key).toString('base64url') : '';
     return `${body}.${sig}`;
   };
+  const keys = { k1: rsa1.publicKey, kPem: rsaPem, kEc: ec.publicKey };
   const verifier = createLiveIdentityVerifier({
-    allowedOrigins: [], audiences: { apple: ['com.rift.app'], google: ['google-cid'] },
-    resolveKey: async (_p, kid) => (kid === 'k1' ? publicKey : null), now: () => 50_000,
+    allowedOrigins: [], audiences: { apple: ['com.rift.app'], google: ['google-cid'] }, resolveKeyTimeoutMs: 25, now: () => 50_000,
+    resolveKey: async (_p, kid) => (kid === 'throw' ? Promise.reject(new Error('down')) : kid === 'hang' ? new Promise(() => {}) : keys[kid] ?? null),
   });
+  const base = { iss: 'https://accounts.google.com', aud: 'google-cid', sub: 'g1', exp: 60, nonce: 'n1' };
+  const verify = (provider, idToken, nonce = 'n1') => verifier.verifyOAuthToken({ provider, idToken, nonce });
   const okApple = makeJwt({ alg: 'RS256', kid: 'k1' }, { iss: 'https://appleid.apple.com', aud: 'com.rift.app', sub: 'a1', exp: 60, nonce: 'n1', email_verified: 'true' });
-  assert.deepEqual(await verifier.verifyOAuthToken({ provider: 'apple', idToken: okApple, nonce: 'n1' }), { ok: true, value: { provider: 'apple', subject: 'a1', emailVerified: true } });
-  const algNone = makeJwt({ alg: 'none', kid: 'k1' }, { iss: 'https://accounts.google.com', aud: 'google-cid', sub: 'g1', exp: 60, nonce: 'n1' }, null);
-  assert.equal((await verifier.verifyOAuthToken({ provider: 'google', idToken: algNone, nonce: 'n1' })).code, 'invalid_token');
-  const badAud = makeJwt({ alg: 'RS256', kid: 'k1' }, { iss: 'https://accounts.google.com', aud: 'other', sub: 'g1', exp: 60, nonce: 'n1' });
-  assert.equal((await verifier.verifyOAuthToken({ provider: 'google', idToken: badAud, nonce: 'n1' })).code, 'audience_mismatch');
-  const expired = makeJwt({ alg: 'RS256', kid: 'k1' }, { iss: 'https://accounts.google.com', aud: 'google-cid', sub: 'g1', exp: 40, nonce: 'n1' });
-  assert.equal((await verifier.verifyOAuthToken({ provider: 'google', idToken: expired, nonce: 'n1' })).code, 'invalid_token');
-  const badNonce = makeJwt({ alg: 'RS256', kid: 'k1' }, { iss: 'https://accounts.google.com', aud: 'google-cid', sub: 'g1', exp: 60, nonce: 'other' });
-  assert.equal((await verifier.verifyOAuthToken({ provider: 'google', idToken: badNonce, nonce: 'n1' })).code, 'nonce_mismatch');
+  assert.deepEqual(await verify('apple', okApple), { ok: true, value: { provider: 'apple', subject: 'a1', emailVerified: true } });
+  assert.equal((await verify('google', makeJwt({ alg: 'RS256', kid: 'kPem' }, base))).ok, true);
+  const okEs = makeJwt({ alg: 'ES256', kid: 'kEc' }, base, ec.privateKey, { dsaEncoding: 'ieee-p1363' });
+  assert.equal((await verify('google', okEs)).ok, true);
+  const [eh, , es] = okEs.split('.');
+  const badCases = [
+    [`${eh}.${b64u(JSON.stringify({ ...base, sub: 'evil' }))}.${es}`, 'invalid_token'],
+    [makeJwt({ alg: 'RS256', kid: 'k1' }, base, rsa2.privateKey), 'invalid_token'],
+    [makeJwt({ alg: 'RS256', kid: 'missing' }, base), 'invalid_token'],
+    [makeJwt({ alg: 'RS256', kid: 'kEc' }, base), 'invalid_token'],
+    [makeJwt({ alg: 'none', kid: 'k1' }, base, null), 'invalid_token'],
+    [makeJwt({ alg: 'RS256', kid: 'k1' }, { ...base, iss: 'https://evil.example' }), 'invalid_token'],
+    [makeJwt({ alg: 'RS256', kid: 'k1' }, { ...base, aud: 'other' }), 'audience_mismatch'],
+    [makeJwt({ alg: 'RS256', kid: 'k1' }, { ...base, exp: 40 }), 'invalid_token'],
+    [makeJwt({ alg: 'RS256', kid: 'k1' }, { ...base, nbf: 55 }), 'invalid_token'],
+    [makeJwt({ alg: 'RS256', kid: 'k1' }, { ...base, nonce: 'other' }), 'nonce_mismatch'],
+    [makeJwt({ alg: 'RS256', kid: 'throw' }, base), 'provider_unavailable'],
+    [makeJwt({ alg: 'RS256', kid: 'hang' }, base), 'provider_unavailable'],
+  ];
+  for (const [tok, code] of badCases) assert.equal((await verify('google', tok)).code, code);
 });
