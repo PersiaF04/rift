@@ -9,7 +9,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'SignIn' | 'AccountClaim';
 
 export type Route = {
   id: `S${number}`;
@@ -63,6 +63,10 @@ export const routes: readonly Route[] = [
     copy: { empty: { title: 'No invite yet', body: 'Ask a housemate to send you their link.' }, loading: 'Checking the invite' } },
   { id: 'S16', name: 'SpotCheck', title: 'Spot-check', primary: { label: 'Confirm', next: 'Household' },
     copy: { empty: { title: 'Nothing to check', body: 'When a housemate clears a Rift, it shows here for you to confirm.' }, loading: 'Loading spot-checks' } },
+  { id: 'S29', name: 'SignIn', title: 'Sign in', primary: { label: 'Continue with a passkey', next: 'Home' },
+    copy: { loading: 'Waiting for sign-in', offline: { title: "You're offline", body: 'Sign in when you are back online. Your progress stays on this phone.' } } },
+  { id: 'S30', name: 'AccountClaim', title: 'Keep your progress', primary: { label: 'Save with a passkey', next: 'Home' },
+    copy: { loading: 'Saving your account', offline: { title: "You're offline", body: 'Your progress is safe on this phone. Save your account when you are back online.' } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';

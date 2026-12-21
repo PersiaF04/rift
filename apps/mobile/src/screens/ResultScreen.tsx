@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
+import { shouldPromptClaim } from '../auth/flow.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import type { RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -16,9 +17,31 @@ import { StubScreen } from './StubScreen.tsx';
 
 const newKey = createKeyFactory(randomUUID);
 
-// S8: the verdict, and for a rejection the one-tap appeal with its receipt.
+// S8: the verdict, post-first-clear account claim prompt (E1.R4), and one-tap appeal on rejection.
 export function ResultScreen(props: NativeStackScreenProps<ParamList, RouteName>) {
-  return <StubScreen {...props}><AppealAction /></StubScreen>;
+  return (
+    <StubScreen {...props}>
+      <ClaimPrompt onClaim={() => props.navigation.push('AccountClaim')} />
+      <AppealAction />
+    </StubScreen>
+  );
+}
+
+function ClaimPrompt({ onClaim }: { onClaim: () => void }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    Promise.all([provider.getVerdict(resultProofId), provider.getAccount()]).then(([v, a]) => {
+      if (v.ok && a.ok) setShow(shouldPromptClaim(v.value, a.value));
+    });
+  }, []);
+  if (!show) return null;
+  return (
+    <View style={styles.box}>
+      <Text variant="label">Keep your progress</Text>
+      <Text variant="caption" muted>First Rift cleared. Save your account with a passkey, Apple or Google without losing XP.</Text>
+      <Button label="Save your account" variant="secondary" onPress={onClaim} />
+    </View>
+  );
 }
 
 function AppealAction() {
