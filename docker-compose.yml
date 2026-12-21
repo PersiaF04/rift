@@ -1,0 +1,42 @@
+x-app: &app
+  restart: unless-stopped
+  env_file: [{ path: .env, required: false }]
+  environment:
+    DATABASE_URL: postgres://${POSTGRES_USER:-rift}:${POSTGRES_PASSWORD:-rift}@postgres:5432/${POSTGRES_DB:-rift}
+    REDIS_URL: redis://redis:6379
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  healthcheck: { test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:$${PORT}/readyz >/dev/null"], interval: 10s, timeout: 3s, retries: 5 }
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rift}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rift}
+      POSTGRES_DB: ${POSTGRES_DB:-rift}
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rift} -d ${POSTGRES_DB:-rift}"], interval: 5s, timeout: 3s, retries: 10 }
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 10 }
+  api:
+    <<: *app
+    build: { context: ., target: api }
+    ports: ["${API_PORT:-3000}:3000"]
+  workers:
+    <<: *app
+    build: { context: ., target: workers }
+    ports: ["${WORKERS_PORT:-3001}:3001"]
+  notifier:
+    <<: *app
+    build: { context: ., target: notifier }
+    ports: ["${NOTIFIER_PORT:-3002}:3002"]
+  realtime:
+    <<: *app
+    build: { context: ., target: realtime }
+    ports: ["${REALTIME_PORT:-3003}:3003"]
+volumes:
+  pgdata:
