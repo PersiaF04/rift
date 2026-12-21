@@ -15,3 +15,4 @@ export type { ProofIntakeStore, SubmitDeps, SubmitResult, SubmitError, OutboxRow
 export type { ProofNonce, Attestation, ProofReceipt, ProofStatus, ProofSubmission, ProofRecord, JudgeJob, AppealReceipt } from './types.ts';
 export { canTransition, createMemoryAppealStore, raiseAppeal, queueAppeals, decideAppeal, explainAppeal } from './appeals.ts';
 export type { AppealRoute, AppealStatus, AppealOutcome, AppealProof, AppealRecord, XpAward, QueueFilter, RaiseResult, DecideResult, AppealExplanation, AppealStore, AppealDeps } from './appeals.ts';
+export { createPgAppealStore, APPEAL_DECIDE_ISOLATION } from './appeal-store-pg.ts';
