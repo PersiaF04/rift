@@ -34,7 +34,8 @@ test('deploy-staging idempotently creates personal-org apps, syncs secrets, depl
   assert.match(workflow, /flyctl apps list --org personal --json/);
   assert.match(workflow, /flyctl apps create "\$app" --org personal/);
   assert.match(workflow, /flyctl secrets set --app "\$app" --stage/);
-  assert.match(workflow, /flyctl deploy --config "services\/\$svc\/fly\.toml" --dockerfile Dockerfile --build-target "\$svc" --region lhr --remote-only/);
+  assert.match(workflow, /flyctl deploy --config "services\/\$svc\/fly\.toml" --dockerfile Dockerfile --build-target "\$svc" --primary-region lhr --remote-only/);
+  assert.doesNotMatch(workflow, /--region\b/);
   assert.match(workflow, /https:\/\/rift-staging-\$svc\.fly\.dev\/readyz/);
   assert.match(workflow, /flyctl checks list --app "rift-staging-\$svc" --json/);
   assert.doesNotMatch(workflow, /postgres:\/\/|rediss:\/\/|fo1_/i);
