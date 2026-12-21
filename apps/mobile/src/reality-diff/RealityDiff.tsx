@@ -18,6 +18,7 @@ export function RealityDiff({ before, after, feedback = defaultFeedback, onSettl
   const reducedMotion = useReducedMotion();
   const { color } = useTheme();
   const [phase, dispatch] = useReducer(nextDiffPhase, 'before');
+  const announcedSeal = useRef(false);
   const pose = useRef<Record<keyof DiffPose, Animated.Value>>({
     reveal: new Animated.Value(0), afterOpacity: new Animated.Value(0),
     scale: new Animated.Value(1), stampOpacity: new Animated.Value(0),
@@ -28,7 +29,8 @@ export function RealityDiff({ before, after, feedback = defaultFeedback, onSettl
     if (!ready) return;
     const spec = diffMotion(phase, reducedMotion);
     feedback.onPhase(phase);
-    if (phase === 'before' || phase === 'seal') AccessibilityInfo.announceForAccessibility(spec.caption);
+    if (phase === 'before') { announcedSeal.current = false; AccessibilityInfo.announceForAccessibility(spec.caption); }
+    else if (phase === 'seal' || (phase === 'settled' && !announcedSeal.current)) { announcedSeal.current = true; AccessibilityInfo.announceForAccessibility(spec.caption); }
     keys.forEach((k) => pose[k].setValue(spec.from[k]));
     if (phase === 'settled') { onSettled?.(); return; }
     const easing = Easing.bezier(...(spec.easing as [number, number, number, number]));
