@@ -39,7 +39,6 @@ export function InboxScreen({ navigation, route: nav }: NativeStackScreenProps<P
   const topProofId = state.kind === 'ready' ? topAppealProofId(state.data) : undefined;
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">{screen.title}</Text>
       {state.kind === 'ready' ? (
         <>
           {inboxLines(state.data).map((line, i) => <Text key={state.data[i].appealId}>{line}</Text>)}
