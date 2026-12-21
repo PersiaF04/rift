@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Db, Queryable, Row } from '../../db/ports.ts';
 import type { NonceStore } from './nonce.ts';
-import type { ProofIntakeStore } from './submit.ts';
+import { frameHashes, type ProofIntakeStore } from './submit.ts';
 import type { ProofRecord } from './types.ts';
 
 const COLS = 'id, player_id, rift_id, task_type, effort, idempotency_key, before_ref, after_ref, on_device_score, status, created_at';
@@ -24,9 +24,9 @@ const byKey = async (q: Queryable, playerId: string, key: string) => {
 };
 
 /**
- * Postgres proof intake (services/api/db/proof.sql). The nonce consume, proof insert, judge job
- * and outbox row commit in one SERIALIZABLE transaction: the nonce store joins the open intake
- * transaction, so a rolled-back intake never burns a nonce. Concurrent duplicates either fail
+ * Postgres proof intake (services/api/db/proof.sql, proof_frames.sql). The frame-hash check, nonce
+ * consume, proof insert, frame rows, judge job and outbox row commit in one SERIALIZABLE transaction:
+ * the nonce store joins the open intake transaction, so a rolled-back intake never burns a nonce. Concurrent duplicates either fail
  * serialization (40001, retried by the Db) and replay the winner; UNIQUE (player_id, idempotency_key)
  * is the backstop.
  */
@@ -63,11 +63,15 @@ export function createPgProofIntake(db: Db): { intake: ProofIntakeStore; nonces:
       return db.tx((tx) => current.run(tx, async () => {
         const hit = await byKey(tx, record.playerId, record.idempotencyKey);
         if (hit) return { ok: true as const, proof: hit };
+        const hashes = frameHashes(record);
+        const dup = hashes.length ? await tx.query('SELECT 1 FROM proof_frames WHERE sha256 = ANY($1)', [hashes]) : { rows: [] };
+        if (dup.rows.length) return { ok: false as const, reason: 'duplicate_frame' as const };
         if (!(await consume())) return { ok: false as const, reason: 'nonce_invalid' as const };
         const at = new Date(record.createdAt);
         await tx.query(`INSERT INTO proofs (${COLS}) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`, [
           record.id, record.playerId, record.riftId, record.taskType, record.effort, record.idempotencyKey,
           record.beforeRef ?? null, record.afterRef ?? null, record.onDeviceScore ?? null, record.status, at]);
+        for (const h of hashes) await tx.query('INSERT INTO proof_frames (sha256, proof_id) VALUES ($1, $2)', [h, record.id]);
         await tx.query('INSERT INTO jobs (id, proof_id, skip_device, run_after) VALUES ($1, $2, $3, $4)',
           [job.id, job.proofId, job.skipOnDevice, at]);
         await tx.query('INSERT INTO outbox (topic, payload, created_at) VALUES ($1, $2, $3)',
