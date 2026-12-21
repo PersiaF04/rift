@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import { border, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
@@ -11,14 +12,16 @@ type Props<T> = {
   state: Exclude<ScreenState<T>, { kind: 'ready' }>;
   copy: StateCopy;
   onAction?: () => void;
+  announce?: boolean;
 };
 
 // The status is spelled out as text, so the state never depends on colour or an icon alone.
 // Under reduced motion the spinner goes; the Loading status and title still say it.
-export function StateView<T>({ state, copy, onAction }: Props<T>) {
+export function StateView<T>({ state, copy, onAction, announce = true }: Props<T>) {
   const { color } = useTheme();
   const reducedMotion = useReducedMotion();
   const view = describeState(state, copy);
+  useAnnounce(announce ? `${view.status}. ${view.title}` : undefined, { onMount: true });
   return (
     <View style={styles.root} accessibilityLiveRegion="polite">
       <View accessible accessibilityRole={statusRole(state.kind)} accessibilityLabel={view.status}
