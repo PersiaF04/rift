@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -17,12 +17,12 @@ import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
 
 const newKey = createKeyFactory(randomUUID);
-const port = createReplayLinkedServices();
 
 // S28: connect, status and disconnect for each linked service, with auth failed and revoked states.
 export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
   const { color } = useTheme();
   const preview = previewLinkedState(nav.params?.state);
+  const port = useMemo(() => createReplayLinkedServices(), [nav.params?.state]);
   const [state, setState] = useState<ScreenState<LinkedService[]>>(preview ?? { kind: 'loading' });
   const keys = useRef<Partial<Record<string, IdempotencyKey>>>({});
   const patch = (id: ServiceId, fn: (s: LinkedService) => LinkedService) =>
@@ -31,9 +31,9 @@ export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<Para
   const load = useCallback(async () => {
     setState({ kind: 'loading' });
     setState(toLinkedState(await port.list()));
-  }, []);
+  }, [port]);
 
-  useEffect(() => { preview ? setState(preview) : void load(); }, [nav.params?.state, load]);
+  useEffect(() => { keys.current = {}; preview ? setState(preview) : void load(); }, [nav.params?.state, load]);
 
   const act = async (kind: 'connect' | 'disconnect', id: ServiceId) => {
     const slot = `${kind}:${id}`;
