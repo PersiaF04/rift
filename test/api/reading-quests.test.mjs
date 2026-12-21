@@ -51,16 +51,19 @@ test('a chapter pays reading XP once and cannot pay twice across retries or race
   assert.equal(jobs.length, 1);
 });
 
-test('vendor outage stays pending without rejection; failed Recall allows retry and later payout', async () => {
-  const { deps } = mk();
+test('vendor outage stays pending without rejection; failed Recall allows retry and keeps start keys bound', async () => {
+  const { deps, jobs } = mk();
   const book = await addBook(deps, { playerId: 'p1', title: 'SRE Book', totalChapters: 8 });
   const s1 = await startChapterRecall(deps, { playerId: 'p1', bookId: book.id, chapterNumber: 2, idempotencyKey: 's1' });
   assert.equal(s1.status, 'enqueued');
   assert.deepEqual(await settleChapterRecall(deps, { playerId: 'p1', recallId: s1.recallId, outcome: 'pending', effort: 1, idempotencyKey: 'p1' }), { status: 'pending', recallId: s1.recallId, xp: 0 });
   assert.deepEqual(await settleChapterRecall(deps, { playerId: 'p1', recallId: s1.recallId, outcome: 'failed', effort: 1, idempotencyKey: 'p2' }), { status: 'retry', recallId: s1.recallId, xp: 0 });
+  assert.deepEqual(await startChapterRecall(deps, { playerId: 'p1', bookId: book.id, chapterNumber: 2, idempotencyKey: 's1' }), s1);
+  assert.equal(jobs.length, 1);
 
   const s2 = await startChapterRecall(deps, { playerId: 'p1', bookId: book.id, chapterNumber: 2, idempotencyKey: 's2' });
   assert.equal(s2.status, 'enqueued');
+  assert.deepEqual(await startChapterRecall(deps, { playerId: 'p1', bookId: book.id, chapterNumber: 2, idempotencyKey: 's1' }), s1);
   assert.deepEqual(await settleChapterRecall(deps, { playerId: 'p1', recallId: s2.recallId, outcome: 'passed', effort: 3, idempotencyKey: 'p3' }), { status: 'paid', recallId: s2.recallId, xp: xpFor('reading', 3) });
 });
 

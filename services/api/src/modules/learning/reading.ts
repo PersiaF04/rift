@@ -9,7 +9,7 @@ export type Chapter = { id: string; bookId: string; playerId: string; chapterNum
 export type RecallJob = { recallId: string; playerId: string; bookId: string; bookTitle: string; chapterNumber: number; chapterTitle?: string; questionCount: 2; idempotencyKey: string };
 export type StartRecallResult = { status: 'enqueued'; recallId: string } | { status: 'already_paid' | 'recall_in_progress' };
 export type ChapterSettlement = { status: 'paid' | 'already_paid' | 'pending' | 'retry'; recallId: string; xp: number };
-export type BeginRecallResult = { status: 'started' | 'deduplicated'; chapter: Chapter } | { status: 'already_paid' | 'recall_in_progress' };
+export type BeginRecallResult = { status: 'started' | 'deduplicated'; recallId: string } | { status: 'already_paid' | 'recall_in_progress' };
 
 /** Port. SQL stores enforce one-time payout with SERIALIZABLE / FOR UPDATE + UNIQUE (book_id, chapter_number). */
 export interface ReadingStore {
@@ -48,7 +48,7 @@ export async function startChapterRecall(
   const gen = deps.id ?? randomUUID;
   const res = await deps.store.beginRecall({ ...input, chapterId: gen(), recallId: gen() });
   if (res.status !== 'started' && res.status !== 'deduplicated') return { status: res.status };
-  const recallId = res.chapter.recallId!;
+  const { recallId } = res;
   if (res.status === 'started') {
     try {
       await deps.recallQueue.enqueue({
@@ -84,7 +84,7 @@ export function createMemoryReadingStore(): ReadingStore {
     async beginRecall(input) {
       const k = key(input.bookId, input.chapterNumber), sk = `${input.playerId}:${input.idempotencyKey}`;
       const prev = startKeys.get(sk);
-      if (prev) { const c = chapters.get(prev); if (c?.recallId) return { status: 'deduplicated', chapter: { ...c } }; }
+      if (prev) return { status: 'deduplicated', recallId: prev };
       const existing = chapters.get(k);
       if (payouts.has(k) || existing?.paidAt) return { status: 'already_paid' };
       if (existing?.status === 'recall_pending') return { status: 'recall_in_progress' };
@@ -93,8 +93,8 @@ export function createMemoryReadingStore(): ReadingStore {
         chapterNumber: input.chapterNumber, ...(input.chapterTitle ? { title: input.chapterTitle } : {}),
         status: 'recall_pending', recallId: input.recallId, paidAt: null,
       };
-      chapters.set(k, ch); byRecall.set(input.recallId, k); startKeys.set(sk, k); recallKeys.set(input.recallId, sk);
-      return { status: 'started', chapter: { ...ch } };
+      chapters.set(k, ch); byRecall.set(input.recallId, k); startKeys.set(sk, input.recallId); recallKeys.set(input.recallId, sk);
+      return { status: 'started', recallId: input.recallId };
     },
     async abortPendingRecall(playerId, recallId) {
       const k = byRecall.get(recallId), ch = k ? chapters.get(k) : undefined;
