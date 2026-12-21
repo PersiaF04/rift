@@ -22,9 +22,11 @@ test('every PRD success metric has a unique, read-only, parameterized query', ()
   }
 });
 
-test('all three E19.R2 funnels are defined with ordered steps', () => {
+test('all three E19.R2 funnels anchor on step 0 and chain steps in order', () => {
   assert.deepEqual(FUNNELS.map((f) => f.id), ['install_to_first_clear', 'household_to_week2_rota', 'paywall_to_subscription']);
-  for (const f of FUNNELS) assert.ok(f.steps.length >= 3, f.id);
+  for (const f of FUNNELS) assert.ok(f.steps.length >= 3 && f.sql.includes('JOIN s0') && f.sql.includes('JOIN s1'), f.id);
+  assert.match(SUCCESS_METRICS.find((m) => m.id === 'day7_retention_rate').sql, /INTERVAL '8 days'/);
+  assert.match(SUCCESS_METRICS.find((m) => m.id === 'ai_cost_per_wap_usd').sql, /FROM analytics_events/);
 });
 
 test('evaluateTarget handles <, >=, ==, boundaries and null', () => {
@@ -38,16 +40,8 @@ test('evaluateTarget handles <, >=, ==, boundaries and null', () => {
 });
 
 test('computeFunnel computes step conversions and guards zero denominators', () => {
-  const res = computeFunnel(FUNNELS[0], [
-    { step: 'install', count: 200 },
-    { step: 'onboarding_complete', count: 100 },
-    { step: 'first_rift_cleared', count: '50' },
-  ]);
-  assert.deepEqual(res.steps.map((s) => [s.step, s.count, s.fromPrev, s.fromStart]), [
-    ['install', 200, 1, 1],
-    ['onboarding_complete', 100, 0.5, 0.5],
-    ['first_rift_cleared', 50, 0.5, 0.25],
-  ]);
+  const res = computeFunnel(FUNNELS[0], [{ step: 'install', count: 200 }, { step: 'onboarding_complete', count: 100 }, { step: 'first_rift_cleared', count: '50' }]);
+  assert.deepEqual(res.steps.map((s) => [s.step, s.count, s.fromPrev, s.fromStart]), [['install', 200, 1, 1], ['onboarding_complete', 100, 0.5, 0.5], ['first_rift_cleared', 50, 0.5, 0.25]]);
   const empty = computeFunnel(FUNNELS[2], []);
   assert.deepEqual(empty.steps.map((s) => [s.count, s.fromPrev, s.fromStart]), [[0, null, null], [0, null, null], [0, null, null]]);
 });
@@ -59,7 +53,7 @@ test('buildDashboard runs every metric and funnel query with window params and c
       calls.push({ sql, params });
       if (sql.includes('ai_cost_ledger')) return { rows: [{ value: '0.28' }] };
       if (sql.includes('PERCENTILE_CONT')) return { rows: [{ value: 95 }] };
-      if (sql.includes('GROUP BY event_name')) return { rows: [{ step: 'install', count: 10 }] };
+      if (sql.includes('UNION ALL')) return { rows: [{ step: 'install', count: 10 }] };
       return { rows: [] };
     },
   };

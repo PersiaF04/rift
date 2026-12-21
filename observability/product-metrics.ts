@@ -29,11 +29,11 @@ WHERE e.event_name = 'install' AND e.occurred_at >= $1 AND e.occurred_at < $2`),
   metric('day7_retention_rate', 'Day-7 retention (players with at least one cleared Rift)', 'proofs', { op: '>=', value: 0.35, unit: 'ratio' },
     `WITH cohort AS (
   SELECT player_id, MIN(cleared_at) AS first_clear FROM proofs WHERE status = 'approved'
-  GROUP BY player_id HAVING MIN(cleared_at) >= $1 AND MIN(cleared_at) < ($2::timestamptz - INTERVAL '7 days')
+  GROUP BY player_id HAVING MIN(cleared_at) >= $1 AND MIN(cleared_at) < ($2::timestamptz - INTERVAL '8 days')
 )
 SELECT COUNT(DISTINCT p.player_id)::double precision / NULLIF(COUNT(DISTINCT c.player_id), 0) AS value
-FROM cohort c LEFT JOIN proofs p
-  ON p.player_id = c.player_id AND p.status = 'approved' AND p.cleared_at >= c.first_clear + INTERVAL '7 days'`),
+FROM cohort c LEFT JOIN proofs p ON p.player_id = c.player_id AND p.status = 'approved'
+  AND p.cleared_at >= c.first_clear + INTERVAL '7 days' AND p.cleared_at < c.first_clear + INTERVAL '8 days'`),
   metric('household_week2_rota_rate', 'Households with a rota running in week 2', 'households, rotas', { op: '>=', value: 0.5, unit: 'ratio' },
     `SELECT COUNT(DISTINCT r.household_id)::double precision / NULLIF(COUNT(DISTINCT h.id), 0) AS value
 FROM households h LEFT JOIN rotas r
@@ -53,16 +53,20 @@ FROM design_test_runs WHERE suite = '10s-first-screen' AND run_at >= $1 AND run_
   metric('crash_free_session_rate', 'Crash-free sessions', 'crash_sessions', { op: '>=', value: 0.995, unit: 'ratio' },
     `SELECT COUNT(*) FILTER (WHERE NOT crashed)::double precision / NULLIF(COUNT(*), 0) AS value
 FROM crash_sessions WHERE started_at >= $1 AND started_at < $2`),
-  metric('ai_cost_per_wap_usd', 'AI cost per weekly active player', 'ai_cost_ledger', { op: '<', value: DEFAULT_AI_COST_CEILING_USD, unit: 'usd' },
-    `SELECT COALESCE(SUM(cost_usd), 0)::double precision / NULLIF(COUNT(DISTINCT player_id), 0) AS value
-FROM ai_cost_ledger WHERE incurred_at >= $1 AND incurred_at < $2`),
+  metric('ai_cost_per_wap_usd', 'AI cost per weekly active player', 'ai_cost_ledger, analytics_events', { op: '<', value: DEFAULT_AI_COST_CEILING_USD, unit: 'usd' },
+    `WITH wap AS (SELECT COUNT(DISTINCT subject_id)::double precision AS n FROM analytics_events WHERE occurred_at >= $1 AND occurred_at < $2),
+spend AS (SELECT COALESCE(SUM(cost_usd), 0)::double precision AS usd FROM ai_cost_ledger WHERE incurred_at >= $1 AND incurred_at < $2)
+SELECT spend.usd / NULLIF(wap.n, 0) AS value FROM wap, spend`),
 ];
 
-const funnelSql = (steps: readonly string[]): string =>
-  `SELECT event_name AS step, COUNT(DISTINCT subject_id)::integer AS count
-FROM analytics_events
-WHERE event_name IN (${steps.map((s) => `'${s}'`).join(', ')}) AND occurred_at >= $1 AND occurred_at < $2
-GROUP BY event_name`;
+const funnelSql = (steps: readonly string[]): string => {
+  const ctes = steps.map((s, i) =>
+    i === 0
+      ? `s0 AS (SELECT subject_id, MIN(occurred_at) AS at FROM analytics_events WHERE event_name = '${s}' AND occurred_at >= $1 AND occurred_at < $2 GROUP BY subject_id)`
+      : `s${i} AS (SELECT e.subject_id, MIN(e.occurred_at) AS at FROM analytics_events e JOIN s${i - 1} p ON p.subject_id = e.subject_id AND e.occurred_at >= p.at WHERE e.event_name = '${s}' AND e.occurred_at < $2 GROUP BY e.subject_id)`,
+  );
+  return `WITH ${ctes.join(',\n')}\n${steps.map((s, i) => `SELECT '${s}' AS step, COUNT(*)::integer AS count FROM s${i}`).join('\nUNION ALL ')}`;
+};
 
 export const FUNNELS: readonly FunnelDef[] = [
   { id: 'install_to_first_clear', name: 'Install to first clear', steps: ['install', 'onboarding_complete', 'first_rift_cleared'] },
