@@ -79,7 +79,22 @@ test('server-decided pass resumes mid-trial after close, blocks proof reuse, and
   assert.equal(store.outbox.length, 1);
   assert.equal(store.outbox[0].kind, 'progression.rank_promoted');
   assert.equal(store.outbox[0].toRank, 'D');
+  // Exact retry of the final proof is idempotent; a different proof on a passed trial is rejected.
+  const retryFinal = await recordTrialProof(reopened, 'p1', resumed.id, second.id, 'proof-2');
+  assert.equal(retryFinal.ok && !retryFinal.promoted && store.outbox.length === 1, true);
   assert.deepEqual(await recordTrialProof(reopened, 'p1', resumed.id, second.id, 'proof-3'), { ok: false, reason: 'not_open' });
+});
+
+test('concurrent proofs preserve both approvals and emit exactly one promotion', async () => {
+  const { store, deps } = mk({ p1: { rank: 'E', totalXp: 500 } });
+  const { trial } = await startTrial(deps, 'p1', 'k1');
+  const [a, b] = await Promise.all([
+    recordTrialProof(deps, 'p1', trial.id, 't1', 'p-1'),
+    recordTrialProof(deps, 'p1', trial.id, 't2', 'p-2'),
+  ]);
+  assert.equal(a.ok && b.ok && Number(a.promoted) + Number(b.promoted) === 1, true);
+  assert.equal((await store.getPlayer('p1')).rank, 'D');
+  assert.equal(store.outbox.length, 1);
 });
 
 test('recordTrialProof rejects expired trials, wrong player, and unknown tasks', async () => {
