@@ -6,26 +6,34 @@ import { createModelRouter } from '../../services/workers/src/router/modelRouter
 const cfg = { timeoutMs: 30, failureThreshold: 2, cooldownMs: 1000 };
 const req = { proofId: 'p1', taskType: 'chore', beforeRef: 'b', afterRef: 'a' };
 
-test('circuit breaker trips, waits cooldown, allows one half-open probe, reopens on fail and closes on pass', () => {
+test('circuit breaker trips, waits cooldown, allows one probe, and ignores late pre-trip results', () => {
   const clock = { t: 0 };
   const b = createCircuitBreaker({ failureThreshold: 2, cooldownMs: 1000, now: () => clock.t });
-  assert.equal(b.state(), 'closed');
-  b.onFailure();
-  assert.equal(b.state(), 'closed');
-  b.onFailure();
+  const stale = b.allow();
+  assert.notEqual(stale, null);
+  b.onFailure(b.allow());
+  b.onFailure(b.allow());
   assert.equal(b.state(), 'open');
-  assert.equal(b.allow(), false);
+  assert.equal(b.allow(), null);
+
+  // Late pre-trip success or failure must neither close nor extend cooldown.
+  clock.t = 500;
+  b.onSuccess(stale);
+  b.onFailure(stale);
+  assert.equal(b.state(), 'open');
 
   clock.t = 1000;
   assert.equal(b.state(), 'half_open');
-  assert.equal(b.allow(), true);
-  assert.equal(b.allow(), false); // only one probe allowed
-  b.onFailure();
+  const p1 = b.allow();
+  assert.notEqual(p1, null);
+  assert.equal(b.allow(), null);
+  b.onFailure(p1);
   assert.equal(b.state(), 'open');
 
   clock.t = 2000;
-  assert.equal(b.allow(), true);
-  b.onSuccess();
+  const p2 = b.allow();
+  assert.notEqual(p2, null);
+  b.onSuccess(p2);
   assert.equal(b.state(), 'closed');
 });
 
@@ -37,8 +45,7 @@ test('router picks cheapest confident vendor and skips expensive ones', async ()
     vendors: [{ vendor: expensive, config: cfg }, { vendor: cheap, config: cfg }],
     confidenceThreshold: 0.8, now: () => 0,
   });
-  const res = await router.route(req);
-  assert.deepEqual(res, { kind: 'verdict', vendorId: 'mini', approved: true, confidence: 0.9, reason: undefined });
+  assert.deepEqual(await router.route(req), { kind: 'verdict', vendorId: 'mini', approved: true, confidence: 0.9, reason: undefined });
   assert.deepEqual(calls, ['mini']);
 });
 

@@ -37,16 +37,17 @@ export function createModelRouter(opts: RouterOpts) {
     async route(req: VendorRequest): Promise<RouterResult> {
       let sawUnsure = false;
       for (const { vendor, config, breaker } of ordered) {
-        if (!breaker.allow()) continue;
+        const token = breaker.allow();
+        if (token === null) continue;
         try {
           const v = await callWithTimeout(vendor, req, config.timeoutMs);
-          breaker.onSuccess();
+          breaker.onSuccess(token);
           if (v.confidence >= opts.confidenceThreshold) {
             return { kind: 'verdict', vendorId: vendor.id, approved: v.approved, confidence: v.confidence, reason: v.reason };
           }
           sawUnsure = true;
         } catch {
-          breaker.onFailure();
+          breaker.onFailure(token);
         }
       }
       return { kind: 'unavailable', reason: sawUnsure ? 'low_confidence' : 'vendors_unavailable' };

@@ -3,14 +3,15 @@ export type BreakerConfig = { failureThreshold: number; cooldownMs: number; now:
 
 export interface CircuitBreaker {
   state(): BreakerState;
-  allow(): boolean;
-  onSuccess(): void;
-  onFailure(): void;
+  /** Returns an admission generation token, or null when the breaker blocks the call. */
+  allow(): number | null;
+  onSuccess(token?: number): void;
+  onFailure(token?: number): void;
 }
 
 /** Per-vendor circuit breaker: closed -> open after N failures -> half_open after cooldown (1 probe). */
 export function createCircuitBreaker(cfg: BreakerConfig): CircuitBreaker {
-  let failures = 0, openedAt: number | null = null, probing = false;
+  let failures = 0, openedAt: number | null = null, probing = false, gen = 0;
   const state = (): BreakerState => {
     if (openedAt === null) return 'closed';
     return cfg.now() - openedAt >= cfg.cooldownMs ? 'half_open' : 'open';
@@ -19,17 +20,21 @@ export function createCircuitBreaker(cfg: BreakerConfig): CircuitBreaker {
     state,
     allow() {
       const s = state();
-      if (s === 'closed') return true;
-      if (s === 'open' || probing) return false;
+      if (s === 'closed') return gen;
+      if (s === 'open' || probing) return null;
       probing = true;
-      return true;
+      return ++gen;
     },
-    onSuccess() { failures = 0; openedAt = null; probing = false; },
-    onFailure() {
+    onSuccess(token) {
+      if (token !== undefined && token !== gen) return;
+      if (openedAt !== null) gen++;
+      failures = 0; openedAt = null; probing = false;
+    },
+    onFailure(token) {
+      if (token !== undefined && token !== gen) return;
       const s = state();
       if (s === 'half_open' || ++failures >= cfg.failureThreshold) {
-        openedAt = cfg.now();
-        probing = false;
+        openedAt = cfg.now(); probing = false; gen++;
       }
     },
   };
