@@ -38,6 +38,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   let household = recordings.household;
   let profile = recordings.profile;
   let social = recordings.social;
+  let notificationSettings = recordings.notificationSettings;
   const appeals = new Map<string, string>(); // proof id → its open appeal
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
 
@@ -74,5 +75,8 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
         return (social = { ...social, duels: [...social.duels, duel] }), duel;
       });
     },
+    getInbox: () => reply(() => (scenario === 'empty' ? [] : recordings.inbox)),
+    getNotificationSettings: () => reply(() => notificationSettings),
+    saveNotificationSettings: (settings, key) => once(key, () => (notificationSettings = settings)),
   };
 }
