@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { ApiResult, Household, IdempotencyKey } from '../api/types.ts';
-import { claimConflict, claimFeedback, days, firstClaim, rotaWeek, slotOwner, swapPeers, swapRequestFeedback, swapResponseFeedback } from '../house/rota.ts';
+import { claimConflict, claimFeedback, days, firstClaim, openOffers, rotaWeek, slotActions, swapPeers, swapRequestFeedback, swapResponseFeedback } from '../house/rota.ts';
 import { destination, type ParamList } from '../navigation/linking.ts';
 import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -34,7 +34,7 @@ export function RotaWeekScreen({ navigation, route: nav }: NativeStackScreenProp
   useAnnounce(status);
   const week = house ? rotaWeek(house.members, house.chores, house.claims) : [];
   const peers = house ? swapPeers(house.members, house.me) : [], peer = peers.find((m) => m.id === peerId) ?? peers[0];
-  const incoming = (house?.swaps ?? []).filter((s) => s.status === 'pending' && s.toMemberId === house?.me);
+  const incoming = house ? openOffers(house.swaps ?? [], week, house.me) : [];
   const conflict = house ? claimConflict(week, house.me) : undefined;
   const note = status ?? (conflict ? `${conflict.first.name} claimed it first: ${days[conflict.day]}, ${conflict.chore}. Pick another day.` : undefined);
   const nameOf = (id: string) => house?.members.find((m) => m.id === id)?.name ?? id;
@@ -69,9 +69,9 @@ export function RotaWeekScreen({ navigation, route: nav }: NativeStackScreenProp
           {week.map((s) => (
             <View key={s.day} style={styles.row}>
               <Text style={styles.slot}>{`${days[s.day]}: ${s.chore}, ${firstClaim(s.claims)?.name ?? s.member.name}`}</Text>
-              {slotOwner(s) === house?.me && peer
-                ? <Button label={`Swap ${days[s.day]}`} variant="secondary" disabled={busy} onPress={() => run(`s-${s.day}-${peer.id}`, (k) => provider.requestSwap(s.day, peer.id, k), (h) => h, (r) => swapRequestFeedback(r, s.day, s.chore, peer.name))} />
-                : <Button label={`Claim ${days[s.day]}`} variant="secondary" disabled={busy} onPress={() => run(`c-${s.day}`, (k) => provider.claimSlot(s.day, k), (v) => v.household, (r) => claimFeedback(r, s.day, s.chore))} />}
+              {house ? slotActions(s, house.me, !!peer).map((a) => (a === 'swap' && peer
+                ? <Button key={a} label={`Swap ${days[s.day]}`} variant="secondary" disabled={busy} onPress={() => run(`s-${s.day}-${peer.id}`, (k) => provider.requestSwap(s.day, peer.id, k), (h) => h, (r) => swapRequestFeedback(r, s.day, s.chore, peer.name))} />
+                : <Button key={a} label={`Claim ${days[s.day]}`} variant="secondary" disabled={busy} onPress={() => run(`c-${s.day}`, (k) => provider.claimSlot(s.day, k), (v) => v.household, (r) => claimFeedback(r, s.day, s.chore))} />)) : null}
             </View>
           ))}
           {screen.primary && <Button label={screen.primary.label} disabled={!next} onPress={() => next && navigation.push(next.name, next.params)} />}
