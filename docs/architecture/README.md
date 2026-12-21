@@ -140,7 +140,7 @@ flowchart TB
   e_api -->|"issues short-lived session<br/>tokens for<br/><i>[HTTPS]</i>"| e_realtime_ai
   e_api -.->|"enqueues proof jobs after<br/>commit<br/><i>[Postgres queue]</i>"| e_proof_workers
   e_proof_workers -->|"judges redacted frames on<br/>doubt or appeal<br/><i>[HTTPS]</i>"| e_vision_ai
-  e_proof_workers -->|"records verdicts<br/>idempotently<br/><i>[SQL]</i>"| e_db
+  e_proof_workers -->|"records verdicts and settles<br/>AI cost<br/><i>[SQL]</i>"| e_db
   e_db -.->|"feeds leaderboards from the<br/>outbox relay<br/><i>[outbox relay]</i>"| e_cache
   e_db -.->|"streams committed events to<br/><i>[outbox relay]</i>"| e_realtime
   e_api -.->|"enqueues Ledger and reel<br/>jobs<br/><i>[Postgres queue]</i>"| e_media_workers
@@ -182,14 +182,16 @@ flowchart TB
     e_limits["<b>AI limits</b><br/><i>[Component: TypeScript]</i><br/>Per-player and per-device token<br/>buckets, monthly AI cost ceiling,<br/>and media shedding."]
   end
   e_mobile["<b>Mobile app</b><br/><i>[Container: React Native, Expo,<br/>TypeScript, native modules]</i><br/>The Lens (camera), on-device scene<br/>check and redaction, Rifts,<br/>proofs, the rota, ranks and the<br/>system windows."]
+  e_db[("<b>Game database</b><br/><i>[Data store: Postgres (managed)]</i><br/>Players, households, quests,<br/>proofs, XP ledger and the outbox#59;<br/>idempotency keys enforced by<br/>unique constraints.")]
   e_cache[("<b>Cache</b><br/><i>[Data store: Redis]</i><br/>Leaderboards fed from the outbox,<br/>rate limits and session presence#59;<br/>rebuildable from Postgres.")]
+  e_limits -->|"reserves and settles AI cost<br/><i>[SQL]</i>"| e_db
   e_mobile -->|"previews rewards with<br/><i>[TypeScript import]</i>"| e_rules
   e_limits -->|"consumes token buckets<br/><i>[RESP]</i>"| e_cache
   classDef container fill:#438DD5,stroke:#2E6295,color:#FFFFFF
   classDef database fill:#2E7D6F,stroke:#1F574D,color:#FFFFFF
   classDef component fill:#85BBF0,stroke:#5D82A8,color:#0B2540
   class e_mobile container
-  class e_cache database
+  class e_db,e_cache database
   class e_rules,e_limits component
   style g_api fill:#FFFFFF,stroke:#444444,stroke-dasharray:6 4,color:#222222
 ```
