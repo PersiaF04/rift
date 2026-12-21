@@ -1,19 +1,19 @@
 import { StyleSheet, View } from 'react-native';
 
-import { border, space } from '../theme/tokens.ts';
+import { border, radius, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { statMeter } from './meters.ts';
 import { Text } from './Text.tsx';
 
-type Props = { name: string; value?: number; max: number; status?: 'loading' | 'error' };
+type Props = { name: string; value?: number; max: number; status?: 'loading' | 'error'; compact?: boolean };
 
-export function StatBar({ name, value, max, status }: Props) {
+export function StatBar({ name, value, max, status, compact = false }: Props) {
   const { color } = useTheme();
   const meter = statMeter(name, value, max);
   const label = status === 'loading' ? `${name}, loading` : status === 'error' ? `${name} didn't load` : meter.label;
   return (
     <View accessible accessibilityLabel={label} style={styles.root}>
-      <Text variant="label">{label}</Text>
+      {compact ? null : <Text variant="label">{label}</Text>}
       {meter.fraction !== null && !status ? (
         <View style={[styles.track, { borderColor: color.border }]}>
           <View style={{ flex: meter.fraction, backgroundColor: color.action }} />
@@ -25,5 +25,5 @@ export function StatBar({ name, value, max, status }: Props) {
 
 const styles = StyleSheet.create({
   root: { gap: space[1], alignSelf: 'stretch' },
-  track: { flexDirection: 'row', height: space[2], borderWidth: border.thin },
+  track: { flexDirection: 'row', height: space[2], borderWidth: border.thin, borderRadius: radius.sm, overflow: 'hidden' },
 });
