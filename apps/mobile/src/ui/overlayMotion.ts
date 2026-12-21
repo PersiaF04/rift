@@ -21,3 +21,6 @@ export function slideMotion(distance: number, enterDuration: number, phase: Over
 
 export const sheetMotion = (phase: OverlayPhase, reducedMotion: boolean): SlideSpec =>
   slideMotion(24, motion.duration.base, phase, reducedMotion);
+
+export const toastMotion = (phase: OverlayPhase, reducedMotion: boolean): SlideSpec =>
+  slideMotion(12, motion.duration.fast, phase, reducedMotion);
