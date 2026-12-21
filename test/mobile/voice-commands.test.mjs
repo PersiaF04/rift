@@ -30,6 +30,7 @@ test("onboarding pages and tutorial steps resolve their step-specific action and
     assert.equal(cmd.nextTutorialStep, i + 1 < tutorial.length ? i + 1 : undefined);
     assert.equal(cmd.next, i + 1 < tutorial.length ? undefined : "Home");
   });
+  assert.equal(parseVoiceCommand("open board", "Tutorial", { tutorialStep: 2 }).kind, "unknown");
 });
 
 test("utterance normalization ignores casing, punctuation and extra spaces", () => {

@@ -66,7 +66,8 @@ function activePrimary(current: RouteName, ctx?: VoiceContext) {
 export function voicePhrasesFor(name: RouteName, ctx?: VoiceContext): readonly string[] {
   const primary = activePrimary(name, ctx);
   if (!primary) return [];
-  return [normalizeUtterance(primary.label), ...primaryAliases[name]];
+  const aliases = primary.nextTutorialStep !== undefined ? [] : primaryAliases[name];
+  return [normalizeUtterance(primary.label), ...aliases];
 }
 
 export function parseVoiceCommand(utterance: string, current: RouteName, ctx?: VoiceContext): VoiceCommand {
