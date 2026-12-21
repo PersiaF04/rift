@@ -64,10 +64,11 @@ export function AuthScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
           : 'Use a passkey first, or sign in with Apple or Google.'}
       </Text>
       {view.title ? (
-        <View style={[styles.notice, { backgroundColor: color.surface, borderColor: auth.kind === 'error' ? color.danger : color.border }]}
-          accessible accessibilityRole={auth.kind === 'error' ? 'alert' : 'text'} accessibilityLiveRegion="polite">
-          <Text variant="label">{view.title}</Text>
-          {view.note ? <Text variant="caption" muted>{view.note}</Text> : null}
+        <View style={[styles.notice, { backgroundColor: color.surface, borderColor: auth.kind === 'error' ? color.danger : color.border }]}>
+          <View accessible accessibilityRole={auth.kind === 'error' ? 'alert' : 'text'} accessibilityLiveRegion="polite">
+            <Text variant="label">{view.title}</Text>
+            {view.note ? <Text variant="caption" muted>{view.note}</Text> : null}
+          </View>
           {view.retry && last.current ? <Button label={view.retry} variant="secondary" onPress={() => start(last.current!.provider, last.current!.key)} /> : null}
           {view.switchToSignIn ? <Button label={view.switchToSignIn} variant="secondary" onPress={() => navigation.push('SignIn')} /> : null}
         </View>
