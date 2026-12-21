@@ -6,6 +6,7 @@ export interface OutboxEvent {
   pos: number;
   type: string;
   payload: unknown;
+  traceparent?: string;
 }
 
 export interface OutboxStore {
