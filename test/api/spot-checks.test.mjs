@@ -22,7 +22,8 @@ test('sample rate defaults, is configurable per household, and rejects invalid v
 test('sampling honours rate 0, rate 1, boundary roll >= rate, and picks a non-submitter', async () => {
   const d0 = mk([0]); await configureSampleRate(d0, 'h1', 0);
   assert.deepEqual(await maybeSampleProof(d0, { householdId: 'h1', proofId: 'p1', submitterId: 'u1', memberIds: ['u1', 'u2'], idempotencyKey: 'k1' }), { sampled: false });
-  const dSkip = mk([0.25]); await configureSampleRate(dSkip, 'h1', 0.25);
+  const dSkip = mk([0.25, 0.01]); await configureSampleRate(dSkip, 'h1', 0.25);
+  assert.deepEqual(await maybeSampleProof(dSkip, { householdId: 'h1', proofId: 'p2', submitterId: 'u1', memberIds: ['u1', 'u2'], idempotencyKey: 'k2' }), { sampled: false });
   assert.deepEqual(await maybeSampleProof(dSkip, { householdId: 'h1', proofId: 'p2', submitterId: 'u1', memberIds: ['u1', 'u2'], idempotencyKey: 'k2' }), { sampled: false });
   const d1 = mk([0.99, 0.6]); await configureSampleRate(d1, 'h1', 1);
   const res = await maybeSampleProof(d1, { householdId: 'h1', proofId: 'p3', submitterId: 'u1', memberIds: ['u1', 'u2', 'u3'], idempotencyKey: 'k3' });

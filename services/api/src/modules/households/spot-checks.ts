@@ -11,15 +11,15 @@ export type SpotCheck = {
   status: SpotCheckStatus; note: string | null; sampleIdempotencyKey: string;
   decideIdempotencyKey: string | null; createdAt: number; decidedAt: number | null;
 };
-export type DecideResult =
-  | { ok: true; spotCheck: SpotCheck }
-  | { ok: false; code: 'not_found' | 'forbidden' | 'already_decided' };
+export type SampleResult = { sampled: true; spotCheck: SpotCheck } | { sampled: false };
+export type DecideResult = { ok: true; spotCheck: SpotCheck } | { ok: false; code: 'not_found' | 'forbidden' | 'already_decided' };
 
 export interface SpotCheckStore {
   getSampleRate(householdId: string): Promise<number | null>;
   setSampleRate(householdId: string, rate: number, now: number): Promise<void>;
-  findExisting(sampleKey: string, proofId: string): Promise<SpotCheck | null>;
-  insert(sc: SpotCheck): Promise<SpotCheck>;
+  findSample(sampleKey: string, proofId: string): Promise<SampleResult | null>;
+  recordSkip(sampleKey: string, proofId: string): Promise<SampleResult>;
+  insert(sc: SpotCheck): Promise<SampleResult>;
   decide(id: string, reviewerId: string, status: SpotCheckDecision, note: string | null, key: string, now: number): Promise<DecideResult>;
 }
 
@@ -32,21 +32,28 @@ export function assertValidSampleRate(rate: number): void {
 export function createMemorySpotCheckStore(): SpotCheckStore {
   const rates = new Map<string, number>();
   const byId = new Map<string, SpotCheck>();
-  const byProof = new Map<string, string>();
-  const bySampleKey = new Map<string, string>();
+  const byProof = new Map<string, string | null>();
+  const bySampleKey = new Map<string, string | null>();
   const byDecideKey = new Map<string, string>();
-  const getCopy = (id: string | undefined): SpotCheck | null => (id ? { ...byId.get(id)! } : null);
+  const lookup = (k: string, p: string): SampleResult | null => {
+    const id = bySampleKey.has(k) ? bySampleKey.get(k) : byProof.has(p) ? byProof.get(p) : undefined;
+    if (id === undefined) return null;
+    return id === null ? { sampled: false } : { sampled: true, spotCheck: { ...byId.get(id)! } };
+  };
 
   return {
     async getSampleRate(h) { return rates.get(h) ?? null; },
     async setSampleRate(h, r) { assertValidSampleRate(r); rates.set(h, r); },
-    async findExisting(k, p) { return getCopy(bySampleKey.get(k) ?? byProof.get(p)); },
+    async findSample(k, p) { return lookup(k, p); },
+    async recordSkip(k, p) {
+      const prev = lookup(k, p); if (prev) return prev;
+      bySampleKey.set(k, null); byProof.set(p, null); return { sampled: false };
+    },
     async insert(sc) {
-      const prev = getCopy(bySampleKey.get(sc.sampleIdempotencyKey) ?? byProof.get(sc.proofId));
-      if (prev) return prev;
+      const prev = lookup(sc.sampleIdempotencyKey, sc.proofId); if (prev) return prev;
       const copy = { ...sc };
       byId.set(copy.id, copy); byProof.set(copy.proofId, copy.id); bySampleKey.set(copy.sampleIdempotencyKey, copy.id);
-      return { ...copy };
+      return { sampled: true, spotCheck: { ...copy } };
     },
     async decide(id, reviewerId, status, note, key, now) {
       const prevId = byDecideKey.get(key);
@@ -65,9 +72,9 @@ export function createMemorySpotCheckStore(): SpotCheckStore {
   };
 }
 
-export type SpotCheckDeps = {
-  store: SpotCheckStore; now: () => number; random?: () => number; newId?: () => string; defaultRate?: number;
-};
+export type SpotCheckDeps = { store: SpotCheckStore; now: () => number; random?: () => number; newId?: () => string; defaultRate?: number };
+export type SampleInput = { householdId: string; proofId: string; submitterId: string; memberIds: readonly string[]; idempotencyKey: string };
+export type DecideInput = { spotCheckId: string; reviewerId: string; decision: SpotCheckDecision; note?: string | null; idempotencyKey: string };
 
 export async function configureSampleRate(deps: SpotCheckDeps, householdId: string, rate: number): Promise<number> {
   assertValidSampleRate(rate);
@@ -81,32 +88,21 @@ export async function getSampleRate(deps: SpotCheckDeps, householdId: string): P
   return (await deps.store.getSampleRate(householdId)) ?? fallback;
 }
 
-export type SampleInput = {
-  householdId: string; proofId: string; submitterId: string; memberIds: readonly string[]; idempotencyKey: string;
-};
-
-export async function maybeSampleProof(
-  deps: SpotCheckDeps, input: SampleInput,
-): Promise<{ sampled: true; spotCheck: SpotCheck } | { sampled: false }> {
+export async function maybeSampleProof(deps: SpotCheckDeps, input: SampleInput): Promise<SampleResult> {
   if (!input.idempotencyKey) throw new Error('idempotencyKey is required');
-  const existing = await deps.store.findExisting(input.idempotencyKey, input.proofId);
-  if (existing) return { sampled: true, spotCheck: existing };
+  const existing = await deps.store.findSample(input.idempotencyKey, input.proofId);
+  if (existing) return existing;
   const rate = await getSampleRate(deps, input.householdId);
   const eligible = [...new Set(input.memberIds)].filter((m) => m !== input.submitterId);
   const rng = deps.random ?? cryptoRandom;
-  if (eligible.length === 0 || rate === 0 || rng() >= rate) return { sampled: false };
+  if (eligible.length === 0 || rate === 0 || rng() >= rate) return deps.store.recordSkip(input.idempotencyKey, input.proofId);
   const reviewerId = eligible[Math.floor(rng() * eligible.length) % eligible.length];
-  const spotCheck = await deps.store.insert({
+  return deps.store.insert({
     id: (deps.newId ?? randomUUID)(), householdId: input.householdId, proofId: input.proofId,
     submitterId: input.submitterId, reviewerId, status: 'pending', note: null,
     sampleIdempotencyKey: input.idempotencyKey, decideIdempotencyKey: null, createdAt: deps.now(), decidedAt: null,
   });
-  return { sampled: true, spotCheck };
 }
-
-export type DecideInput = {
-  spotCheckId: string; reviewerId: string; decision: SpotCheckDecision; note?: string | null; idempotencyKey: string;
-};
 
 export function decideSpotCheck(deps: SpotCheckDeps, input: DecideInput): Promise<DecideResult> {
   if (!input.idempotencyKey) throw new Error('idempotencyKey is required');
