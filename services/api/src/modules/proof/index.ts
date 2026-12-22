@@ -20,3 +20,5 @@ export type { ProofIntakeRecord, InsertOutcome, NonCameraProofIntakeStore, Intak
 export { canTransition, createMemoryAppealStore, raiseAppeal, queueAppeals, decideAppeal, explainAppeal } from './appeals.ts';
 export type { AppealRoute, AppealStatus, AppealOutcome, AppealProof, AppealRecord, XpAward, QueueFilter, RaiseResult, DecideResult, AppealExplanation, AppealStore, AppealDeps } from './appeals.ts';
 export { createPgAppealStore, APPEAL_DECIDE_ISOLATION } from './appeal-store-pg.ts';
+export { appealRoutes } from './appeal-routes.ts';
+export type { ProofLookup, AppealRouteDeps } from './appeal-routes.ts';
