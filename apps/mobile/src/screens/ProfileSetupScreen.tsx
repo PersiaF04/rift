@@ -12,7 +12,7 @@ import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { detectTimezone, energyPatterns, showsProfileForm, validateHandle, validateTimezone, type FieldCheck } from '../profile/profile.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
-import { border, radius, space, touchTarget } from '../theme/tokens.ts';
+import { border, radius, space, touchTarget, typeStyle } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
 import { RankAvatar } from '../ui/RankAvatar.tsx';
@@ -91,14 +91,14 @@ export function ProfileSetupScreen({ navigation, route: nav }: NativeStackScreen
 }
 
 function Field({ label, value, placeholder, check, onChange }: { label: string; value: string; placeholder: string; check: FieldCheck; onChange: (v: string) => void }) {
-  const { color } = useTheme();
+  const { color, textScale } = useTheme();
   useAnnounce(!check.ok ? check.message : undefined);
   return (
     <View style={styles.field}>
       <Text variant="label">{label}</Text>
       <TextInput value={value} onChangeText={onChange} autoCapitalize="none" autoCorrect={false}
         accessibilityLabel={label} placeholder={placeholder} placeholderTextColor={color.textMuted}
-        style={[styles.input, { color: color.text, backgroundColor: color.surface, borderColor: check.ok ? color.border : color.danger }]} />
+        style={[styles.input, typeStyle('body', textScale), { color: color.text, backgroundColor: color.surface, borderColor: check.ok ? color.border : color.danger }]} />
       {!check.ok ? <Text variant="caption" accessibilityLiveRegion="polite" style={{ color: color.danger }}>{check.message}</Text> : null}
     </View>
   );
