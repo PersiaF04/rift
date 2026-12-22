@@ -8,9 +8,12 @@ import type { Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import { parseScale, type ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
+import { entrance } from '../onboarding/entrance.ts';
 import { LensScene } from '../onboarding/LensScene.tsx';
 import { OnboardingWindow } from '../onboarding/OnboardingWindow.tsx';
 import { RankLadder } from '../onboarding/RankLadder.tsx';
+import { TypedHeading } from '../onboarding/TypedHeading.tsx';
+import { useEntrance } from '../onboarding/useEntrance.ts';
 import { useSfx } from '../sound/useSfx.ts';
 import { StateView } from '../states/StateView.tsx';
 import { space } from '../theme/tokens.ts';
@@ -41,11 +44,11 @@ function WelcomeRankHero({ rank }: { rank: Rank }) {
     if (reducedMotion) return;
     const easing = Easing.bezier(...reveal.easing);
     const useNativeDriver = Platform.OS !== 'web';
-    const anim = Animated.parallel([
+    const anim = Animated.sequence([Animated.delay(entrance(reducedMotion).visual.delay), Animated.parallel([
       Animated.timing(opacity, { toValue: reveal.to.opacity, duration: reveal.durationMs, easing, useNativeDriver }),
       Animated.timing(scale, { toValue: reveal.to.scale, duration: reveal.durationMs, easing, useNativeDriver }),
       Animated.timing(translateY, { toValue: reveal.to.translateY, duration: reveal.durationMs, easing, useNativeDriver }),
-    ]);
+    ])]);
     anim.start();
     return () => anim.stop();
   }, [reducedMotion, opacity, scale, translateY]);
@@ -82,6 +85,7 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
   const scale = parseScale(nav.params?.scale);
   const { step, n, m, title, body, primary, next, secondary, skip: target } = welcomeContent(nav.name, nav.params?.page);
   const { state, retry } = useScreen(nav.name, nav.params?.state);
+  const progress = useEntrance(state.kind === 'ready');
   const { play } = useSfx();
   useLayoutEffect(() => navigation.setOptions({ headerShown: false }), [navigation]);
   useEffect(() => { if (state.kind === 'ready') play('system-open'); }, [state.kind, n, play]);
@@ -91,15 +95,17 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
   return (
     <ThemeOverride value={{ textScale: scale ?? textScale }}>
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={[styles.content, padding]}>
-        <OnboardingWindow step={step && n && m ? { n, m, label: step } : undefined} onBack={back}>
+        <OnboardingWindow progress={progress} step={step && n && m ? { n, m, label: step } : undefined} onBack={back}>
           {state.kind === 'ready' ? (
             <>
-              <Text variant="display">{title}</Text>
-              {body ? <Text muted>{body}</Text> : null}
-              <View style={styles.visual}><StepVisual n={n} /></View>
-              <PrimaryButton label={primary} disabled={!next}
-                onPress={() => next && navigation.push(next.name, scale ? { ...next.params, scale } : next.params)} />
-              <Button variant="link" label={secondary} onPress={skip} />
+              <TypedHeading text={title} progress={progress.heading} />
+              {body ? <Animated.View style={{ opacity: progress.body }}><Text muted>{body}</Text></Animated.View> : null}
+              <Animated.View style={[styles.visual, { opacity: progress.visual }]}><StepVisual n={n} /></Animated.View>
+              <Animated.View style={[styles.actions, { opacity: progress.actions }]}>
+                <PrimaryButton label={primary} disabled={!next}
+                  onPress={() => next && navigation.push(next.name, scale ? { ...next.params, scale } : next.params)} />
+                <Button variant="link" label={secondary} onPress={skip} />
+              </Animated.View>
             </>
           ) : (
             <>
@@ -123,4 +129,5 @@ const styles = StyleSheet.create({
   heroBand: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space[3], paddingVertical: space[4] },
   heroMeta: { alignItems: 'center', gap: space[1] },
   stats: { gap: space[3] },
+  actions: { gap: space[2] },
 });
