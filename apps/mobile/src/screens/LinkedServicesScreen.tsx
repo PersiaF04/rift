@@ -24,17 +24,14 @@ export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<Para
   const [state, setState] = useState<ScreenState<LinkedService[]>>({ kind: 'loading' });
   const [notice, setNotice] = useState<string>();
   const keys = useRef(new Map<string, IdempotencyKey>());
-  const preview = nav.params?.state;
-  useAnnounce(notice);
+  const preview = nav.params?.state; useAnnounce(notice);
   const load = useCallback(() => {
-    let live = true;
-    const forced = previewState<LinkedService[]>(preview);
+    let live = true; const forced = previewState<LinkedService[]>(preview);
     if (forced) return setState(forced);
     setState({ kind: 'loading' });
     provider.getLinkedServices().then((r) => live && setState(toState(r.ok ? { ok: true, value: r.value.length ? previewServices(r.value, preview) : null } : r)));
     return () => { live = false; };
-  }, [preview]);
-  useEffect(load, [load]);
+  }, [preview]); useEffect(load, [load]);
   const act = async (service: LinkedService, intent: 'connect' | 'disconnect') => {
     const slot = `${service.id}:${intent}`;
     const key = keys.current.get(slot) ?? (keys.current.set(slot, newKey()), keys.current.get(slot)!);
@@ -52,13 +49,7 @@ export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<Para
         const v = serviceView(s);
         return (
           <View key={s.id} style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}>
-            <View style={styles.row}>
-              <Text variant="label">{s.name}</Text>
-              <View accessible accessibilityRole={v.alert ? 'alert' : 'text'} accessibilityLabel={`${s.name}: ${v.badge}`}
-                style={[styles.badge, { borderColor: color.border, borderWidth: v.alert ? border.thick : border.thin }]}>
-                <Text variant="caption">{v.badge}</Text>
-              </View>
-            </View>
+            <View style={styles.row}><Text variant="label">{s.name}</Text><View accessible accessibilityRole={v.alert ? 'alert' : 'text'} accessibilityLabel={`${s.name}: ${v.badge}`} style={[styles.badge, { borderColor: color.border, borderWidth: v.alert ? border.thick : border.thin }]}><Text variant="caption">{v.badge}</Text></View></View>
             <Text variant="caption" muted accessibilityLiveRegion="polite">{v.note}</Text>
             <Button label={v.action} hint={s.name} variant={s.id === primaryId ? 'primary' : 'secondary'} disabled={v.busy} onPress={() => v.intent && act(s, v.intent)} />
           </View>
@@ -68,8 +59,4 @@ export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<Para
   );
 }
 
-const styles = StyleSheet.create({
-  content: { gap: space[4], padding: space[4] }, badge: { paddingHorizontal: space[2], paddingVertical: space[1] },
-  card: { gap: space[3], padding: space[4], borderWidth: border.thin, borderRadius: radius.sm },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space[2] },
-});
+const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] }, badge: { paddingHorizontal: space[2], paddingVertical: space[1] }, card: { gap: space[3], padding: space[4], borderWidth: border.thin, borderRadius: radius.sm }, row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space[2] } });

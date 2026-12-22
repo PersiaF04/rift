@@ -8,7 +8,7 @@ export function resolveProofId(proofId?: unknown): string {
   const raw = Array.isArray(proofId) ? proofId[0] : proofId;
   return typeof raw === 'string' && raw.trim() ? raw.trim() : resultProofId;
 }
-export const nextAfterVerdict = (v: Verdict): RouteName => (v.status === 'approved' && v.rankUp ? 'RankUp' : 'Home');
+export const nextAfterVerdict = (v: Verdict): 'RankUp' | 'Home' => (v.status === 'approved' && v.rankUp ? 'RankUp' : 'Home');
 
 const eta = (s: number) => (s < 60 ? plural('verdict.etaSeconds', Math.ceil(s)) : plural('verdict.etaMinutes', Math.ceil(s / 60)));
 

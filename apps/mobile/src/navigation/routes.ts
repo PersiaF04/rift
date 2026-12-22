@@ -12,11 +12,12 @@ export type RouteName =
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'RankTrial' | 'Tutorial'
   | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'LinkedServices';
 
+export type NextRoute = Exclude<RouteName, 'Settings' | 'Privacy' | 'KeeperSettings' | 'LinkedServices' | 'Ledger' | 'Friends' | 'Invite' | 'ProfileSetup' | 'NotificationSettings'>;
 export type Route = {
   id: `S${number}`;
   name: RouteName;
   title: string;
-  primary?: { label: string; next?: RouteName };
+  primary?: { label: string; next?: NextRoute };
   copy: Partial<StateCopy>;
 };
 

@@ -1,7 +1,7 @@
 import type { Rank } from '../api/types.ts';
 import { welcomeNext } from '../flow/onboardingSteps.ts';
 import { parseDeepLink } from '../notifications/deepLinks.ts';
-import { devRoutes, route, routes, type DevRouteName, type RouteName } from './routes.ts';
+import { devRoutes, route, routes, type DevRouteName, type NextRoute, type RouteName } from './routes.ts';
 
 // `state` previews a designed state and `scale` previews Dynamic Type (1..3): rift://welcome?scale=2.5
 export type Params = {
@@ -43,7 +43,7 @@ export function resolveLinkPath(path: string) {
 }
 
 // The primary action's destination: the welcome flow while onboarding, else the route table.
-export function destination(name: RouteName, params: Params): { name: RouteName; params: Params } | undefined {
+export function destination(name: RouteName, params: Params): { name: NextRoute; params: Params } | undefined {
   const step = welcomeNext(name, params?.page);
   if (step) return step;
   const next = route(name).primary?.next;
