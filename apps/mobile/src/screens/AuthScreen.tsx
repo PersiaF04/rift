@@ -3,9 +3,11 @@ import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { AuthErrorKind, AuthMode, AuthProvider, IdempotencyKey } from '../api/types.ts';
 import { afterAuth, authView, signInMethods, type AuthPlatform, type AuthState } from '../auth/flow.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -59,13 +61,12 @@ export function AuthScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
   }
 
   const view = authView(auth, mode);
+  useAnnounce(view.title);
   const methods = signInMethods(platform, mode);
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       <Text muted>
-        {mode === 'claim'
-          ? 'You cleared your first Rift. Save your account so your XP and rank stay with you on any phone.'
-          : 'Use a passkey first, or sign in with Apple or Google.'}
+        {t(mode === 'claim' ? 'auth.claimIntro' : 'auth.signInIntro')}
       </Text>
       {view.title ? (
         <View style={[styles.notice, { backgroundColor: color.surface, borderColor: auth.kind === 'error' ? color.danger : color.border }]}>
@@ -78,11 +79,11 @@ export function AuthScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
         </View>
       ) : null}
       {auth.kind === 'done' ? (
-        <Button label="Continue" onPress={() => navigation.push('Home')} />
+        <Button label={t('auth.continue')} onPress={() => navigation.push('Home')} />
       ) : (
         <View style={styles.methods}>
           {methods.map((m) => <Button key={m.provider} label={m.label} variant={m.variant} disabled={view.busy} onPress={() => start(m.provider)} />)}
-          {mode === 'claim' ? <Button label="Not now" variant="secondary" disabled={view.busy} onPress={() => navigation.push('Home')} /> : null}
+          {mode === 'claim' ? <Button label={t('auth.notNow')} variant="secondary" disabled={view.busy} onPress={() => navigation.push('Home')} /> : null}
         </View>
       )}
     </ScrollView>
