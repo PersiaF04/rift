@@ -82,6 +82,8 @@ export type AppealReceipt = { appealId: string; proofId: string };
 export type LinkedServiceStatus = 'disconnected' | 'connecting' | 'connected' | 'auth_failed' | 'revoked';
 export type LinkedService = { id: string; name: string; status: LinkedServiceStatus; handle?: string; note?: string };
 
+export type ProblemReportSubmission = { description: string; screen?: string; screenshotRef?: string }; // redacted on the phone; never unredacted
+export type ProblemReportReceipt = { reportId: string; hasScreenshot: boolean };
 export type KeeperTone = 'strict' | 'encouraging';
 export type QuietHours = { enabled: boolean; startHour: number; endHour: number };
 export type KeeperSettings = { tone: KeeperTone; quietHours: QuietHours; updatedAt: string };
