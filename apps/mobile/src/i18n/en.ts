@@ -174,6 +174,8 @@ export const en = {
   'welcome.system': 'RIFT SYSTEM', 'welcome.startingRank': 'STARTING RANK', 'ladder.current': 'You start here', 'ladder.from': 'From {xp} XP', 'welcome.rankHint': 'Clear Rifts to climb.',
   'gallery.primitives': 'Manhwa System primitives', 'gallery.systemKicker': 'system', 'gallery.questPanel': 'Quest panel', 'gallery.acceptRift': 'Accept Rift', 'gallery.later': 'Later', 'gallery.alertBody': 'Proof seals +40 XP.',
   'friends.weeklyDuels': 'Weekly duels', 'friends.noDuels': 'No active duels this week.', 'friends.selectedSuffix': ' — selected',
+  'lensScene.face': 'Face blurred', 'lensScene.screen': 'Screen blurred', 'lensScene.papers': 'Papers blurred',
+  'lensScene.label': 'Example Lens view of a desk. The face, screen and papers are blurred.',
   'common.close': 'Close', 'common.dismiss': 'Dismiss', 'common.to': 'to',
   'header.back': 'Back', 'header.backSymbol': '←',
   'moment.proofSealed': '[ PROOF SEALED ]',

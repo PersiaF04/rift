@@ -8,8 +8,12 @@ import type { Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import { parseScale, type ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
+import { entrance } from '../onboarding/entrance.ts';
+import { LensScene } from '../onboarding/LensScene.tsx';
 import { OnboardingWindow } from '../onboarding/OnboardingWindow.tsx';
 import { RankLadder } from '../onboarding/RankLadder.tsx';
+import { TypedHeading } from '../onboarding/TypedHeading.tsx';
+import { useEntrance } from '../onboarding/useEntrance.ts';
 import { useSfx } from '../sound/useSfx.ts';
 import { StateView } from '../states/StateView.tsx';
 import { space } from '../theme/tokens.ts';
@@ -40,11 +44,11 @@ function WelcomeRankHero({ rank }: { rank: Rank }) {
     if (reducedMotion) return;
     const easing = Easing.bezier(...reveal.easing);
     const useNativeDriver = Platform.OS !== 'web';
-    const anim = Animated.parallel([
+    const anim = Animated.sequence([Animated.delay(entrance(reducedMotion).visual.delay), Animated.parallel([
       Animated.timing(opacity, { toValue: reveal.to.opacity, duration: reveal.durationMs, easing, useNativeDriver }),
       Animated.timing(scale, { toValue: reveal.to.scale, duration: reveal.durationMs, easing, useNativeDriver }),
       Animated.timing(translateY, { toValue: reveal.to.translateY, duration: reveal.durationMs, easing, useNativeDriver }),
-    ]);
+    ])]);
     anim.start();
     return () => anim.stop();
   }, [reducedMotion, opacity, scale, translateY]);
@@ -60,7 +64,7 @@ function WelcomeRankHero({ rank }: { rank: Rank }) {
   );
 }
 
-function StepVisual({ n }: { n?: number }) {
+function StepVisual({ n, progress }: { n?: number; progress: Animated.Value }) {
   if (n === 1) return (
     <>
       <WelcomeRankHero rank="E" />
@@ -70,8 +74,8 @@ function StepVisual({ n }: { n?: number }) {
       </View>
     </>
   );
-  if (n === 2) return <RankLadder current="E" />;
-  return null;
+  if (n === 2) return <RankLadder current="E" progress={progress} />;
+  return <LensScene />;
 }
 
 // S1/S2: onboarding as one full-height System window per step, actions in thumb reach.
@@ -81,22 +85,35 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
   const scale = parseScale(nav.params?.scale);
   const { step, n, m, title, body, primary, next, secondary, skip: target } = welcomeContent(nav.name, nav.params?.page);
   const { state, retry } = useScreen(nav.name, nav.params?.state);
-  const { play } = useSfx();
-  useEffect(() => { if (state.kind === 'ready') play('system-open'); }, [state.kind, n, play]);
+  const progress = useEntrance(state.kind === 'ready');
+  const { play, preload, unlock } = useSfx();
+  // Only browsers need a tap before sound; on a phone the first window opens with its cue and haptic.
+  useEffect(() => {
+    if (state.kind !== 'ready') return;
+    let live = true;
+    void preload().then(() => {
+      if (!live) return;
+      if (Platform.OS !== 'web') unlock();
+      play('system-open');
+    });
+    return () => { live = false; };
+  }, [state.kind, n, play, preload, unlock]);
   const skip = () => navigation.push(target.name, target.params);
   const padding = { paddingTop: space[3], paddingBottom: space[3] + insets.bottom, paddingLeft: space[3] + insets.left, paddingRight: space[3] + insets.right };
   return (
     <ThemeOverride value={{ textScale: scale ?? textScale }}>
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={[styles.content, padding]}>
-        <OnboardingWindow step={step && n && m ? { n, m, label: step } : undefined}>
+        <OnboardingWindow progress={progress} step={step && n && m ? { n, m, label: step } : undefined}>
           {state.kind === 'ready' ? (
             <>
-              <Text variant="display">{title}</Text>
-              {body ? <Text muted>{body}</Text> : null}
-              <View style={styles.visual}><StepVisual n={n} /></View>
-              <PrimaryButton label={primary} disabled={!next}
-                onPress={() => next && navigation.push(next.name, scale ? { ...next.params, scale } : next.params)} />
-              <Button variant="link" label={secondary} onPress={skip} />
+              <TypedHeading text={title} progress={progress.heading} />
+              {body ? <Animated.View style={{ opacity: progress.body }}><Text muted>{body}</Text></Animated.View> : null}
+              <Animated.View style={[styles.visual, { opacity: progress.visual }]}><StepVisual n={n} progress={progress.visual} /></Animated.View>
+              <Animated.View style={[styles.actions, { opacity: progress.actions }]}>
+                <PrimaryButton label={primary} disabled={!next}
+                  onPress={() => next && navigation.push(next.name, scale ? { ...next.params, scale } : next.params)} />
+                <Button variant="link" label={secondary} onPress={skip} />
+              </Animated.View>
             </>
           ) : (
             <>
@@ -120,4 +137,5 @@ const styles = StyleSheet.create({
   heroBand: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space[3], paddingVertical: space[4] },
   heroMeta: { alignItems: 'center', gap: space[1] },
   stats: { gap: space[3] },
+  actions: { gap: space[2] },
 });
