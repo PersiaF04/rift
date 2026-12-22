@@ -1,12 +1,10 @@
 import type { ServerResponse } from 'node:http';
+import type { ApiError } from '@rift/contracts';
 import { checkAiRoute } from './policy.ts';
 import type { PolicyDeps, RouteRequest } from './policy.ts';
 
-/** Matches mobile ApiError (`apps/mobile/src/api/types.ts:65`). Canonicalized in @rift/contracts once merged. */
-export interface RateLimitedBody {
-  kind: 'rate_limited';
-  retryAfterSeconds: number;
-}
+/** The shared 429 wire shape from @rift/contracts; mobile maps `code` to its `kind`. */
+export type RateLimitedBody = Extract<ApiError, { code: 'rate_limited' }>;
 
 export interface RateLimitResponse {
   status: 429;
@@ -22,7 +20,7 @@ export function rateLimitGuard(deps: PolicyDeps): (req: RouteRequest) => Promise
     return {
       status: 429,
       headers: { 'retry-after': String(retryAfterSeconds), 'content-type': 'application/json' },
-      body: { kind: 'rate_limited', retryAfterSeconds },
+      body: { code: 'rate_limited', message: 'Too many requests', retryAfterSeconds },
     };
   };
 }

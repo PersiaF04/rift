@@ -7,7 +7,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "RIFT",
-  description: "View a RIFT Domain and manage your account, subscription, and data rights.",
+  description: "RIFT turns daily habits into clears. Join the waitlist, view a Domain, manage your account.",
 };
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
@@ -15,7 +15,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <div className="shell">
           <header className="topbar">
-            <Link href="/legal/privacy" className="brand">RIFT</Link>
+            <Link href="/" className="brand">RIFT</Link>
             <nav className="nav" aria-label="Legal pages">
               {LEGAL_DOCS.map((d) => <Link key={d.slug} href={`/legal/${d.slug}`}>{d.title}</Link>)}
             </nav>

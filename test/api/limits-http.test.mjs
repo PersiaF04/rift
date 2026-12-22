@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { ApiErrorSchema } from '@rift/contracts';
+import { parseContractError } from '../../apps/mobile/src/api/contracts.ts';
 import { AI_ROUTES, createMemoryBucketRedis, deviceIdOf, rateLimitGuard, writeRateLimit } from '../../services/api/src/limits/index.ts';
 
 test('non-AI routes pass untouched and attestedDeviceId is preferred over installId', async () => {
@@ -10,7 +12,7 @@ test('non-AI routes pass untouched and attestedDeviceId is preferred over instal
   assert.equal(await guard({ route: 'GET /healthz', playerId: 'p1', installId: 'd1' }), undefined);
 });
 
-test('AI route denial returns 429, integer Retry-After >= 1, and mobile ApiError body over HTTP', async () => {
+test('AI route denial returns 429, integer Retry-After >= 1, and contracts-shaped body that mobile maps over HTTP', async () => {
   const routes = { 'POST /proofs': { ...AI_ROUTES['POST /proofs'], perPlayer: { capacity: 1, refillPerSec: 0.5 }, perDevice: { capacity: 5, refillPerSec: 1 } } };
   const guard = rateLimitGuard({ redis: createMemoryBucketRedis(), now: () => 0, routes });
   const server = createServer(async (req, res) => {
@@ -26,7 +28,10 @@ test('AI route denial returns 429, integer Retry-After >= 1, and mobile ApiError
     const r2 = await fetch(url, { method: 'POST' });
     assert.equal(r2.status, 429);
     assert.equal(r2.headers.get('retry-after'), '2');
-    assert.deepEqual(await r2.json(), { kind: 'rate_limited', retryAfterSeconds: 2 });
+    const body = await r2.json();
+    assert.equal(ApiErrorSchema.safeParse(body).success, true);
+    assert.deepEqual(body, { code: 'rate_limited', message: 'Too many requests', retryAfterSeconds: 2 });
+    assert.deepEqual(parseContractError(body), { kind: 'rate_limited', retryAfterSeconds: 2 });
   } finally {
     await new Promise((r) => server.close(r));
   }

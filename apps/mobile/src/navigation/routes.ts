@@ -10,13 +10,13 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'RankTrial' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'EchoGallery' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'Paywall' | 'SignIn' | 'AccountClaim' | 'LinkedServices' | 'ReportProblem' | 'QuestLibrary' | 'QuestEditor';
 
 export type Route = {
   id: `S${number}`;
   name: RouteName;
   title: string;
-  primary?: { label: string; next?: RouteName };
+  primary?: { label: string; next?: Exclude<RouteName, 'Paywall' | 'EchoGallery'> };
   copy: Partial<StateCopy>;
 };
 
@@ -72,9 +72,21 @@ export const routes: readonly Route[] = [
     copy: { empty: { title: t('route.Ledger.emptyTitle'), body: t('route.Ledger.emptyBody') }, loading: t('route.Ledger.loading'),
       error: { title: t('route.Ledger.pendingTitle'), body: t('route.Ledger.errorBody'), action: t('route.Privacy.errorAction') },
       offline: { title: t('route.Ledger.pendingTitle'), body: t('route.Ledger.offlineBody') } } },
+  { id: 'S19', name: 'EchoGallery', title: 'Echo gallery', primary: { label: 'Open an Echo' },
+    copy: { empty: { title: 'No Echoes earned yet', body: 'Clear Rifts to unlock Echoes. Each mark holds the real moments behind it.' },
+      loading: 'Loading your Echoes', offline: { title: "You're offline", body: 'Your Echoes load when you are back online.' } } },
   { id: 'S20', name: 'Friends', title: t('route.Friends.title'), primary: { label: t('route.Friends.primary') },
     copy: { empty: { title: t('route.Friends.emptyTitle'), body: t('route.Friends.emptyBody') },
       loading: t('route.Friends.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.Friends.offlineBody') } } },
+  { id: 'S21', name: 'Inbox', title: t('route.Inbox.title'), primary: { label: t('route.Inbox.primary'), next: 'Home' },
+    copy: { empty: { title: t('route.Inbox.emptyTitle'), body: t('route.Inbox.emptyBody') }, loading: t('route.Inbox.loading'),
+      offline: { title: t('route.default.offlineTitle'), body: t('route.Inbox.offlineBody') } } },
+  { id: 'S23', name: 'NotificationSettings', title: t('route.NotificationSettings.title'), primary: { label: t('route.NotificationSettings.primary'), next: 'Inbox' },
+    copy: { loading: t('route.NotificationSettings.loading') } },
+  { id: 'S29', name: 'SignIn', title: t('route.SignIn.title'), primary: { label: t('route.SignIn.primary'), next: 'Home' },
+    copy: { loading: t('route.SignIn.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.SignIn.offlineBody') } } },
+  { id: 'S30', name: 'AccountClaim', title: t('route.AccountClaim.title'), primary: { label: t('route.AccountClaim.primary'), next: 'Home' },
+    copy: { loading: t('route.AccountClaim.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.AccountClaim.offlineBody') } } },
   { id: 'S11', name: 'ProfileSetup', title: t('route.ProfileSetup.title'), primary: { label: t('route.ProfileSetup.primary'), next: 'Status' },
     copy: { empty: { title: t('route.ProfileSetup.emptyTitle'), body: t('route.ProfileSetup.emptyBody') },
       loading: t('route.ProfileSetup.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.ProfileSetup.offlineBody') } } },
@@ -84,6 +96,22 @@ export const routes: readonly Route[] = [
       offline: { title: t('route.default.offlineTitle'), body: t('route.Privacy.offlineBody') } } },
   { id: 'S23', name: 'KeeperSettings', title: t('route.KeeperSettings.title'), primary: { label: t('route.KeeperSettings.primary') },
     copy: { loading: t('route.KeeperSettings.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.KeeperSettings.offlineBody') } } },
+  { id: 'S25', name: 'Paywall', title: 'RIFT Plus', primary: { label: 'Start trial' },
+    copy: { loading: 'Price loading',
+      error: { title: 'Store unavailable', body: 'Try again later. Free play keeps working.', action: 'Try again' },
+      offline: { title: "You're offline", body: 'Store prices load when you are back online. Free play keeps working.' } } },
+  { id: 'S26', name: 'QuestLibrary', title: t('route.QuestLibrary.title'), primary: { label: t('route.QuestLibrary.primary'), next: 'Home' },
+    copy: { loading: t('route.QuestLibrary.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.QuestLibrary.offlineBody') } } },
+  { id: 'S27', name: 'QuestEditor', title: t('route.QuestEditor.title'), primary: { label: t('route.QuestEditor.primary'), next: 'Home' },
+    copy: { loading: t('route.QuestEditor.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.QuestEditor.offlineBody') } } },
+  { id: 'S28', name: 'LinkedServices', title: t('route.LinkedServices.title'), primary: { label: t('route.LinkedServices.primary') },
+    copy: { empty: { title: t('route.LinkedServices.emptyTitle'), body: t('route.LinkedServices.emptyBody') }, loading: t('route.LinkedServices.loading'),
+      error: { title: t('route.LinkedServices.errorTitle'), body: t('route.LinkedServices.errorBody'), action: t('common.retry') },
+      offline: { title: t('route.default.offlineTitle'), body: t('route.LinkedServices.offlineBody') } } },
+  { id: 'S22', name: 'ReportProblem', title: t('route.ReportProblem.title'), primary: { label: t('route.ReportProblem.primary') },
+    copy: { empty: { title: t('route.ReportProblem.emptyTitle'), body: t('route.ReportProblem.emptyBody') },
+      loading: t('route.ReportProblem.loading'), error: { title: t('route.ReportProblem.errorTitle'), body: t('route.default.errorBody') },
+      offline: { title: t('route.default.offlineTitle'), body: t('route.ReportProblem.offlineBody') } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';

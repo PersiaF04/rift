@@ -17,3 +17,4 @@ export { createFakeBillingProvider, createReplayBillingProvider, selectBillingPr
 export type { BillingProviderPort, ReceiptRequest, VerifiedPurchase } from './provider.ts';
 export { restorePurchases } from './restore.ts';
 export type { RestoreDeps, RestoreResult } from './restore.ts';
+export { stripeSubscriptionToEvent } from './stripe-events.ts';

@@ -19,13 +19,21 @@ export function xpToNextRank(rank: Rank, totalXp: number): number {
   return next === null ? 0 : Math.max(0, RANK_THRESHOLDS[next] - totalXp);
 }
 
-export type TrialEligibility = { eligible: boolean; reason: 'eligible' | 'max_rank' | 'open_trial' | 'below_threshold' };
+export type TrialEligibility = { eligible: boolean; reason: 'eligible' | 'max_rank' | 'open_trial' | 'below_threshold' | 'cooldown' };
 
 /** Rank moves only through a passed Rank Trial; this says whether one may start. */
-export function trialEligibility(s: { rank: Rank; totalXp: number; openTrial: boolean }): TrialEligibility {
+export function trialEligibility(s: {
+  rank: Rank;
+  totalXp: number;
+  openTrial: boolean;
+  /** Epoch ms before which a retry is blocked (see `retryAllowedAt`); omit when none. */
+  cooldownUntil?: number;
+  now?: number;
+}): TrialEligibility {
   if (nextRank(s.rank) === null) return { eligible: false, reason: 'max_rank' };
   if (s.openTrial) return { eligible: false, reason: 'open_trial' };
   if (xpToNextRank(s.rank, s.totalXp) > 0) return { eligible: false, reason: 'below_threshold' };
+  if (s.cooldownUntil !== undefined && (s.now ?? 0) < s.cooldownUntil) return { eligible: false, reason: 'cooldown' };
   return { eligible: true, reason: 'eligible' };
 }
 

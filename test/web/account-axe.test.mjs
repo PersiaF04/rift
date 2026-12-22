@@ -35,3 +35,11 @@ test("ready account has one primary action (Manage subscription), export, and ty
   assert.match(html, /Type DELETE to confirm/);
   assert.match(html, /disabled=""[^>]*>Delete account<\/button>/);
 });
+
+test("non-retryable error renders one primary 'Back to sign in' action with no axe violations", async () => {
+  const initialState = { kind: "error", retryable: false, message: "Account unavailable." };
+  const html = renderToStaticMarkup(createElement(AccountArea, { initialState }));
+  assert.equal((html.match(/class="primary"/g) ?? []).length, 1);
+  assert.match(html, /class="primary"[^>]*>Back to sign in<\/button>/);
+  assert.deepEqual(await runAxe(html), []);
+});

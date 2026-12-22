@@ -3,7 +3,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
-import { destination, type ParamList } from '../navigation/linking.ts';
+import { destination, opener, type ParamList } from '../navigation/linking.ts';
 import { onboardingStep } from '../navigation/onboarding.ts';
 import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -89,8 +89,10 @@ export function StubScreen({ navigation, route: nav, children }: Props) {
   const screen = route(nav.name);
   const step = onboardingStep(nav.name, nav.params?.page);
   const next = destination(nav.name, nav.params);
-  const { state, retry } = useScreen(nav.name, nav.params?.state);
-  const pushNext = next ? () => navigation.push(next.name, next.params) : undefined;
+  const { state, retry } = useScreen(nav.name, nav.params?.state, nav.params);
+  const nextParams = state.kind === 'ready' && state.data.riftId
+    ? { ...next?.params, riftId: state.data.riftId } : next?.params;
+  const pushNext = next ? () => opener(navigation).push(next.name, nextParams) : undefined;
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       <View style={styles.stack}>

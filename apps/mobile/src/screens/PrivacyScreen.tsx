@@ -16,7 +16,7 @@ import { t } from '../i18n/index.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
-import { border, radius, space, touchTarget } from '../theme/tokens.ts';
+import { border, radius, space, touchTarget, typeStyle } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
@@ -27,7 +27,7 @@ type Props = { summary: PrivacySummary; actions: PrivacyActions; newKey?: () => 
 
 // S24: see what RIFT holds, export everything (one primary action), and delete with typed confirmation.
 export function PrivacyScreen({ summary, actions, newKey = defaultNewKey }: Props) {
-  const { color } = useTheme();
+  const { color, textScale } = useTheme();
   const [exp, setExp] = useState<ExportState>({ kind: 'idle' });
   const [del, setDel] = useState<DeleteState>({ kind: 'closed' });
   const exportKey = useRef<IdempotencyKey | null>(null);
@@ -66,7 +66,7 @@ export function PrivacyScreen({ summary, actions, newKey = defaultNewKey }: Prop
           <TextInput value={typed} onChangeText={(t) => setDel({ kind: 'confirming', typed: t })}
             placeholder={DELETE_CONFIRM_PHRASE} placeholderTextColor={color.textMuted} autoCapitalize="characters"
             accessibilityLabel={`Type ${DELETE_CONFIRM_PHRASE} to confirm account deletion`}
-            style={[styles.input, { color: color.text, borderColor: color.border, backgroundColor: color.surface }]} />
+            style={[styles.input, typeStyle('body', textScale), { color: color.text, borderColor: color.border, backgroundColor: color.surface }]} />
         ) : null}
         {del.kind === 'closed' && dv.action ? <Button label={dv.action} variant="secondary" onPress={() => setDel({ kind: 'confirming', typed: '' })} /> : null}
         {showInput && dv.action ? <Button label={dv.action} variant="secondary" disabled={!canConfirmDelete(typed)} onPress={runDelete} /> : null}
