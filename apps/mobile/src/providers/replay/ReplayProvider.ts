@@ -49,6 +49,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   let household = recordings.household;
+  let houseMade = scenario !== 'empty'; // the empty scenario starts with no house until createHousehold
   const services = (recordings.linkedServices ?? []).map((s) => ({ ...s }));
   let trial = recordings.trial;
   let profile: PlayerProfile | null = scenario === 'empty' ? null : recordings.profile;
@@ -77,7 +78,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   async function withHouse<T>(key: IdempotencyKey, run: (h: Household) => ApiResult<T>): Promise<ApiResult<T>> {
     const seen = applied.get(key);
     if (seen) return seen as ApiResult<T>;
-    const base = await reply(() => (scenario === 'empty' ? null : household));
+    const base = await reply(() => (houseMade ? household : null));
     if (!base.ok || !base.value) return base.ok ? { ok: false, error: { kind: 'not_found' } } : base;
     const res = run(base.value);
     if (res.ok) applied.set(key, res);
@@ -123,7 +124,13 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     getRankTrial: () => reply(() => (scenario === 'empty' ? null : trial)),
     startRankTrial: (key) => once(key, () => (trial = { ...trial, status: 'open', expiresAt: trial.expiresAt ?? new Date(now().getTime() + 7 * DAY_MS).toISOString() })),
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
-    getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
+    getHousehold: () => reply(() => (houseMade ? household : null)),
+    createHousehold: (input, key) => once(key, () => {
+      houseMade = true;
+      const members = input.members.map((name, i) => ({ id: `m${i}`, name }));
+      return (household = { name: input.name, me: 'm0', members, chores: input.chores.map((c) => c.name), claims: [], swaps: [],
+        invite: { code: 'RIFT-NEW1', expiresAt: new Date(now().getTime() + 7 * DAY_MS).toISOString(), expired: false }, spotChecks: [], chatOptIn: false, chatLink: null });
+    }),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
     claimSlot: (day, key) => withHouse<ClaimResult>(key, (h) => {
       const me = h.members.find((m) => m.id === h.me);
