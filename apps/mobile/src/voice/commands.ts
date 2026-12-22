@@ -43,6 +43,7 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   EchoGallery: ['echo', 'show an echo'],
   SignIn: ['sign in', 'use passkey'],
   AccountClaim: ['save account', 'keep my progress'],
+  ReportProblem: ['send report', 'submit report'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
@@ -115,7 +116,7 @@ const normalize = (s: string) => s.toLowerCase().replace(/['’]/g, '').replace(
 const PAUSE_TRIGGERS = ['stop listening', 'pause voice', 'stop voice', 'mute voice'];
 const READ_RESULT_TRIGGERS = ['read result', 'whats the verdict', 'hear result', 'read verdict'];
 const APPEAL_TRIGGERS = ['appeal', 'appeal this result', 'appeal rejection'];
-const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck', 'Paywall']);
+const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck', 'Paywall', 'ReportProblem']);
 
 const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Welcome: ['start', 'begin'],
@@ -148,6 +149,7 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Paywall: ['start trial', 'subscribe'],
   SignIn: ['sign in', 'use passkey', 'continue with passkey'],
   AccountClaim: ['save account', 'keep my progress', 'save with passkey'],
+  ReportProblem: ['send report', 'submit report'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {

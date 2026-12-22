@@ -180,9 +180,11 @@ export const en = {
   'keeper.start': 'Start: {hour}', 'keeper.end': 'End: {hour}', 'keeper.earlierStart': 'Earlier start', 'keeper.earlierEnd': 'Earlier end', 'keeper.laterStart': 'Later start', 'keeper.laterEnd': 'Later end',
   'keeper.saving': 'Saving', 'keeper.savedSynced': 'Saved and synced.', 'keeper.savedLocal': 'Saved on this phone. Will sync when online.', 'keeper.saveFailed': "That didn't save.",
   'ledger.copied': 'Link copied.', 'ledger.selectLink': 'Select the link above to copy.', 'ledger.redacted': 'Redacted proof frame attached', 'subscription.title': 'Subscription', 'subscription.restore': 'Restore purchases',
-  'welcome.system': 'RIFT SYSTEM', 'welcome.startingRank': 'STARTING RANK', 'welcome.rankHint': 'Clear Rifts to climb.',
+  'welcome.system': 'RIFT SYSTEM', 'welcome.startingRank': 'STARTING RANK', 'ladder.current': 'You start here', 'ladder.from': 'From {xp} XP', 'welcome.rankHint': 'Clear Rifts to climb.',
   'gallery.primitives': 'Manhwa System primitives', 'gallery.systemKicker': 'system', 'gallery.questPanel': 'Quest panel', 'gallery.acceptRift': 'Accept Rift', 'gallery.later': 'Later', 'gallery.alertBody': 'Proof seals +40 XP.',
   'friends.weeklyDuels': 'Weekly duels', 'friends.noDuels': 'No active duels this week.', 'friends.selectedSuffix': ' — selected',
+  'lensScene.face': 'Face blurred', 'lensScene.screen': 'Screen blurred', 'lensScene.papers': 'Papers blurred',
+  'lensScene.label': 'Example Lens view of a desk. The face, screen and papers are blurred.',
   'common.close': 'Close', 'common.dismiss': 'Dismiss', 'common.to': 'to',
   'header.back': 'Back', 'header.backSymbol': '←',
   'moment.proofSealed': '[ PROOF SEALED ]',
@@ -198,6 +200,8 @@ export const en = {
   'invite.heading': 'Share or enter a code', 'invite.expired': 'This invite has expired.', 'invite.createNew': 'Create new invite',
   'invite.enterHint': 'Enter an invite code or link from a housemate to join.', 'invite.inputLabel': 'Invite code or link', 'invite.join': 'Join house',
   'paywall.stayFree': 'Stay on Free',
+  'route.ReportProblem.title': 'Report a problem', 'route.ReportProblem.primary': 'Send report', 'route.ReportProblem.emptyTitle': 'Describe what went wrong', 'route.ReportProblem.emptyBody': 'Screenshots are redacted on this phone before anything leaves it.', 'route.ReportProblem.loading': 'Sending report', 'route.ReportProblem.errorTitle': "Your report didn't send", 'route.ReportProblem.offlineBody': "Your report didn't send. Try again when you are back online.",
+  'report.prompt': 'What went wrong?', 'report.inputLabel': 'Describe the problem', 'report.inputPlaceholder': 'Tell us what happened', 'report.removeShot': 'Remove screenshot', 'report.done': 'Done', 'report.backHome': 'Back to RIFT',
   'echo.open': 'Open an Echo',
 } as const satisfies Record<string, string | PluralForms>;
 
