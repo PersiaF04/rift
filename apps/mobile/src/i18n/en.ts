@@ -203,6 +203,7 @@ export const en = {
   'paywall.stayFree': 'Stay on Free',
   'route.ReportProblem.title': 'Report a problem', 'route.ReportProblem.primary': 'Send report', 'route.ReportProblem.emptyTitle': 'Describe what went wrong', 'route.ReportProblem.emptyBody': 'Screenshots are redacted on this phone before anything leaves it.', 'route.ReportProblem.loading': 'Sending report', 'route.ReportProblem.errorTitle': "Your report didn't send", 'route.ReportProblem.offlineBody': "Your report didn't send. Try again when you are back online.",
   'report.prompt': 'What went wrong?', 'report.inputLabel': 'Describe the problem', 'report.inputPlaceholder': 'Tell us what happened', 'report.removeShot': 'Remove screenshot', 'report.done': 'Done', 'report.backHome': 'Back to RIFT',
+  'echo.open': 'Open an Echo',
 } as const satisfies Record<string, string | PluralForms>;
 
 export type MessageKey = keyof typeof en;

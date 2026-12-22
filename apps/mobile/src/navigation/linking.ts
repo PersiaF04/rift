@@ -55,7 +55,7 @@ export function resolveLinkPath(path: string) {
   return { routes: [{ name: dest.name, params: state ? { ...dest.params, state } : dest.params }] };
 }
 // The primary action's destination: the welcome flow while onboarding, else the route table.
-export function destination(name: RouteName, params: Params): { name: Exclude<RouteName, 'Paywall'>; params: Params } | undefined {
+export function destination(name: RouteName, params: Params): { name: Exclude<RouteName, 'Paywall' | 'EchoGallery'>; params: Params } | undefined {
   const step = welcomeNext(name, params?.page);
   if (step) return step;
   const next = route(name).primary?.next;
