@@ -146,6 +146,7 @@ export const en = {
   'friends.weeklyDuels': 'Weekly duels', 'friends.noDuels': 'No active duels this week.', 'friends.selectedSuffix': ' — selected',
   'common.close': 'Close', 'common.dismiss': 'Dismiss', 'common.to': 'to',
   'moment.proofSealed': '[ PROOF SEALED ]',
+  'result.kicker': 'PROOF VERDICT', 'result.sealedNote': 'Server-verified reward added to your status.', 'appeal.kicker': 'SECOND LOOK',
   'home.kicker': 'S10 // SYSTEM',
   'lens.kicker': 'S3 // THE LENS', 'lens.browseCatalogue': 'Browse quest catalogue', 'lens.riftSeam': '[ RIFT SEAM ]',
   'gallery.listRow': 'List row', 'gallery.kitchenSink': 'Kitchen sink', 'gallery.hallwayFloor': 'Hallway floor',

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, verdictLines, verdictView } from "../../apps/mobile/src/result/verdict.ts";
 import { sealMotion, triggerSealFeedback } from "../../apps/mobile/src/result/seal.ts";
@@ -71,4 +72,13 @@ test("the Seal signature moment stamps only approved proofs, with a reduced-moti
   triggerSealFeedback({ sound: { play: (c) => cues.push(`s:${c}`) }, haptics: { impact: (c) => cues.push(`h:${c}`) } });
   triggerSealFeedback({ sound: { play: (c) => cues.push(`s:${c}`) }, haptics: { impact: (c) => cues.push(`h:${c}`) }, muted: true });
   assert.deepEqual(cues, ["s:seal.stamp", "h:seal.stamp", "h:seal.stamp"]);
+});
+
+test("ResultScreen uses an in-world kicker, avoids duplicate approved XP readouts, and elevates Appeal to primary", () => {
+  const result = readFileSync("apps/mobile/src/screens/ResultScreen.tsx", "utf8");
+  const seal = readFileSync("apps/mobile/src/moments/ProofSeal.tsx", "utf8");
+  assert.match(result, /kicker=\{t\('result\.kicker'\)\}/);
+  assert.doesNotMatch(result, /\/\/ SYSTEM/);
+  assert.match(result, /appealPrimary\s*\?\s*<GhostButton/);
+  assert.doesNotMatch(seal, /\+\$\{xpAwarded\} XP/);
 });
