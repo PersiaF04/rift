@@ -34,14 +34,32 @@ export const fontFamily = {
 
 export type TypeRole = 'display' | 'title' | 'body' | 'label' | 'caption';
 
-// Max 5 type sizes; OS Dynamic Type / font scale multiplies these uncapped.
+export const minFontSize = 13;
+export const bodyFontSize = 16;
+
+// Max 5 type sizes; no text under 13px, body 16px. OS Dynamic Type multiplies these uncapped.
 export const typeScale: Record<TypeRole, { fontSize: number; lineHeight: number; fontWeight: '400' | '600' | '700' }> = {
   display: { fontSize: 28, lineHeight: 34, fontWeight: '700' },
   title: { fontSize: 20, lineHeight: 26, fontWeight: '600' },
-  body: { fontSize: 16, lineHeight: 24, fontWeight: '400' },
+  body: { fontSize: bodyFontSize, lineHeight: 24, fontWeight: '400' },
   label: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
-  caption: { fontSize: 12, lineHeight: 16, fontWeight: '400' },
+  caption: { fontSize: minFontSize, lineHeight: 18, fontWeight: '400' },
 };
+
+export function fontFamilyFor(role: TypeRole): string {
+  return role === 'display' || role === 'title' ? fontFamily.display : fontFamily.text;
+}
+
+export function typeStyle(role: TypeRole, textScale = 1) {
+  const type = typeScale[role];
+  const scale = Number.isFinite(textScale) && textScale > 0 ? textScale : 1;
+  return {
+    ...type,
+    fontFamily: fontFamilyFor(role),
+    fontSize: Math.max(minFontSize, type.fontSize) * scale,
+    lineHeight: type.lineHeight * scale,
+  };
+}
 
 export const space = { 1: 4, 2: 8, 3: 12, 4: 16, 6: 24, 8: 32, 12: 48 } as const;
 export const radius = { none: 0, sm: 2, md: 4, lg: 6 } as const;
