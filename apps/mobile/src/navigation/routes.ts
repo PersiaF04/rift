@@ -10,7 +10,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'RankTrial' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'Paywall' | 'SignIn' | 'AccountClaim' | 'QuestLibrary';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'Paywall' | 'SignIn' | 'AccountClaim' | 'LinkedServices' | 'QuestLibrary';
 
 export type Route = {
   id: `S${number}`;
@@ -99,6 +99,10 @@ export const routes: readonly Route[] = [
       offline: { title: "You're offline", body: 'Store prices load when you are back online. Free play keeps working.' } } },
   { id: 'S26', name: 'QuestLibrary', title: t('route.QuestLibrary.title'), primary: { label: t('route.QuestLibrary.primary'), next: 'Home' },
     copy: { loading: t('route.QuestLibrary.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.QuestLibrary.offlineBody') } } },
+  { id: 'S28', name: 'LinkedServices', title: t('route.LinkedServices.title'), primary: { label: t('route.LinkedServices.primary') },
+    copy: { empty: { title: t('route.LinkedServices.emptyTitle'), body: t('route.LinkedServices.emptyBody') }, loading: t('route.LinkedServices.loading'),
+      error: { title: t('route.LinkedServices.errorTitle'), body: t('route.LinkedServices.errorBody'), action: t('common.retry') },
+      offline: { title: t('route.default.offlineTitle'), body: t('route.LinkedServices.offlineBody') } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
