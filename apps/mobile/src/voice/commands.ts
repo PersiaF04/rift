@@ -40,8 +40,10 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   Inbox: ['open notification', 'open inbox'],
   NotificationSettings: ['save', 'save notification settings'],
   Paywall: ['trial', 'start my trial'],
+  EchoGallery: ['echo', 'show an echo'],
   SignIn: ['sign in', 'use passkey'],
   AccountClaim: ['save account', 'keep my progress'],
+  ReportProblem: ['send report', 'submit report'],
   QuestLibrary: ['add to board', 'add this quest'],
 };
 
@@ -115,7 +117,7 @@ const normalize = (s: string) => s.toLowerCase().replace(/['’]/g, '').replace(
 const PAUSE_TRIGGERS = ['stop listening', 'pause voice', 'stop voice', 'mute voice'];
 const READ_RESULT_TRIGGERS = ['read result', 'whats the verdict', 'hear result', 'read verdict'];
 const APPEAL_TRIGGERS = ['appeal', 'appeal this result', 'appeal rejection'];
-const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck', 'Paywall']);
+const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck', 'Paywall', 'ReportProblem']);
 
 const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Welcome: ['start', 'begin'],
@@ -135,6 +137,7 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   RotaWeek: ['swap or claim', 'swap turn', 'claim slot'],
   Invite: ['join house', 'join the house'],
   SpotCheck: ['confirm', 'looks done'],
+  EchoGallery: ['open an echo', 'open echo'],
   Friends: ['challenge to a duel', 'start duel', 'challenge friend'],
   ProfileSetup: ['save profile', 'save my profile'],
   Settings: ['system sounds', 'toggle sound', 'mute'],
@@ -147,6 +150,7 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Paywall: ['start trial', 'subscribe'],
   SignIn: ['sign in', 'use passkey', 'continue with passkey'],
   AccountClaim: ['save account', 'keep my progress', 'save with passkey'],
+  ReportProblem: ['send report', 'submit report'],
   QuestLibrary: ['add quest', 'add this quest'],
 };
 

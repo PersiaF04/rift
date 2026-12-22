@@ -85,6 +85,8 @@ export type AppealReceipt = { appealId: string; proofId: string };
 export type LinkedServiceStatus = 'disconnected' | 'connecting' | 'connected' | 'auth_failed' | 'revoked';
 export type LinkedService = { id: string; name: string; status: LinkedServiceStatus; handle?: string; note?: string };
 
+export type ProblemReportSubmission = { description: string; screen?: string; screenshotRef?: string }; // redacted on the phone; never unredacted
+export type ProblemReportReceipt = { reportId: string; hasScreenshot: boolean };
 export type KeeperTone = 'strict' | 'encouraging';
 export type QuietHours = { enabled: boolean; startHour: number; endHour: number };
 export type KeeperSettings = { tone: KeeperTone; quietHours: QuietHours; updatedAt: string };
@@ -94,6 +96,8 @@ export type Ledger = { id: string; weekOf: string; status: 'ready' | 'pending'; 
 export type LedgerShare = { shareId: string; url: string; expiresAt: string };
 export type PaywallOffer = { planName: string; priceDisplay: string; period: 'month' | 'year'; trialDays: number;
   freeFeatures: readonly string[]; paidFeatures: readonly string[] };
+export type EchoMoment = { id: string; title: string; at: string };
+export type Echo = { id: string; name: string; hint: string; earnedAt?: string; moments: EchoMoment[] };
 export type BoardScope = 'household' | 'friends';
 export type Friend = { id: string; handle: string; name: string; rank: Rank; weeklyXp: number };
 export type BoardEntry = { id: string; name: string; rank: Rank; xp: number; me?: boolean };

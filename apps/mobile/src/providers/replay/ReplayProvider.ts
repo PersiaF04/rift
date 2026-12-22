@@ -137,8 +137,10 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
       return { shareId, url: `https://rift.app/ledger/${ledgerId}/${shareId}`, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString() };
     }),
     getPaywallOffer: () => reply(() => recordings.paywall),
+    getEchoes: () => reply(() => (scenario === 'empty' ? [] : recordings.echoes)),
     getProfile: () => reply(() => profile),
     saveProfile: (input, key) => once(key, () => (profile = { rank: profile?.rank ?? recordings.profile.rank, ...input })),
+    submitProblemReport: (report, key) => once(key, () => ({ reportId: `report-${++sequence}`, hasScreenshot: Boolean(report.screenshotRef) })),
     getSocial: () => reply(() => (scenario === 'empty' ? { ...social, friends: [], householdBoard: [], friendsBoard: [], duels: [] } : social)),
     async challengeDuel(opponentId, key) {
       const friend = social.friends.find((f) => f.id === opponentId);
