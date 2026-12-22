@@ -20,7 +20,7 @@ test("an empty board and a missing top Rift are designed empty states", async ()
 });
 
 test("offline and outage replays reach the offline and error states on every loading screen", async () => {
-  for (const name of ["Home", "RiftWindow", "Result", "Status"]) {
+  for (const name of ["Home", "RiftWindow", "Judging", "Result", "Status"]) {
     assert.deepEqual(await loadScreen(name, replay("offline")), { kind: "offline" }, name);
     assert.deepEqual(await loadScreen(name, replay("error")), { kind: "error", retryable: true }, name);
   }
@@ -45,9 +45,10 @@ test("screens without a loader are ready, and any designed state can be previewe
   assert.equal(previewState("constructor"), undefined);
 });
 
-test("the Lens shows the scene, what was hidden and the AR or flat view; a failed scan is the error state", async () => {
+test("the Lens shows the scene, confidence, what was hidden and the AR or flat view; a failed scan is the error state", async () => {
   const lens = (o) => loadScreen("Lens", replay("normal"), createReplayLens(o));
-  assert.deepEqual((await lens()).data.lines, ["A desk is in view", "Hidden on this phone: face", "Lens view"]);
+  assert.deepEqual((await lens()).data.lines, ["A desk is in view (92% confidence)", "Hidden on this phone: face", "Lens view"]);
+  assert.equal((await lens({ detect: async () => ({ surface: "sink", regions: [] }) })).data.lines[0], "A sink is in view");
   assert.deepEqual(await lens({ detect: async () => ({ regions: [] }) }), { kind: "empty" });
   assert.deepEqual(await lens({ detect: async () => { throw new Error("model"); } }), { kind: "error", retryable: true });
 });
@@ -71,4 +72,10 @@ test("the result reads the verdict; a rejection is ready content, never an error
   assert.equal(rejected.kind, "ready");
   assert.match(rejected.data.lines[0], /^Rejected: /);
   assert.notEqual((await loadScreen("Result", replay("empty"))).kind, "empty");
+});
+
+test("judging shows a server-supplied ETA when pending and never invents a fixed one", async () => {
+  assert.deepEqual((await loadScreen("Judging", replay("normal"))).data.lines, ["The Keeper is checking"]);
+  const pending = { getVerdict: async (proofId) => ({ ok: true, value: { proofId, status: "pending_verification", estimateSeconds: 35 } }) };
+  assert.deepEqual((await loadScreen("Judging", pending)).data.lines, ["The Keeper is checking, about 35 seconds"]);
 });

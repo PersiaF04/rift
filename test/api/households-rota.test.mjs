@@ -4,7 +4,7 @@ import { randomUUID, randomBytes } from 'node:crypto';
 import { freshDb, skip } from './helper.mjs';
 import { imbalance } from '../../packages/rules/src/index.ts';
 import {
-  createHousehold, createInvite, joinHousehold, leaveHousehold, generateWeek, claimSlot,
+  createHousehold, createHouseholdInvite as createInvite, joinHousehold, leaveHouseholdPg as leaveHousehold, generateWeek, claimSlot,
 } from '../../services/api/src/modules/households/index.ts';
 
 const T0 = Date.UTC(2026, 0, 5);
@@ -16,7 +16,7 @@ async function house(t, n) {
   const ps = [];
   for (let i = 0; i < n; i++) {
     const id = randomUUID();
-    await t.db.query('INSERT INTO players (id, handle) VALUES ($1,$2)', [id, `p${i}-${id}`]);
+    await t.db.query("INSERT INTO players (id, status, created_at) VALUES ($1, 'anonymous', now())", [id]);
     ps.push(id);
   }
   const { response: { householdId } } = await createHousehold(d, { playerId: ps[0], name: 'Flat', key: k() });
@@ -81,7 +81,7 @@ test('claim unique index refuses a second active claim and outsider is forbidden
     assert.equal((await claimSlot(d, { playerId: ps[1], slotId, key: k() })).response.ok, true);
     await assert.rejects(t.db.query('INSERT INTO claims (id, slot_id, player_id) VALUES ($1,$2,$3)', [randomUUID(), slotId, ps[1]]), { code: '23505' });
     const out = randomUUID();
-    await t.db.query('INSERT INTO players (id, handle) VALUES ($1,$2)', [out, `out-${out}`]);
+    await t.db.query("INSERT INTO players (id, status, created_at) VALUES ($1, 'anonymous', now())", [out]);
     assert.equal((await claimSlot(d, { playerId: out, slotId, key: k() })).response.reason, 'forbidden');
   } finally { await t.done(); }
 });

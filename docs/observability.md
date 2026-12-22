@@ -4,11 +4,13 @@ OpenTelemetry traces, logs and metrics (E17.R2, issue #92). This page records wh
 
 ## What exists
 
-- **Traces** (`services/api/src/telemetry/http.ts`): one SERVER span per API request, named method plus route template (`GET /healthz`), or just the method when no route matches. Attributes: `http.request.method`, `http.route`, `http.response.status_code`; 5xx marks the span as an error.
+- **Traces** (`services/api/src/telemetry/http.ts`, `trace-context.ts`): one SERVER span per API request, named method plus route template (`GET /healthz`), or just the method when no route matches. Incoming W3C `traceparent` headers continue the caller's trace; invalid or all-zero headers start a fresh root trace. `traceConsumer` parents outbox relay and worker CONSUMER spans to `OutboxEvent.traceparent`. Attributes: `http.request.method`, `http.route`, `http.response.status_code`; 5xx marks the span as an error.
+- **Mobile trace context** (`apps/mobile/src/api/trace.ts`): zero-dependency W3C `traceparent` generator with injected randomness for outbound API calls.
 - **Metrics** (same file): `rift.http.server.requests` counter and `http.server.request.duration` histogram (seconds), by method, route and status.
 - **Logs** (`services/api/src/telemetry/log.ts`): JSON lines on stdout with `trace_id` and `span_id`; fields matching `PRIVATE_FIELD` (idempotency keys, tokens, contact details) are dropped.
-- **Wiring**: `createServer` in `services/api/src/server.ts` takes an optional `telemetry`. The only endpoints are `/healthz` and `/readyz`, so those are what is traced.
+- **Wiring**: `createServer` in `services/api/src/server.ts` takes an optional `telemetry`. `OutboxEvent` in `services/realtime/src/relay/relay.ts` carries an optional `traceparent`. `test/observability/e2e-proof-trace.test.mjs` verifies a proof trace end to end across mobile, API, outbox relay and worker spans.
 - **Privacy**: spans never carry the URL, query or headers. `test/api/telemetry.test.mjs` sends an `Idempotency-Key` header and query parameter and asserts neither reaches spans or logs.
+- **Journey SLOs and burn-rate alerts** (`observability/slo.ts`, `test/observability/slo.test.mjs`): 28-day p99 SLOs matching `docs/prd/slos.md`, eligible-request denominator filtering, multi-window burn-rate alerts (`14.4x`, `6.0x`, `1.0x`), pending-verification spike alert (`> 5%`), and injected alert dispatch.
 
 ## Configuration (env names only, no secrets in code)
 
@@ -18,8 +20,6 @@ OpenTelemetry traces, logs and metrics (E17.R2, issue #92). This page records wh
 
 ## Not done yet
 
-- **A proof traceable end to end** (the issue's acceptance item): no proof endpoint, outbox, queue or workers exist. Needs `traceparent` carried in outbox messages and worker spans (#5, #7, #10).
+- **Live proof endpoint wiring**: once the proof submission HTTP route and proof worker land, wire them to pass `traceparent` into the Postgres outbox row and wrap the consumer with `traceConsumer`.
 - **Vendor exporter / collector**: none chosen; nothing is exported from any deployed environment.
-- **Workers, realtime and mobile spans**: those services don't exist yet; the app neither starts traces nor sends `traceparent`.
 - **OTLP logs**: stdout JSON only, no OTel logs exporter.
-- **SLOs with burn-rate alerts** per journey (open Rift, submit proof, rank-up).

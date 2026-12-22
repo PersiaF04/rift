@@ -1,0 +1,17 @@
+appId: app.rift.mobile
+tags:
+  - normal-scenario
+---
+- launchApp: { clearState: true }
+- openLink: "rift://household"
+- assertVisible: "Your house"
+- assertVisible: "Flat 3"
+- tapOn: "Claim my turn"
+- assertVisible: "This week"
+- assertVisible: "Mon: Bins, Persia"
+- assertVisible: "Sam claimed it first: Wed, Floors. Pick another day."
+- tapOn: "Swap or claim"
+- assertVisible: "Spot-check"
+- assertVisible: "Floors by Ali: confirm or question"
+- tapOn: "Confirm"
+- assertVisible: "Your house"

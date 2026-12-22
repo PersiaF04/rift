@@ -1,8 +1,10 @@
 import type {
-  ActiveRift, ApiResult, AppealReceipt, IdempotencyKey, PlayerStatus, ProofReceipt, ProofSubmission,
-  ProofNonce, QuestBoard, Rift, Verdict, Household,
+  AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, Duel, HouseChatLinkInput, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare,
+  NotificationSettings, PlayerProfile, PlayerStatus, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
+  QuestBoard, RankTrial, Rift, SocialBoard, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
+import type { DataExportReceipt, DeleteReceipt, PrivacySummary } from '../privacy/data.ts';
 
 // Everything the app asks of the backend goes through this port. Implementations:
 // `replay` (recorded responses, no backend; RIFT_PROVIDERS=replay) and, later, `http`.
@@ -17,8 +19,29 @@ export interface RiftProvider {
   getVerdict(proofId: string): Promise<ApiResult<Verdict>>;
   appeal(proofId: string, key: IdempotencyKey): Promise<ApiResult<AppealReceipt>>;
   getStatus(): Promise<ApiResult<PlayerStatus>>;
+  getRankTrial(): Promise<ApiResult<RankTrial | null>>;
+  startRankTrial(key: IdempotencyKey): Promise<ApiResult<RankTrial>>;
   // Sampled redaction audit rows (metadata only). Held locally until an audit worker exists.
   auditQueue(): Promise<ApiResult<AuditQueue>>;
   getHousehold(): Promise<ApiResult<Household | null>>;
   setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  linkHouseChat(input: HouseChatLinkInput, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  unlinkHouseChat(key: IdempotencyKey): Promise<ApiResult<Household>>;
+  getLedger(): Promise<ApiResult<Ledger | null>>;
+  shareLedger(ledgerId: string, key: IdempotencyKey): Promise<ApiResult<LedgerShare>>;
+  getProfile(): Promise<ApiResult<PlayerProfile | null>>;
+  saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
+  getKeeperSettings(): Promise<ApiResult<KeeperSettings>>;
+  saveKeeperSettings(settings: KeeperSettingsInput, key: IdempotencyKey): Promise<ApiResult<KeeperSettings>>;
+  getSocial(): Promise<ApiResult<SocialBoard>>;
+  challengeDuel(opponentId: string, key: IdempotencyKey): Promise<ApiResult<Duel>>;
+  getInbox(): Promise<ApiResult<InboxItem[]>>;
+  getNotificationSettings(): Promise<ApiResult<NotificationSettings>>;
+  saveNotificationSettings(settings: NotificationSettings, key: IdempotencyKey): Promise<ApiResult<NotificationSettings>>;
+  getAccount(): Promise<ApiResult<AccountSession>>;
+  authenticate(req: AuthRequest, key: IdempotencyKey): Promise<AuthResult>;
+  // S24 (E14.R2): what RIFT holds, a JSON + images export, and a 30-day hard delete. Satisfies `PrivacyActions`.
+  getPrivacySummary(): Promise<ApiResult<PrivacySummary>>;
+  exportData(key: IdempotencyKey): Promise<ApiResult<DataExportReceipt>>;
+  deleteAccount(key: IdempotencyKey): Promise<ApiResult<DeleteReceipt>>;
 }
