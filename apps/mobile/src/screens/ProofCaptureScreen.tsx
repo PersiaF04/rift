@@ -60,13 +60,13 @@ function NoCameraProof({ navigation, route: nav }: Props) {
   };
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Confirm without the camera</Text>
+      <Text variant="title">{t('proof.noCameraTitle')}</Text>
       {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('ProofCapture')} onAction={load} /> : (
         <>
           <Text>{state.data.title}</Text>
           <Text muted>{`${proofLabel(state.data.proofKind)}. The server records this as pending verification until confirmed.`}</Text>
           {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
-          <PrimaryButton label="Seal proof" disabled={busy} onPress={() => void submit(state.data)} />
+          <PrimaryButton label={t('route.ProofCapture.primary')} disabled={busy} onPress={() => void submit(state.data)} />
         </>
       )}
     </ScrollView>

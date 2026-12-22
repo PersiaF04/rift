@@ -152,6 +152,7 @@ export const en = {
   'gallery.sheet': 'Sheet (follows the OS reduced-motion setting)', 'gallery.riftDetails': 'Rift details', 'gallery.assigned': 'Assigned',
   'gallery.sheetBody': 'Proof stays on device until redacted.', 'gallery.toast': 'Toast (announced live region)',
   'gallery.signatureMoments': 'Signature moments (follows the OS reduced-motion setting)',
+  'cameraPriming.noCamera': 'Play without the camera', 'proof.noCameraTitle': 'Confirm without the camera',
 } as const satisfies Record<string, string | PluralForms>;
 
 export type MessageKey = keyof typeof en;

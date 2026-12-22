@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAnnounce } from '../a11y/useAnnounce.ts';
+import { t } from '../i18n/index.ts';
 import { grantedTarget, noCameraTarget, parsePermission, primingView, requestCamera, type CameraPermissionResult, type PrimingAction } from '../lens/cameraPermission.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { onboardingStep } from '../navigation/onboarding.ts';
@@ -48,7 +49,7 @@ export function CameraPrimingScreen({ navigation, route: nav }: Props) {
       {step ? <Text variant="caption" muted accessibilityLabel={step.label}>{step.label}</Text> : null}
       {state.kind !== 'ready' ? (
         <><StateView state={state} copy={copyFor('CameraPriming')} onAction={retry} />
-          {state.kind === 'offline' ? <Button label="Play without the camera" onPress={goNoCamera} /> : null}</>
+          {state.kind === 'offline' ? <Button label={t('cameraPriming.noCamera')} onPress={goNoCamera} /> : null}</>
       ) : (
         <View style={styles.body} accessibilityLiveRegion="polite">
           {view.statusBadge ? <View accessible accessibilityRole="alert" accessibilityLabel={view.statusBadge} style={[styles.badge, { borderColor: color.border }]}><Text variant="caption">{view.statusBadge}</Text></View> : null}
