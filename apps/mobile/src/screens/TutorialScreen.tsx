@@ -7,6 +7,7 @@ import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
 import { nextTutorialStep, tutorial, tutorialComplete } from '../flow/onboardingSteps.ts';
+import { t } from '../i18n/index.ts';
 import { acceptTutorial, scanDesk, sealTutorial } from '../flow/tutorial.ts';
 import type { Frame } from '../lens/redact.ts';
 import type { ParamList } from '../navigation/linking.ts';
@@ -62,7 +63,7 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {state.kind !== 'ready' ? <StateView state={state} copy={copy} onAction={retry} /> : (
         <SystemWindow key={index} visible kicker={step.kicker} title={step.title}>
-          <Text variant="caption" muted>{`Tutorial ${index + 1} of ${tutorial.length}: ${state.data.lines[0]}`}</Text>
+          <Text variant="caption" muted>{t('tutorial.progress', { n: index + 1, m: tutorial.length, line: state.data.lines[0] })}</Text>
           <Text>{step.body}</Text>
           {index < 3 ? lensLines.map((line) => <Text key={line} variant="caption" muted>{line}</Text>) : null}
           {state.data.lines.slice(1).map((line) => <Text key={line} variant="caption" muted>{line}</Text>)}

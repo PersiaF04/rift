@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
+import { t } from '../i18n/index.ts';
 import { riftPlacement, type RiftPlacement } from '../lens/anchor.ts';
 import { loadLensView, type LensViewData } from '../lens/lensView.ts';
 import type { ParamList } from '../navigation/linking.ts';
@@ -35,7 +36,7 @@ function AnchorStage({ placement, reducedMotion }: { placement: RiftPlacement; r
       </View>
       <View style={[styles.reticle, { left: pct(placement.screen.x), top: pct(placement.screen.y),
         borderColor: isAr ? color.action : color.border, borderWidth: isAr ? border.thick : border.thin }]}>
-        <Text variant="caption" style={{ color: isAr ? color.action : color.text }}>[ RIFT SEAM ]</Text>
+        <Text variant="caption" style={{ color: isAr ? color.action : color.text }}>{t('lens.riftSeam')}</Text>
       </View>
     </View>
   );
@@ -60,7 +61,7 @@ export function LensScreen({ navigation, route: nav }: Props) {
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {view.kind !== 'ready' || !placement ? (
-        <SystemPanel kicker="S3 // THE LENS">
+        <SystemPanel kicker={t('lens.kicker')}>
           <StateView state={view.kind === 'ready' ? { kind: 'empty' } : view} copy={copyFor('Lens')} onAction={() => setAttempt((n) => n + 1)} />
         </SystemPanel>
       ) : (
@@ -70,7 +71,7 @@ export function LensScreen({ navigation, route: nav }: Props) {
             <Text variant="label">{placement.modeLabel}</Text>
             <Text variant="caption" muted>{view.data.redactionLine}</Text>
             <PrimaryButton label={placement.primaryAction} onPress={openRift} />
-            {view.data.cameraDenied ? <GhostButton label="Browse quest catalogue" onPress={() => navigation.push('Home')} /> : null}
+            {view.data.cameraDenied ? <GhostButton label={t('lens.browseCatalogue')} onPress={() => navigation.push('Home')} /> : null}
           </SystemWindow>
           <VoiceBar route="Lens" onPrimary={openRift} />
         </View>
