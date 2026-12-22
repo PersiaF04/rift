@@ -1,6 +1,6 @@
 import type {
   AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, ClaimResult, Duel, HouseChatLinkInput, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare, LinkedService,
-  NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
+  NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, ProblemReportReceipt, ProblemReportSubmission, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
   QuestBoard, RankTrial, Rift, SocialBoard, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
@@ -41,6 +41,7 @@ export interface RiftProvider {
   getPaywallOffer(): Promise<ApiResult<PaywallOffer>>;
   getProfile(): Promise<ApiResult<PlayerProfile | null>>;
   saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
+  submitProblemReport(report: ProblemReportSubmission, key: IdempotencyKey): Promise<ApiResult<ProblemReportReceipt>>;
   getKeeperSettings(): Promise<ApiResult<KeeperSettings>>;
   saveKeeperSettings(settings: KeeperSettingsInput, key: IdempotencyKey): Promise<ApiResult<KeeperSettings>>;
   getSocial(): Promise<ApiResult<SocialBoard>>;
