@@ -49,7 +49,7 @@ test("one tap on names the E to S progression", () => {
 
 test("WelcomeScreen renders the Manhwa System game frame with RankMark, StatRow and one primary plus a quiet skip link", () => {
   const src = readFileSync("apps/mobile/src/screens/WelcomeScreen.tsx", "utf8");
-  for (const sym of ["SystemPanel", "RankMark", "StatRow", "PrimaryButton", "useReducedMotion", "useSafeAreaInsets", "heroRankReveal"]) {
+  for (const sym of ["SystemPanel", "RankMark", "StatRow", "PrimaryButton", "OnboardingWindow", "useReducedMotion", "useSafeAreaInsets", "heroRankReveal"]) {
     assert.match(src, new RegExp(`\\b${sym}\\b`), `WelcomeScreen missing ${sym}`);
   }
   assert.match(src, /<RankMark\s+rank=\{rank\}\s+size="hero"\s+glowing\s*\/>/);

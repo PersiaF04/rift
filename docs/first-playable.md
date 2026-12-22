@@ -27,7 +27,7 @@ Run it on every change to the first screen, and before showing the first playabl
 
    Record the date, the commit, the reviewer and their answers verbatim under "Runs".
 
-The first screen today is S1 Welcome (`WelcomeScreen`, #143, restyled to Manhwa System in #421/#430), step 1 of 3: "Real chores. Real proof." / "A real-life game: the Keeper opens Rifts where work is waiting in your rooms.", `Order`/`Focus` stat bars, glowing hero `RankMark` `E` ("Rank E. Clear Rifts to climb."), **Start**, and a quiet "Skip to the tutorial Rift" link. "E to S" is named one tap later on step 2.
+The first screen today is S1 Welcome (`WelcomeScreen`, #143, restyled to Manhwa System in #421/#430), step 1 of 3: "Real chores. Real proof." / "A real-life game: the Keeper opens Rifts where work is waiting in your rooms.", `Order`/`Focus` stat bars, glowing hero `RankMark` `E` ("Clear Rifts to climb."), **Start**, and a quiet "Skip to the tutorial Rift" link. "E to S" is named one tap later on step 2.
 
 ### Runs
 
