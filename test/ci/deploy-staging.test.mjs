@@ -47,5 +47,10 @@ test('deploy-staging deploys single rift-staging-api app, verifies 3-module /rea
   assert.match(workflow, /m\.api!=='ready'\|\|m\.notifier!=='ready'\|\|m\.realtime!=='ready'/);
   assert.match(workflow, /flyctl checks list --app "\$app" --json/);
   assert.match(workflow, /node scripts\/ci\/cleanup-empty-fly-apps\.mjs/);
+  // Legacy machines must be freed before deploy or the org machine limit fails mid-deploy.
+  assert.ok(workflow.indexOf('cleanup-empty-fly-apps.mjs') < workflow.indexOf('flyctl deploy'));
+  // --ha=false only shapes new machines; existing replicas must be scaled down first.
+  assert.match(workflow, /flyctl scale count 1 --app "\$app" --yes/);
+  assert.ok(workflow.indexOf('flyctl scale count') < workflow.indexOf('flyctl deploy'));
   assert.doesNotMatch(workflow, /postgres:\/\/|rediss:\/\/|fo1_/i);
 });
