@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import type { Cadence, Energy } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
@@ -28,6 +29,7 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
   const [energy, setEnergy] = useState<Energy>('medium');
   const loaded = state.kind === 'ready' || state.kind === 'empty';
   const { rifts, note } = questBoard((state.kind === 'ready' && state.data.rifts) || [], cadence, energy);
+  useAnnounce(loaded ? note : undefined);
   const openTop = () => navigation.push('RiftWindow', { riftId: rifts[0].id });
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
