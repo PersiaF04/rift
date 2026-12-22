@@ -6,7 +6,7 @@ import { devRoutes, route, routes, type DevRouteName, type RouteName } from './r
 // `state` previews a designed state and `scale` previews Dynamic Type (1..3): rift://welcome?scale=2.5
 export type Params = {
   page?: number; state?: string; scale?: number; riftId?: string; proofId?: string; appealId?: string;
-  ledgerId?: string; householdId?: string; duelId?: string; day?: number; rank?: Rank;
+  ledgerId?: string; householdId?: string; duelId?: string; day?: number; rank?: Rank; code?: string;
 } | undefined;
 export type ParamList = Record<RouteName | DevRouteName, Params>;
 

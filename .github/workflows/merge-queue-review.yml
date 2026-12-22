@@ -1,0 +1,30 @@
+name: Merge queue review
+# The merge queue builds a temporary merge_group commit, which has no `review`
+# status of its own. This job reports `review` there, passing only when the
+# queued PR has `review` = success on its own head commit.
+on:
+  merge_group:
+permissions:
+  contents: read
+  statuses: read
+  pull-requests: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The queued PR has review=success on its head
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.merge_group.head_ref }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          prs=$(echo "$HEAD_REF" | grep -oE 'pr-[0-9]+' | cut -d- -f2 || true)
+          [ -n "$prs" ] || { echo "no PR number in $HEAD_REF"; exit 1; }
+          for n in $prs; do
+            sha=$(gh api "repos/$REPO/pulls/$n" --jq .head.sha)
+            state=$(gh api "repos/$REPO/commits/$sha/status" --jq '[.statuses[]|select(.context=="review")][0].state // "missing"')
+            echo "#$n ${sha:0:8} review=$state"
+            [ "$state" = success ] || exit 1
+          done

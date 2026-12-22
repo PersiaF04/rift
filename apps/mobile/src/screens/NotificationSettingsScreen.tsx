@@ -3,8 +3,10 @@ import { randomUUID } from 'expo-crypto';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { NotificationKind, NotificationSettings } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { notificationKinds, validateNotificationSettings } from '../notifications/deepLinks.ts';
@@ -26,6 +28,7 @@ export function NotificationSettingsScreen({ route: nav }: NativeStackScreenProp
   const { state, retry } = useScreen('NotificationSettings', nav.params?.state, nav.params);
   const [draft, setDraft] = useState<NotificationSettings | null>(null);
   const [status, setStatus] = useState('');
+  useAnnounce(status || undefined);
   useEffect(() => { if (state.kind === 'ready') provider.getNotificationSettings().then((r) => r.ok && setDraft(r.value)); }, [state.kind]);
 
   const toggleKind = (k: NotificationKind, on: boolean) => { if (draft) setDraft({ ...draft, kinds: { ...draft.kinds, [k]: on } }); };
@@ -34,28 +37,28 @@ export function NotificationSettingsScreen({ route: nav }: NativeStackScreenProp
     if (!draft) return;
     const err = validateNotificationSettings(draft);
     if (err) return setStatus(err);
-    setStatus('Saving');
-    setStatus((await provider.saveNotificationSettings(draft, newKey())).ok ? 'Saved.' : "That didn't save. Try again.");
+    setStatus(t('keeper.saving'));
+    setStatus((await provider.saveNotificationSettings(draft, newKey())).ok ? t('notify.saved') : t('notify.saveFailed'));
   };
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('NotificationSettings')} onAction={retry} /> : !draft ? <StateView state={{ kind: 'loading' }} copy={copyFor('NotificationSettings')} /> : (
+      {state.kind !== 'ready' || !draft ? <StateView state={state.kind !== 'ready' ? state : { kind: 'loading' }} copy={copyFor('NotificationSettings')} onAction={retry} /> : (
         <View style={styles.list}>
           <SwitchRow
-            label="Quiet hours"
-            note={draft.quietHours.enabled ? `${hour(draft.quietHours.startHour)}–${hour(draft.quietHours.endHour)}` : 'Off'}
+            label={t('notify.quietHours')}
+            note={draft.quietHours.enabled ? t('notify.hours', { start: hour(draft.quietHours.startHour), end: hour(draft.quietHours.endHour) }) : t('keeper.off')}
             value={draft.quietHours.enabled}
             onValueChange={(enabled) => setDraft({ ...draft, quietHours: { ...draft.quietHours, enabled } })}
           />
           <SwitchRow
-            label="Smart send time"
-            note="Match your usual energy pattern"
+            label={t('notify.smartSend')}
+            note={t('notify.smartSendNote')}
             value={draft.smartSend}
             onValueChange={(smartSend) => setDraft({ ...draft, smartSend })}
           />
           <View style={styles.row}>
-            <Text variant="label" style={styles.text}>Weekly cap: {draft.weeklyCap}</Text>
+            <Text variant="label" style={styles.text}>{t('notify.weeklyCap', { cap: draft.weeklyCap })}</Text>
             <Button label="-1" variant="secondary" onPress={() => shiftCap(-1)} />
             <Button label="+1" variant="secondary" onPress={() => shiftCap(1)} />
           </View>
@@ -63,7 +66,7 @@ export function NotificationSettingsScreen({ route: nav }: NativeStackScreenProp
             <SwitchRow key={kind} label={label} value={draft.kinds[kind]} onValueChange={(on) => toggleKind(kind, on)} />
           ))}
           {status ? <Text variant="caption" muted accessibilityLiveRegion="polite">{status}</Text> : null}
-          <Button label="Save" onPress={save} />
+          <Button label={t('route.NotificationSettings.primary')} onPress={save} />
         </View>
       )}
     </ScrollView>
