@@ -56,13 +56,25 @@ export const ECHOES: readonly EchoDefinition[] = Object.freeze([
   define('trial-victor', 'Trial Victor', 'Pass a Rank Trial.', { kind: 'count', min: 1, filter: { kind: 'rank_trial_pass' } }),
 ]);
 
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}(?:T(\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+
+/** UTC hour of an ISO-8601 timestamp, without a clock; NaN when unparseable. */
+export function utcHourOf(at: string): number {
+  const m = ISO_TIME.exec(at);
+  if (!m) return Number.NaN;
+  const [, hh = '0', mm = '0', zone = 'Z'] = m;
+  const offset = zone === 'Z' ? 0 : (zone[0] === '-' ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(4, 6)));
+  const minutes = Number(hh) * 60 + Number(mm) - offset;
+  return Math.floor((((minutes % 1440) + 1440) % 1440) / 60);
+}
+
 function matches(e: PlayEvent, f: EventFilter): boolean {
   if (f.kind !== undefined && e.kind !== f.kind) return false;
   if (f.taskType !== undefined && e.taskType !== f.taskType) return false;
   if (f.proofKind !== undefined && e.proofKind !== f.proofKind) return false;
   if (f.minEffort !== undefined && (e.effort === undefined || e.effort < f.minEffort)) return false;
   if (f.hourFrom !== undefined || f.hourTo !== undefined) {
-    const h = e.localHour ?? new Date(e.at).getUTCHours();
+    const h = e.localHour ?? utcHourOf(e.at);
     if (Number.isNaN(h) || (f.hourFrom !== undefined && h < f.hourFrom) || (f.hourTo !== undefined && h >= f.hourTo)) return false;
   }
   return true;
