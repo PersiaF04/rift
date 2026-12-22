@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { questBoard, sampleRifts } from "../../apps/mobile/src/quests/board.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
@@ -39,4 +40,15 @@ test("the Rift window opens the Rift it was given; samples open on an empty boar
   assert.deepEqual([floor.data.lines[0], floor.data.surface], ["Clear the floor", "floor"]);
   assert.deepEqual(await open("normal", "gone"), { kind: "error", retryable: false });
   for (const scenario of ["empty", "offline"]) for (const s of sampleRifts) assert.equal((await open(scenario, s.id)).data.lines[0], s.title);
+});
+
+test("HomeScreen makes every quest row tappable, uses clean XP readouts, and links to core destinations", () => {
+  const home = readFileSync("apps/mobile/src/screens/HomeScreen.tsx", "utf8");
+  const en = readFileSync("apps/mobile/src/i18n/en.ts", "utf8");
+  assert.match(en, /'home\.kicker':\s*'QUEST BOARD'/);
+  assert.match(home, /onPress=\{\(\) => openRift\(r\.id\)\}/);
+  assert.match(home, /t\('board\.xp'/);
+  for (const dest of ["'Status'", "'Household'", "'Ledger'", "'Settings'"]) {
+    assert.ok(home.includes(dest), `HomeScreen missing quick link to ${dest}`);
+  }
 });
