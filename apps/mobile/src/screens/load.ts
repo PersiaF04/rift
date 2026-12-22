@@ -12,6 +12,7 @@ import { dataSummaryLines } from '../privacy/data.ts';
 import { redact, type LensDevice } from '../lens/redact.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
 import { riftLine, sampleRifts } from '../quests/board.ts';
+import { inboxLines } from '../result/inbox.ts';
 import { judgingLoading, resultProofId, verdictLines } from '../result/verdict.ts';
 import { serviceLine } from '../services/linked.ts';
 import { boardLines, duelLine } from '../social/social.ts';
@@ -112,7 +113,13 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
   Privacy: async (p) => map(await p.getPrivacySummary(), (s) => ({ lines: dataSummaryLines(s) })),
   LinkedServices: async (p) => map(await p.getLinkedServices(), (list) => (list.length ? { lines: list.map(serviceLine) } : null)),
   Ledger: async (_p, _l, params) => ({ ok: true, value: params?.ledgerId ? { lines: [`Ledger ${params.ledgerId}`, 'Your week drawn panel by panel.'] } : null }),
-  Inbox: async (p) => map(await p.getInbox(), (items) => (items.length ? { lines: items.map((n) => `${n.title}: ${n.body}`) } : null)),
+  Inbox: async (p) => {
+    const [inbox, appeals] = await Promise.all([p.getInbox(), p.getAppeals()]);
+    if (!inbox.ok) return inbox;
+    if (!appeals.ok) return appeals;
+    const lines = [...inbox.value.map((n) => `${n.title}: ${n.body}`), ...inboxLines(appeals.value)];
+    return { ok: true, value: lines.length ? { lines } : null };
+  },
   NotificationSettings: async (p) => map(await p.getNotificationSettings(), (s) => ({
     lines: [s.quietHours.enabled ? `Quiet hours ${s.quietHours.startHour}:00–${s.quietHours.endHour}:00` : 'Quiet hours off', `Weekly cap ${s.weeklyCap}`],
   })),

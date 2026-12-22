@@ -30,6 +30,7 @@ export const en = {
   'appeal.alreadyNote': 'A second check is on this proof. Nothing more to do.',
   'appeal.sentTitle': 'Appeal sent',
   'appeal.sentNote': 'A second check looks at this proof. XP lands if it passes.',
+  'appeal.openInbox': 'Open inbox',
   'load.conflict': '{name} claimed it first: {day}, {chore}. Pick another day.',
   'load.riftPreview': '{title}, about {xp} XP',
   'load.riftPreviewSample': '{title}, about {xp} XP, sample',

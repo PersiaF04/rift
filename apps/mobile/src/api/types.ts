@@ -80,6 +80,11 @@ export type Household = { name: string; me: string; members: Member[]; chores: s
 export type ClaimResult = { status: 'claimed'; household: Household } | { status: 'conflict'; first: Claim; household: Household };
 
 export type AppealReceipt = { appealId: string; proofId: string };
+export type AppealStatus = 'open' | 'upheld' | 'overturned';
+export type AppealItem = {
+  appealId: string; proofId: string; riftTitle: string;
+  status: AppealStatus; reason?: string; xpAwarded?: number; updatedAt: string;
+};
 
 export type LinkedServiceStatus = 'disconnected' | 'connecting' | 'connected' | 'auth_failed' | 'revoked';
 export type LinkedService = { id: string; name: string; status: LinkedServiceStatus; handle?: string; note?: string };

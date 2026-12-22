@@ -30,7 +30,7 @@ const newKey = createKeyFactory(randomUUID);
 const awardedXp = (v: Verdict) => (v.status === 'approved' ? v.xpAwarded : 0);
 const claimFor = (v: Verdict, a: AccountSession | null, open: () => void) => (a && shouldPromptClaim(v, a) ? open : undefined);
 
-function VerdictBody({ data, view, color, onAppeal, onClaim }: { data: Verdict; view: AppealView | null; color: Record<ColorRole, string>; onAppeal: () => void; onClaim?: () => void }) {
+function VerdictBody({ data, view, color, onAppeal, onClaim, onOpenInbox }: { data: Verdict; view: AppealView | null; color: Record<ColorRole, string>; onAppeal: () => void; onClaim?: () => void; onOpenInbox?: () => void }) {
   const verdict = verdictView(data);
   const toneColor = { action: color.action, danger: color.danger, muted: color.textMuted }[verdict.tone];
   return (
@@ -60,6 +60,7 @@ function VerdictBody({ data, view, color, onAppeal, onClaim }: { data: Verdict; 
           {view.title ? <Text variant="label">{view.title}</Text> : null}
           {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
           {view.action ? <PrimaryButton label={view.action} disabled={view.busy} onPress={onAppeal} /> : null}
+          {onOpenInbox ? <GhostButton label={t('appeal.openInbox')} onPress={onOpenInbox} /> : null}
         </View>
       ) : null}
     </View>
@@ -76,7 +77,6 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
   const [account, setAccount] = useState<AccountSession | null>(null);
   const [appeal, setAppeal] = useState<Appeal | null>(null);
   const key = useRef<IdempotencyKey | null>(null);
-
   const load = useCallback(() => {
     let live = true;
     key.current = null;
@@ -114,7 +114,8 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
       <SystemPanel kicker={t('result.kicker')} accent={state.kind === 'ready'}>
         {state.kind === 'ready'
           ? <VerdictBody data={state.data} view={view} color={color} onAppeal={sendAppeal}
-              onClaim={claimFor(state.data, account, () => navigation.push('AccountClaim'))} />
+              onClaim={claimFor(state.data, account, () => navigation.push('AccountClaim'))}
+              onOpenInbox={appeal?.kind === 'open' ? () => navigation.push('Inbox') : undefined} />
           : <StateView state={state} copy={copyFor(nav.name)} onAction={load} />}
       </SystemPanel>
       {state.kind === 'ready' && screen.primary ? (

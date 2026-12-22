@@ -1,4 +1,4 @@
-import type { ApiError, ApiResult, AuthErrorKind, AuthResult, ClaimResult, Household, IdempotencyKey, LinkedService, PlayerProfile, ProofSubmission, Rift } from '../../api/types.ts';
+import type { ApiError, ApiResult, AppealItem, AuthErrorKind, AuthResult, ClaimResult, Household, IdempotencyKey, LinkedService, PlayerProfile, ProofSubmission, Rift } from '../../api/types.ts';
 import { buildAuditQueue } from '../../audit/sample.ts';
 import { firstClaim } from '../../house/rota.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
@@ -61,6 +61,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     offline: 'network', error: 'unavailable', cancelled: 'cancelled', account_exists: 'account_exists',
   };
   const appeals = new Map<string, string>(); // proof id → its open appeal
+  const raisedAppeals: AppealItem[] = [];
   const submitted = new Map<string, ProofSubmission>();
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
   const updateService = async (id: string, key: IdempotencyKey, patch: (s: LinkedService) => LinkedService): Promise<ApiResult<LinkedService>> => {
@@ -103,10 +104,15 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
       return { proofId, ...recordings.verdict };
     }),
     appeal: (proofId, key) => once(key, () => {
-      const appealId = appeals.get(proofId) ?? `appeal-${++sequence}`;
+      const existing = appeals.get(proofId);
+      if (existing) return { appealId: existing, proofId };
+      const appealId = `appeal-${++sequence}`;
       appeals.set(proofId, appealId);
+      const riftTitle = recordings.board.rifts[0]?.title ?? 'Proof';
+      raisedAppeals.unshift({ appealId, proofId, riftTitle, status: 'open', updatedAt: new Date().toISOString() });
       return { appealId, proofId };
     }),
+    getAppeals: () => reply(() => (scenario === 'empty' ? [] : [...raisedAppeals, ...recordings.appeals])),
     getStatus: () => reply(() => ({ ...recordings.status, trialEligible: trial.status === 'eligible', openTrial: trial.status === 'open' })),
     getRankTrial: () => reply(() => (scenario === 'empty' ? null : trial)),
     startRankTrial: (key) => once(key, () => (trial = { ...trial, status: 'open', expiresAt: trial.expiresAt ?? new Date(now().getTime() + 7 * DAY_MS).toISOString() })),

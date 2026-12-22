@@ -1,4 +1,4 @@
-import type { AccountSession, Echo, Household, InboxItem, KeeperSettings, Ledger, LinkedService, NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, QuestBoard, RankTrial, SocialBoard, Verdict } from '../../api/types.ts';
+import type { AccountSession, AppealItem, Echo, Household, InboxItem, KeeperSettings, Ledger, LinkedService, NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, QuestBoard, RankTrial, SocialBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
@@ -6,6 +6,7 @@ import type { ProofRedaction } from '../../audit/sample.ts';
 export type Recordings = { board: QuestBoard; household: Household; ledger: Ledger; paywall: PaywallOffer; profile: PlayerProfile; keeperSettings: KeeperSettings; status: PlayerStatus; trial: RankTrial; echoes: Echo[]; social: SocialBoard; account: AccountSession;
   verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
+  appeals: AppealItem[];
   redactions: ProofRedaction[]; inbox: InboxItem[]; notificationSettings: NotificationSettings; linkedServices: LinkedService[];
 };
 
@@ -34,6 +35,10 @@ export const recordings: Recordings = {
   account: { playerId: 'anon-replay', anonymous: true },
   verdict: { status: 'approved', xpAwarded: 40 },
   rejection: { status: 'rejected', reason: 'The after photo shows a different desk.', appealable: true },
+  appeals: [
+    { appealId: 'appeal-seed-1', proofId: 'proof-sink', riftTitle: 'Empty the sink', status: 'overturned', reason: 'Before and after match the same sink.', xpAwarded: 60, updatedAt: '2026-12-05T10:15:00Z' },
+    { appealId: 'appeal-seed-2', proofId: 'proof-floor', riftTitle: 'Clear the floor', status: 'upheld', reason: 'Floor still has clothes in the corner.', updatedAt: '2026-12-05T11:00:00Z' },
+  ],
   redactions: [
     { id: 'proof-r1', redactionVerdict: 'passed', ts: '2026-12-05T09:10:00Z', regions: [{ kind: 'face', x: 12, y: 40, width: 64, height: 64 }] },
     { id: 'proof-r2', redactionVerdict: 'passed', ts: '2026-12-05T09:20:00Z', regions: [{ kind: 'text', x: 200, y: 310, width: 120, height: 30 }, { kind: 'screen', x: 0, y: 0, width: 300, height: 180 }] },

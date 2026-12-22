@@ -85,6 +85,11 @@ test("a retried appeal with the same key returns the first receipt", async () =>
   assert.equal(verdict.status, "rejected");
   assert.equal(verdict.appealId, first.value.appealId, "reopening Result shows the open appeal");
   assert.equal((await provider.appeal("proof-replay", randomUUID())).value.appealId, first.value.appealId);
+  const appeals = (await provider.getAppeals()).value;
+  assert.equal(appeals[0].appealId, first.value.appealId);
+  assert.equal(appeals[0].status, "open");
+  assert.deepEqual((await replay("empty").getAppeals()).value, []);
+  assert.deepEqual(await replay("offline").getAppeals(), { ok: false, error: { kind: "offline" } });
 });
 test("claimSlot and swaps: conflicts, pending requests, recipient acceptance and idempotency", async () => {
   const provider = replay(), cKey = randomUUID(), sKey = randomUUID(), rKey = randomUUID();
