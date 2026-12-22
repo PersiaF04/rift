@@ -64,7 +64,7 @@ function WelcomeRankHero({ rank }: { rank: Rank }) {
   );
 }
 
-function StepVisual({ n }: { n?: number }) {
+function StepVisual({ n, progress }: { n?: number; progress: Animated.Value }) {
   if (n === 1) return (
     <>
       <WelcomeRankHero rank="E" />
@@ -74,7 +74,7 @@ function StepVisual({ n }: { n?: number }) {
       </View>
     </>
   );
-  if (n === 2) return <RankLadder current="E" />;
+  if (n === 2) return <RankLadder current="E" progress={progress} />;
   return <LensScene />;
 }
 
@@ -86,9 +86,19 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
   const { step, n, m, title, body, primary, next, secondary, skip: target } = welcomeContent(nav.name, nav.params?.page);
   const { state, retry } = useScreen(nav.name, nav.params?.state);
   const progress = useEntrance(state.kind === 'ready');
-  const { play } = useSfx();
+  const { play, preload, unlock } = useSfx();
   useLayoutEffect(() => navigation.setOptions({ headerShown: false }), [navigation]);
-  useEffect(() => { if (state.kind === 'ready') play('system-open'); }, [state.kind, n, play]);
+  // Only browsers need a tap before sound; on a phone the first window opens with its cue and haptic.
+  useEffect(() => {
+    if (state.kind !== 'ready') return;
+    let live = true;
+    void preload().then(() => {
+      if (!live) return;
+      if (Platform.OS !== 'web') unlock();
+      play('system-open');
+    });
+    return () => { live = false; };
+  }, [state.kind, n, play, preload, unlock]);
   const skip = () => navigation.push(target.name, target.params);
   const back = n && n > 1 && navigation.canGoBack() ? navigation.goBack : undefined;
   const padding = { paddingTop: space[3] + insets.top, paddingBottom: space[3] + insets.bottom, paddingLeft: space[3] + insets.left, paddingRight: space[3] + insets.right };
@@ -100,7 +110,7 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
             <>
               <TypedHeading text={title} progress={progress.heading} />
               {body ? <Animated.View style={{ opacity: progress.body }}><Text muted>{body}</Text></Animated.View> : null}
-              <Animated.View style={[styles.visual, { opacity: progress.visual }]}><StepVisual n={n} /></Animated.View>
+              <Animated.View style={[styles.visual, { opacity: progress.visual }]}><StepVisual n={n} progress={progress.visual} /></Animated.View>
               <Animated.View style={[styles.actions, { opacity: progress.actions }]}>
                 <PrimaryButton label={primary} disabled={!next}
                   onPress={() => next && navigation.push(next.name, scale ? { ...next.params, scale } : next.params)} />
