@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { colors, fontFamily, motion, placeholder, radius, rankColors, space, touchTarget, typeScale } from "../../apps/mobile/src/theme/tokens.ts";
+import { bodyFontSize, colors, fontFamily, fontFamilyFor, minFontSize, motion, placeholder, radius, rankColors, space, touchTarget, typeScale, typeStyle } from "../../apps/mobile/src/theme/tokens.ts";
 
 const luminance = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
@@ -44,9 +44,21 @@ test("spacing sits on the 4px grid and radii stay crisp (0–6px, no pills)", ()
   for (const value of Object.values(radius)) assert.ok(value >= 0 && value <= 6, `radius ${value}`);
 });
 
-test("at most 5 type sizes, 44pt touch target, and reduced-motion fallback", () => {
+test("at most 5 type sizes, 13px floor, 16px body, 44pt touch target, and reduced-motion fallback", () => {
   assert.ok(Object.keys(typeScale).length <= 5);
+  assert.equal(minFontSize, 13);
+  assert.equal(bodyFontSize, 16);
+  assert.equal(typeScale.body.fontSize, bodyFontSize);
   assert.ok(touchTarget >= 44);
-  for (const [role, t] of Object.entries(typeScale)) assert.ok(t.lineHeight >= t.fontSize, role);
+  for (const [role, t] of Object.entries(typeScale)) {
+    assert.ok(t.fontSize >= minFontSize, `${role} fontSize ${t.fontSize} < ${minFontSize}`);
+    assert.ok(t.lineHeight >= t.fontSize, role);
+  }
+  assert.equal(fontFamilyFor("display"), fontFamily.display);
+  assert.equal(fontFamilyFor("title"), fontFamily.display);
+  assert.equal(fontFamilyFor("body"), fontFamily.text);
+  assert.equal(fontFamilyFor("label"), fontFamily.text);
+  assert.equal(fontFamilyFor("caption"), fontFamily.text);
+  assert.equal(typeStyle("caption", 2).fontSize, 26);
   assert.deepEqual(motion.reduced, { duration: 0, travel: 0, scale: 1 });
 });
