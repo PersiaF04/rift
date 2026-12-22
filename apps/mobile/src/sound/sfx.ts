@@ -38,10 +38,11 @@ export function createSfxController(deps: SfxDeps) {
     for (const cue of SFX_CUES) loadCue(cue);
   }
 
-  function play(cue: SfxCue, opts?: { userGesture?: boolean }): boolean {
+  // `haptic: false` lets a caller that drives its own haptic pattern (signature moments) skip the tap haptic.
+  function play(cue: SfxCue, opts?: { userGesture?: boolean; haptic?: boolean }): boolean {
     if (opts?.userGesture) userActivated = true;
     if (!userActivated || muted) return false;
-    try { void deps.haptic?.(); } catch { /* haptics optional */ }
+    if (opts?.haptic !== false) { try { void deps.haptic?.(); } catch { /* haptics optional */ } }
     const p = players.get(cue);
     if (!p) return false;
     try { void p.seekTo?.(0); p.play(); return true; } catch { return false; }

@@ -9,7 +9,7 @@ import type { StateCopy } from '../states/screenState.ts';
 
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
-  | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
+  | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'RankTrial' | 'Tutorial'
   | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger';
 
 export type Route = {
@@ -52,9 +52,13 @@ export const routes: readonly Route[] = [
   { id: 'S10', name: 'Home', title: t('route.Home.title'), primary: { label: t('route.Home.primary'), next: 'RiftWindow' },
     copy: { empty: { title: t('route.Home.emptyTitle'), body: t('route.Home.emptyBody') }, loading: t('route.Home.loading'),
       offline: { title: t('route.default.offlineTitle'), body: t('route.Home.offlineBody') } } },
-  { id: 'S11', name: 'Status', title: t('route.Status.title'), primary: { label: t('route.Status.primary') },
+  { id: 'S11', name: 'Status', title: t('route.Status.title'), primary: { label: t('route.Status.primary'), next: 'RankTrial' },
     copy: { empty: { title: t('route.Status.emptyTitle'), body: t('route.Status.emptyBody') },
       loading: t('route.Status.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.Status.offlineBody') } } },
+  { id: 'S12', name: 'RankTrial', title: t('route.RankTrial.title'), primary: { label: t('route.RankTrial.primary'), next: 'Home' },
+    copy: { empty: { title: t('route.RankTrial.emptyTitle'), body: t('route.RankTrial.emptyBody') }, loading: t('route.RankTrial.loading'),
+      error: { title: t('route.RankTrial.errorTitle'), body: t('route.RankTrial.errorBody') },
+      offline: { title: t('route.RankTrial.offlineTitle'), body: t('route.RankTrial.offlineBody') } } },
   { id: 'S13', name: 'Household', title: t('route.Household.title'), primary: { label: t('route.Household.primary'), next: 'RotaWeek' },
     copy: { empty: { title: t('route.Household.emptyTitle'), body: t('route.Household.emptyBody') }, loading: t('route.Household.loading'),
       offline: { title: t('route.default.offlineTitle'), body: t('route.Household.offlineBody') } } },

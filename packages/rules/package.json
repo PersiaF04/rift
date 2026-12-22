@@ -6,6 +6,6 @@
   "main": "src/index.ts",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=**/rules/src/rank.ts --test-coverage-include=**/rules/src/xp.ts --test-coverage-include=**/rules/src/proof.ts --test-coverage-include=**/rules/src/echoes.ts --test-coverage-include=**/rules/src/suggestions.ts --test-coverage-include=**/rules/src/stats.ts --test-coverage-branches=100 --test-coverage-lines=100 \"../../test/rules/*.test.mjs\""
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=**/rules/src/rank.ts --test-coverage-include=**/rules/src/xp.ts --test-coverage-include=**/rules/src/proof.ts --test-coverage-include=**/rules/src/echoes.ts --test-coverage-include=**/rules/src/suggestions.ts --test-coverage-include=**/rules/src/stats.ts --test-coverage-include=**/rules/src/gate.ts --test-coverage-branches=100 --test-coverage-lines=100 \"../../test/rules/*.test.mjs\""
   }
 }
