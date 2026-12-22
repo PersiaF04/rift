@@ -45,6 +45,7 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   AccountClaim: ['save account', 'keep my progress'],
   ReportProblem: ['send report', 'submit report'],
   QuestLibrary: ['add to board', 'add this quest'],
+  QuestEditor: ['save', 'save my quest'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
@@ -65,7 +66,7 @@ const globalRules: readonly [RegExp, () => VoiceCommand][] = [
 ];
 
 export function normalizeUtterance(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').trim().replace(/\s+/g, ' ');
+  return text.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9\s]+/g, ' ').trim().replace(/\s+/g, ' ');
 }
 
 function activePrimary(current: RouteName, ctx?: VoiceContext) {
@@ -112,12 +113,12 @@ export type CommandMatch =
   | { kind: 'ambiguous'; transcript: string }
   | { kind: 'unmatched'; transcript: string };
 
-const normalize = (s: string) => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+const normalize = normalizeUtterance;
 
 const PAUSE_TRIGGERS = ['stop listening', 'pause voice', 'stop voice', 'mute voice'];
 const READ_RESULT_TRIGGERS = ['read result', 'whats the verdict', 'hear result', 'read verdict'];
 const APPEAL_TRIGGERS = ['appeal', 'appeal this result', 'appeal rejection'];
-const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck', 'Paywall', 'ReportProblem']);
+export const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck', 'Paywall', 'ReportProblem']);
 
 const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Welcome: ['start', 'begin'],
@@ -152,6 +153,7 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   AccountClaim: ['save account', 'keep my progress', 'save with passkey'],
   ReportProblem: ['send report', 'submit report'],
   QuestLibrary: ['add quest', 'add this quest'],
+  QuestEditor: ['save quest', 'save my quest'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {

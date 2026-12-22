@@ -39,3 +39,35 @@ test('applyTrialPass promotes only by one rank step and preserves XP', () => {
   assert.deepEqual(applyTrialPass({ rank: 'D', totalXp: 1500 }, 'E'), { rank: 'D', totalXp: 1500 });
   assert.deepEqual(applyTrialPass({ rank: 'S', totalXp: 30000 }, 'S'), { rank: 'S', totalXp: 30000 });
 });
+
+test('window and cooldown constants match the fixture and spec example (72h expiry -> retry at 96h)', async () => {
+  const { TRIAL_WINDOW_MS, TRIAL_COOLDOWN_MS, retryAllowedAt, trialEligibility } = await import('../../packages/rules/src/index.ts');
+  const { readFileSync } = await import('node:fs');
+  const fx = JSON.parse(readFileSync(new URL('../../packages/rules/fixtures/progression.json', import.meta.url), 'utf8'));
+  const flat = JSON.stringify(fx);
+  assert.ok(flat.includes('"windowHours":72') || flat.includes('"windowHours": 72'));
+  assert.equal(TRIAL_WINDOW_MS, 72 * 3600_000);
+  assert.equal(TRIAL_COOLDOWN_MS, 24 * 3600_000);
+  const expiredAt = TRIAL_WINDOW_MS;
+  const until = retryAllowedAt(expiredAt);
+  assert.equal(until, 96 * 3600_000);
+  const base = { rank: 'E', totalXp: 509, openTrial: false, cooldownUntil: until };
+  assert.deepEqual(trialEligibility({ ...base, now: until - 1 }), { eligible: false, reason: 'cooldown' });
+  assert.deepEqual(trialEligibility({ ...base, now: until }), { eligible: true, reason: 'eligible' });
+  // cooldown ranks below threshold/open-trial reasons
+  assert.equal(trialEligibility({ ...base, totalXp: 499, now: 0 }).reason, 'below_threshold');
+  assert.equal(trialEligibility({ ...base, openTrial: true, now: 0 }).reason, 'open_trial');
+  // omitted cooldown stays backward compatible
+  assert.equal(trialEligibility({ rank: 'E', totalXp: 509, openTrial: false }).reason, 'eligible');
+});
+
+test('matchTrialTask picks the lowest-position pending match and ignores approved', async () => {
+  const { matchTrialTask } = await import('../../packages/rules/src/index.ts');
+  const tasks = [
+    { id: 'a', taskType: 'chore', effort: 2, status: 'approved' },
+    { id: 'b', taskType: 'chore', effort: 2, status: 'pending' },
+    { id: 'c', taskType: 'chore', effort: 2, status: 'pending' },
+  ];
+  assert.equal(matchTrialTask(tasks, { taskType: 'chore', effort: 2 }).id, 'b');
+  assert.equal(matchTrialTask(tasks, { taskType: 'chore', effort: 3 }), null);
+});

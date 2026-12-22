@@ -13,6 +13,7 @@ Tests run deterministically against `ReplayProvider` with injected speech ports 
 | Live captions when muted | Muted `createCaptionedSpeechOut` + `VoiceBar` live region | Pass | Every spoken Keeper line is emitted to on-screen captions (`accessibilityLiveRegion="polite"`), even when audio is muted. |
 | Empty board, offline, mic denied | Replay `empty` / `offline` / `{ ok: false, error: 'denied' }` | Pass | Reaches designed `empty`, `offline`, and `error` states with plain tap-fallback captions; no silent hang. |
 | Idempotent retry | Repeated `acceptActive()` on same Rift | Pass | Reuses the same client-generated v4 UUID idempotency key. |
+| Noisy / mid-confidence / irreversible commands | `routeVoice` in `test/mobile/voice-route.test.mjs` | Pass (pure function) | Confidence under 0.7 never acts; 0.7–0.85 and appeal, Seal, claim, spot-check, paywall and report always ask; only a clear "yes" confirms, a timeout declines. Not yet wired into `VoiceBar` or the session (follow-up PRs: native speech adapter, per-screen mounting). |
 
 ## Accessibility & layout checks
 
