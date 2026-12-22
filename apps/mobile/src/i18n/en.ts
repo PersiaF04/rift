@@ -145,6 +145,7 @@ export const en = {
   'gallery.primitives': 'Manhwa System primitives', 'gallery.systemKicker': 'system', 'gallery.questPanel': 'Quest panel', 'gallery.acceptRift': 'Accept Rift', 'gallery.later': 'Later', 'gallery.alertBody': 'Proof seals +40 XP.',
   'friends.weeklyDuels': 'Weekly duels', 'friends.noDuels': 'No active duels this week.', 'friends.selectedSuffix': ' — selected',
   'common.close': 'Close', 'common.dismiss': 'Dismiss', 'common.to': 'to',
+  'header.back': 'Back', 'header.backSymbol': '←',
   'moment.proofSealed': '[ PROOF SEALED ]',
   'home.kicker': 'S10 // SYSTEM',
   'lens.kicker': 'S3 // THE LENS', 'lens.browseCatalogue': 'Browse quest catalogue', 'lens.riftSeam': '[ RIFT SEAM ]',
