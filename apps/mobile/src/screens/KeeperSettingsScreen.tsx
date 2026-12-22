@@ -7,6 +7,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { KeeperSettingsInput, KeeperTone } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import { formatHour, keyValueSettingsStorage, saveKeeperSettings, stepHour, syncKeeperSettings, toneCopy, validateQuietHours } from '../keeper/settings.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
@@ -38,7 +39,7 @@ export function KeeperSettingsScreen({ route: nav }: NativeStackScreenProps<Para
     const res = await syncKeeperSettings(provider, storage);
     if (!res.ok) return setState(res.error.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: true });
     setDraft({ tone: res.settings.tone, quietHours: res.settings.quietHours });
-    setNote(res.synced ? '' : 'Saved on this phone. Will sync when online.');
+    setNote(res.synced ? '' : t('keeper.savedLocal'));
     setState({ kind: 'ready', data: res.settings });
   }, []);
   useEffect(() => { if (!preview) void load(); }, [load, preview]);
@@ -50,30 +51,30 @@ export function KeeperSettingsScreen({ route: nav }: NativeStackScreenProps<Para
     setSaving(true);
     const res = await saveKeeperSettings(draft, provider, storage, newKey());
     setSaving(false);
-    setNote(!res.ok ? (res.error.kind === 'invalid' ? res.error.message : "That didn't save.") : res.synced ? 'Saved and synced.' : 'Saved on this phone. Will sync when online.');
+    setNote(!res.ok ? (res.error.kind === 'invalid' ? res.error.message : t('keeper.saveFailed')) : t(res.synced ? 'keeper.savedSynced' : 'keeper.savedLocal'));
   };
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {active.kind !== 'ready' ? <StateView state={active} copy={copyFor('KeeperSettings')} onAction={load} /> : draft ? (
         <>
-          <Text variant="label">Keeper tone</Text>
-          <View style={styles.row}>{tones.map((t) => <Button key={t} variant="secondary" label={draft.tone === t ? `${toneCopy[t].label} (selected)` : toneCopy[t].label} onPress={() => setDraft({ ...draft, tone: t })} />)}</View>
+          <Text variant="label">{t('keeper.tone')}</Text>
+          <View style={styles.row}>{tones.map((tone) => <Button key={tone} variant="secondary" label={draft.tone === tone ? t('keeper.selected', { label: toneCopy[tone].label }) : toneCopy[tone].label} onPress={() => setDraft({ ...draft, tone })} />)}</View>
           <Text variant="caption" muted>{toneCopy[draft.tone].sample}</Text>
           <SwitchRow
-            label="Quiet hours"
-            note={draft.quietHours.enabled ? `Silent ${formatHour(draft.quietHours.startHour)} to ${formatHour(draft.quietHours.endHour)}` : 'Off'}
+            label={t('keeper.quietHours')}
+            note={draft.quietHours.enabled ? t('keeper.silent', { start: formatHour(draft.quietHours.startHour), end: formatHour(draft.quietHours.endHour) }) : t('keeper.off')}
             value={draft.quietHours.enabled}
             onValueChange={(enabled) => setQuiet({ enabled })}
           />
           {draft.quietHours.enabled ? (['startHour', 'endHour'] as const).map((f) => (
             <View key={f} style={styles.row}>
-              <Text variant="body" style={styles.flex}>{f === 'startHour' ? 'Start' : 'End'}: {formatHour(draft.quietHours[f])}</Text>
-              <Button variant="secondary" label={f === 'startHour' ? 'Earlier start' : 'Earlier end'} onPress={() => setQuiet({ [f]: stepHour(draft.quietHours[f], -1) })} />
-              <Button variant="secondary" label={f === 'startHour' ? 'Later start' : 'Later end'} onPress={() => setQuiet({ [f]: stepHour(draft.quietHours[f], 1) })} />
+              <Text variant="body" style={styles.flex}>{t(f === 'startHour' ? 'keeper.start' : 'keeper.end', { hour: formatHour(draft.quietHours[f]) })}</Text>
+              <Button variant="secondary" label={t(f === 'startHour' ? 'keeper.earlierStart' : 'keeper.earlierEnd')} onPress={() => setQuiet({ [f]: stepHour(draft.quietHours[f], -1) })} />
+              <Button variant="secondary" label={t(f === 'startHour' ? 'keeper.laterStart' : 'keeper.laterEnd')} onPress={() => setQuiet({ [f]: stepHour(draft.quietHours[f], 1) })} />
             </View>
           )) : null}
           {invalid || note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{invalid ?? note}</Text> : null}
-          <Button label={saving ? 'Saving' : 'Save'} disabled={saving || !!invalid} onPress={save} />
+          <Button label={saving ? t('keeper.saving') : t('route.KeeperSettings.primary')} disabled={saving || !!invalid} onPress={save} />
         </>
       ) : null}
     </ScrollView>
