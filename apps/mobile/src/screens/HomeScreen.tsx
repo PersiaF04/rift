@@ -47,7 +47,7 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
           </>
         ) : <StateView state={state} copy={copyFor('Home')} onAction={retry} />}
       </SystemPanel>
-      {loaded ? <Button variant="secondary" label="Quest library" onPress={() => navigation.push('QuestLibrary')} /> : null}
+      {loaded ? <Button variant="secondary" label={t('route.QuestLibrary.title')} onPress={() => navigation.push('QuestLibrary')} /> : null}
       {loaded ? <PrimaryButton label={t('route.Home.primary')} onPress={openTop} /> : null}
       {loaded ? <VoiceBar route="Home" onPrimary={openTop} /> : null}
     </ScrollView>

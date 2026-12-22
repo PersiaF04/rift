@@ -84,8 +84,8 @@ export const routes: readonly Route[] = [
       offline: { title: t('route.default.offlineTitle'), body: t('route.Privacy.offlineBody') } } },
   { id: 'S23', name: 'KeeperSettings', title: t('route.KeeperSettings.title'), primary: { label: t('route.KeeperSettings.primary') },
     copy: { loading: t('route.KeeperSettings.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.KeeperSettings.offlineBody') } } },
-  { id: 'S26', name: 'QuestLibrary', title: 'Quest library', primary: { label: 'Add quest', next: 'Home' },
-    copy: { loading: 'Loading quests', offline: { title: t('route.default.offlineTitle'), body: 'Showing the quest library saved on this phone.' } } },
+  { id: 'S26', name: 'QuestLibrary', title: t('route.QuestLibrary.title'), primary: { label: t('route.QuestLibrary.primary'), next: 'Home' },
+    copy: { loading: t('route.QuestLibrary.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.QuestLibrary.offlineBody') } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
