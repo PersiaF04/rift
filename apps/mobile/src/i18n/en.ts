@@ -197,6 +197,7 @@ export const en = {
   'spotCheck.heading': 'Housemate proofs', 'spotCheck.back': 'Back to house',
   'stub.household': 'HOUSEHOLD', 'stub.roster': 'ROSTER', 'stub.rotaConflict': 'ROTA CONFLICT',
   'gallery.signatureMoments': 'Signature moments (follows the OS reduced-motion setting)',
+  'cameraPriming.noCamera': 'Play without the camera', 'proof.noCameraTitle': 'Confirm without the camera',
   'invite.heading': 'Share or enter a code', 'invite.expired': 'This invite has expired.', 'invite.createNew': 'Create new invite',
   'invite.enterHint': 'Enter an invite code or link from a housemate to join.', 'invite.inputLabel': 'Invite code or link', 'invite.join': 'Join house',
   'paywall.stayFree': 'Stay on Free',
