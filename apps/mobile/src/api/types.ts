@@ -80,6 +80,8 @@ export type HouseChatLinkInput = { channel: HouseChatChannel; chatId: string; is
 export type Household = { name: string; me: string; members: Member[]; chores: string[]; claims: Claim[];
   swaps?: SwapRequest[]; invite: { code: string; expiresAt: string; expired: boolean }; spotChecks: SpotCheck[]; chatOptIn: boolean;
   chatLink?: HouseChatLinkInfo | null };
+// What the house lead sends to set a house up; the server builds the rota and invite.
+export type HouseholdDraft = { name: string; members: string[]; chores: { name: string; effort: 1 | 2 | 3 }[] };
 export type ClaimResult = { status: 'claimed'; household: Household } | { status: 'conflict'; first: Claim; household: Household };
 
 export type AppealReceipt = { appealId: string; proofId: string };

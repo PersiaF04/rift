@@ -1,7 +1,7 @@
 import type {
   AccountSession, ActiveRift, ApiResult, AppealItem, AppealReceipt, AuthRequest, AuthResult, ClaimResult, Duel, Echo, HouseChatLinkInput, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare, LinkedService,
   NewQuest, NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, ProblemReportReceipt, ProblemReportSubmission, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
-  QuestBoard, RankTrial, Rift, SocialBoard, Verdict, Household,
+  QuestBoard, RankTrial, Rift, SocialBoard, Verdict, Household, HouseholdDraft,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
 import type { DataExportReceipt, DeleteReceipt, PrivacySummary } from '../privacy/data.ts';
@@ -33,6 +33,7 @@ export interface RiftProvider {
   getLinkedServices(): Promise<ApiResult<LinkedService[]>>;
   connectService(serviceId: string, key: IdempotencyKey): Promise<ApiResult<LinkedService>>;
   disconnectService(serviceId: string, key: IdempotencyKey): Promise<ApiResult<LinkedService>>;
+  createHousehold(input: HouseholdDraft, key: IdempotencyKey): Promise<ApiResult<Household>>;
   joinHousehold(code: string, key: IdempotencyKey): Promise<ApiResult<Household>>;
   rotateInvite(key: IdempotencyKey): Promise<ApiResult<Household>>;
   linkHouseChat(input: HouseChatLinkInput, key: IdempotencyKey): Promise<ApiResult<Household>>;
