@@ -189,6 +189,7 @@ export const en = {
   'cameraPriming.noCamera': 'Play without the camera', 'proof.noCameraTitle': 'Confirm without the camera',
   'invite.heading': 'Share or enter a code', 'invite.expired': 'This invite has expired.', 'invite.createNew': 'Create new invite',
   'invite.enterHint': 'Enter an invite code or link from a housemate to join.', 'invite.inputLabel': 'Invite code or link', 'invite.join': 'Join house',
+  'paywall.stayFree': 'Stay on Free',
 } as const satisfies Record<string, string | PluralForms>;
 
 export type MessageKey = keyof typeof en;

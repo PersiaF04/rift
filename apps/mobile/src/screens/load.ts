@@ -5,6 +5,7 @@ import { formatDate, formatPercent, formatWeekday, t } from '../i18n/index.ts';
 import { boardRifts, proofLabel, selectRift } from '../lens/cameraPermission.ts';
 import type { Params } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
+import { paywallLines } from '../paywall/paywall.ts';
 import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import { gate } from '../lens/gates.ts';
 import { dataSummaryLines } from '../privacy/data.ts';
@@ -111,6 +112,7 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
   NotificationSettings: async (p) => map(await p.getNotificationSettings(), (s) => ({
     lines: [s.quietHours.enabled ? `Quiet hours ${s.quietHours.startHour}:00–${s.quietHours.endHour}:00` : 'Quiet hours off', `Weekly cap ${s.weeklyCap}`],
   })),
+  Paywall: async (p) => map(await p.getPaywallOffer(), (offer) => ({ lines: paywallLines(offer) })),
 };
 
 export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {

@@ -1,9 +1,9 @@
-import type { AccountSession, Household, InboxItem, KeeperSettings, Ledger, NotificationSettings, PlayerProfile, PlayerStatus, QuestBoard, RankTrial, SocialBoard, Verdict } from '../../api/types.ts';
+import type { AccountSession, Household, InboxItem, KeeperSettings, Ledger, NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, QuestBoard, RankTrial, SocialBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
 // (BRIEF.md: sample data instead of blank states) until seeds and fixtures land (Claude's lane).
-export type Recordings = { board: QuestBoard; household: Household; ledger: Ledger; profile: PlayerProfile; keeperSettings: KeeperSettings; status: PlayerStatus; trial: RankTrial; social: SocialBoard; account: AccountSession;
+export type Recordings = { board: QuestBoard; household: Household; ledger: Ledger; paywall: PaywallOffer; profile: PlayerProfile; keeperSettings: KeeperSettings; status: PlayerStatus; trial: RankTrial; social: SocialBoard; account: AccountSession;
   verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
   redactions: ProofRedaction[]; inbox: InboxItem[]; notificationSettings: NotificationSettings;
@@ -57,6 +57,9 @@ export const recordings: Recordings = {
       { id: 'p3', kind: 'rank_up', title: 'Rank D reached', narration: 'Three verified clears sealed the trial.', impact: 'RANK UP — D', redactedRef: 'redacted:proof-r4' },
     ],
   },
+  paywall: { planName: 'RIFT Plus', priceDisplay: '£4.99', period: 'month', trialDays: 7,
+    freeFeatures: ['Solo play', 'One household', 'Core quests'],
+    paidFeatures: ['Weekly Ledger webtoon', 'Unlimited households', 'Rank Trials history', 'Advanced stats'] },
   social: {
     inviteHandle: '@persia', resetsAt: '2026-12-07T00:00:00Z',
     friends: [{ id: 'm-sam', handle: '@sam', name: 'Sam', rank: 'D', weeklyXp: 180 }, { id: 'm-ali', handle: '@ali', name: 'Ali', rank: 'E', weeklyXp: 140 }, { id: 'm-jo', handle: '@jo', name: 'Jo', rank: 'E', weeklyXp: 95 }],

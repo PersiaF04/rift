@@ -13,7 +13,7 @@ import { parseTutorialReward, proofMethodKey } from '../flow/tutorialCard.ts';
 import { t } from '../i18n/index.ts';
 import type { Frame } from '../lens/redact.ts';
 import { nativeMomentHaptics } from '../moments/nativeFeedback.ts';
-import type { ParamList } from '../navigation/linking.ts';
+import { opener, type ParamList } from '../navigation/linking.ts';
 import { copyFor } from '../navigation/routes.ts';
 import { lens, provider } from '../providers/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
@@ -108,7 +108,7 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
 
   const step = tutorial[index], next = nextTutorialStep(index);
   const advance = async () => {
-    if (next === undefined) return navigation.replace(tutorialComplete.name, tutorialComplete.params);
+    if (next === undefined) return opener(navigation).replace(tutorialComplete.name, tutorialComplete.params);
     if (index !== 0 && index !== 2) { setNote(undefined); return setIndex(next); }
     setBusy(true);
     const res = index === 0

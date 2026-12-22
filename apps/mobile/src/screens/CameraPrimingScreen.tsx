@@ -5,7 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { t } from '../i18n/index.ts';
 import { grantedTarget, noCameraTarget, parsePermission, primingView, requestCamera, type CameraPermissionResult, type PrimingAction } from '../lens/cameraPermission.ts';
-import type { ParamList } from '../navigation/linking.ts';
+import { opener, type ParamList } from '../navigation/linking.ts';
 import { onboardingStep } from '../navigation/onboarding.ts';
 import { copyFor } from '../navigation/routes.ts';
 import { cameraPermission } from '../providers/index.ts';
@@ -32,14 +32,14 @@ export function CameraPrimingScreen({ navigation, route: nav }: Props) {
     cameraPermission.check().then((r) => live && r.status !== 'granted' && setPerm(r)).catch(() => {});
     return () => { live = false; };
   }, [preview]);
-  const goNoCamera = () => navigation.push(noCameraTarget.name, noCameraTarget.params);
+  const goNoCamera = () => opener(navigation).push(noCameraTarget.name, noCameraTarget.params);
   const run = async (action: PrimingAction) => {
     if (action === 'noCamera') return goNoCamera();
     if (action === 'settings') return void cameraPermission.openSettings().catch(() => {});
     setBusy(true);
     const next = await requestCamera(cameraPermission);
     setBusy(false);
-    if (next.status === 'granted') navigation.push(grantedTarget.name, grantedTarget.params);
+    if (next.status === 'granted') opener(navigation).push(grantedTarget.name, grantedTarget.params);
     else setPerm(next);
   };
   const view = primingView(perm);
