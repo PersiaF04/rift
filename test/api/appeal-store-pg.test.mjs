@@ -8,7 +8,7 @@ import { APPEAL_DECIDE_ISOLATION, createPgAppealStore } from '../../services/api
 import { raiseAppeal, queueAppeals, decideAppeal, explainAppeal } from '../../services/api/src/modules/proof/index.ts';
 import { DB_URL, skip } from './helper.mjs';
 
-const SQL = readFileSync(new URL('../../services/api/db/appeals.sql', import.meta.url), 'utf8');
+const SQL = ['appeals.sql', 'xp.sql'].map((f) => readFileSync(new URL(`../../services/api/db/${f}`, import.meta.url), 'utf8')).join('\n');
 const proof = (over = {}) => ({ proofId: 'pf-1', playerId: 'p1', status: 'rejected', taskType: 'chore', effort: 2, householdId: 'h1', ...over });
 
 async function withStore(fn) {
