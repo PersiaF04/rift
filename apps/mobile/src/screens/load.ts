@@ -13,7 +13,9 @@ import { judgingLoading, resultProofId, verdictLines } from '../result/verdict.t
 import { boardLines, duelLine } from '../social/social.ts';
 import type { ScreenState } from '../states/screenState.ts';
 
-export type Loaded = { lines: string[]; surface?: Surface; rifts?: Rift[] };
+export type HomeRiftItem = { id: string; title: string; xpLabel: string; sample: boolean; isTop: boolean };
+export type HouseholdSummary = { name: string; memberCount: number; roster: string; conflict?: string };
+export type Loaded = { lines: string[]; surface?: Surface; rifts?: Rift[]; home?: HomeRiftItem[]; household?: HouseholdSummary };
 type Loader = (p: RiftProvider, lens: LensDevice, riftId?: string) => Promise<ApiResult<Loaded | null>>;
 
 const house = async (p: RiftProvider, f: (h: Household) => Loaded | null) => map(await p.getHousehold(), (h) => (h ? f(h) : null));
@@ -52,7 +54,11 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
       mode === 'ar' ? t('load.lensAr') : t('load.lensFlat', { reasons: reasons.join(', ') })] } : null };
   },
   Home: async (p) => map(await p.getQuestBoard(), (b) =>
-    b.rifts.length ? { lines: b.rifts.map(riftLine), rifts: b.rifts } : null),
+    b.rifts.length ? {
+      lines: b.rifts.map(riftLine),
+      rifts: b.rifts,
+      home: b.rifts.map((r, i) => ({ id: r.id, title: r.title, xpLabel: t('load.aboutXp', { xp: r.xpPreview }), sample: r.sample, isTop: i === 0 })),
+    } : null),
   RiftWindow: async (p, _lens, riftId) => {
     if (!riftId) return map(await p.getQuestBoard(), (b) => (b.rifts[0] ? riftWindow(b.rifts[0]) : null));
     const sample = sampleRifts.find((r) => r.id === riftId);
@@ -65,8 +71,15 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     lines: [t('load.rank', { rank: s.rank }), t('load.xpProgress', { xp: s.xp, remaining: s.xpToNextRank }),
       ...Object.entries(s.stats).map(([k, v]) => t('load.stat', { name: `${k[0].toUpperCase()}${k.slice(1)}`, value: v }))],
   }),
-  Household: (p) => house(p, (h) => h.members.length < 2 ? null : {
-    lines: [h.name, h.members.map((m) => (m.id === h.me ? t('load.memberYou', { name: m.name }) : m.name)).join(', '), ...conflictLine(h)] }),
+  Household: (p) => house(p, (h) => {
+    if (h.members.length < 2) return null;
+    const roster = h.members.map((m) => (m.id === h.me ? t('load.memberYou', { name: m.name }) : m.name)).join(', ');
+    const conflict = conflictLine(h)[0];
+    return {
+      lines: [h.name, roster, ...(conflict ? [conflict] : [])],
+      household: { name: h.name, memberCount: h.members.length, roster, conflict },
+    };
+  }),
   RotaWeek: (p) => house(p, (h) => {
     const week = rotaWeek(h.members, h.chores, h.claims);
     return week.length ? { lines: [...week.map((s) => t('load.rotaSlot', { day: formatWeekday(s.day), chore: s.chore, member: s.member.name })), ...conflictLine(h)] } : null;

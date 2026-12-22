@@ -29,6 +29,7 @@ export interface RiftProvider {
   rotateInvite(key: IdempotencyKey): Promise<ApiResult<Household>>;
   linkHouseChat(input: HouseChatLinkInput, key: IdempotencyKey): Promise<ApiResult<Household>>;
   unlinkHouseChat(key: IdempotencyKey): Promise<ApiResult<Household>>;
+  reviewSpotCheck(proofId: string, decision: 'confirm' | 'question', key: IdempotencyKey): Promise<ApiResult<Household>>;
   getLedger(): Promise<ApiResult<Ledger | null>>;
   shareLedger(ledgerId: string, key: IdempotencyKey): Promise<ApiResult<LedgerShare>>;
   getProfile(): Promise<ApiResult<PlayerProfile | null>>;

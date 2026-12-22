@@ -7,6 +7,7 @@ import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { Household, IdempotencyKey } from '../api/types.ts';
 import { inviteView, joinOutcome, rotateOutcome, type InviteQr } from '../house/inviteView.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -24,8 +25,8 @@ const CELL = 6;
 function QrCard({ qr, busy, onRotate, card }: { qr: InviteQr; busy: boolean; onRotate: () => void; card: object[] }) {
   if (qr.expired) return (
     <View style={card}>
-      <Text variant="body">This invite has expired.</Text>
-      <Button label="Create new invite" variant="secondary" disabled={busy} onPress={onRotate} />
+      <Text variant="body">{t('invite.expired')}</Text>
+      <Button label={t('invite.createNew')} variant="secondary" disabled={busy} onPress={onRotate} />
     </View>
   );
   return (
@@ -80,7 +81,7 @@ export function InviteScreen({ navigation, route }: NativeStackScreenProps<Param
     return <StateView state={view.state} copy={copyFor('Invite')} onAction={() => setAttempt((n) => n + 1)} />;
   }
 
-  const run = async (fn: () => Promise<void>) => {
+  const run = async (fn: () => unknown) => {
     if (busy) return;
     setBusy(true); setStatus(undefined);
     try { await fn(); } finally { setBusy(false); }
@@ -102,13 +103,13 @@ export function InviteScreen({ navigation, route }: NativeStackScreenProps<Param
   const card = [styles.qrCard, { backgroundColor: color.surface, borderColor: color.border }];
   return (
     <ScrollView contentContainerStyle={[styles.root, { backgroundColor: color.ground }]}>
-      <Text variant="title" accessibilityRole="header">Share or enter a code</Text>
-      {view.qr ? <QrCard qr={view.qr} busy={busy} onRotate={rotate} card={card} /> : <Text variant="body" muted>Enter an invite code or link from a housemate to join.</Text>}
-      <TextInput value={input} onChangeText={(t) => { setInput(t); joinKey.current = null; }} placeholder={view.qr?.code ?? 'FLAT3-7Q2K'}
-        placeholderTextColor={color.textMuted} autoCapitalize="characters" accessibilityLabel="Invite code or link"
+      <Text variant="title" accessibilityRole="header">{t('invite.heading')}</Text>
+      {view.qr ? <QrCard qr={view.qr} busy={busy} onRotate={rotate} card={card} /> : <Text variant="body" muted>{t('invite.enterHint')}</Text>}
+      <TextInput value={input} onChangeText={(v) => { setInput(v); joinKey.current = null; }} placeholder={view.qr?.code ?? 'FLAT3-7Q2K'}
+        placeholderTextColor={color.textMuted} autoCapitalize="characters" accessibilityLabel={t('invite.inputLabel')}
         style={[styles.input, { color: color.text, backgroundColor: color.surface, borderColor: color.border }]} />
       {status ? <Text variant="body" accessibilityLiveRegion="polite">{status}</Text> : null}
-      <Button label="Join house" disabled={busy} onPress={join} />
+      <Button label={t('invite.join')} disabled={busy} onPress={join} />
     </ScrollView>
   );
 }
