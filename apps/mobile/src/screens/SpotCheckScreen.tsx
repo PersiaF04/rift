@@ -65,7 +65,7 @@ export function SpotCheckScreen({ navigation, route }: NativeStackScreenProps<Pa
 
   return (
     <ScrollView contentContainerStyle={[styles.root, { backgroundColor: color.ground }]}>
-      <Text variant="title" accessibilityRole="header">{t('spotCheck.proofs')}</Text>
+      <Text variant="title" accessibilityRole="header">{t('spotCheck.heading')}</Text>
       {state.data.spotChecks.map((item) => (
         <View key={item.proofId} style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}>
           <Text variant="body">{`${item.chore} by ${item.by}`}</Text>
@@ -79,7 +79,7 @@ export function SpotCheckScreen({ navigation, route }: NativeStackScreenProps<Pa
       {nextOpen ? (
         <Button label={`Confirm ${nextOpen.chore}`} disabled={busy} onPress={() => decide(nextOpen, 'confirm')} />
       ) : (
-        <Button label={t('spotCheck.backToHouse')} onPress={() => navigation.navigate('Household')} />
+        <Button label={t('spotCheck.back')} onPress={() => navigation.navigate('Household')} />
       )}
     </ScrollView>
   );

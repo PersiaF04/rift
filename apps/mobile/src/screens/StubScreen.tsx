@@ -19,10 +19,9 @@ import type { Loaded } from './load.ts';
 import { useScreen } from './useScreen.ts';
 
 type Props = NativeStackScreenProps<ParamList, RouteName> & { children?: ReactNode };
+type ColorMap = Record<ColorRole, string>;
 
-type Palette = Record<ColorRole, string>;
-
-function HomeContent({ items, color }: { items: NonNullable<Loaded['home']>; color: Palette }) {
+function HomeContent({ items, color }: { items: NonNullable<Loaded['home']>; color: ColorMap }) {
   return (
     <View style={styles.stack}>
       {items.map((item) => item.isTop ? (
@@ -39,24 +38,24 @@ function HomeContent({ items, color }: { items: NonNullable<Loaded['home']>; col
   );
 }
 
-function HouseholdContent({ h, color }: { h: NonNullable<Loaded['household']>; color: Palette }) {
+function HouseholdContent({ h, color }: { h: NonNullable<Loaded['household']>; color: ColorMap }) {
   return (
     <View style={styles.stack}>
       <View style={styles.section}>
-        <Text variant="caption" muted>{t('household.kicker')}</Text>
+        <Text variant="caption" muted>{t('stub.household')}</Text>
         <View style={styles.row}><Text variant="title" style={styles.flex}>{h.name}</Text><Text variant="caption" muted style={styles.num}>{`${h.memberCount} members`}</Text></View>
       </View>
-      <View style={[styles.section, styles.divider, { borderTopColor: color.border }]}><Text variant="caption" muted>{t('household.roster')}</Text><Text variant="body">{h.roster}</Text></View>
+      <View style={[styles.section, styles.divider, { borderTopColor: color.border }]}><Text variant="caption" muted>{t('stub.roster')}</Text><Text variant="body">{h.roster}</Text></View>
       {h.conflict ? (
         <View accessible accessibilityRole="alert" style={[styles.accentBlock, { borderLeftColor: color.danger }]}>
-          <Text variant="caption" style={{ color: color.danger }}>{t('household.rotaConflict')}</Text><Text variant="label">{h.conflict}</Text>
+          <Text variant="caption" style={{ color: color.danger }}>{t('stub.rotaConflict')}</Text><Text variant="label">{h.conflict}</Text>
         </View>
       ) : null}
     </View>
   );
 }
 
-function renderContent(name: RouteName, data: Loaded, color: Palette) {
+function renderContent(name: RouteName, data: Loaded, color: ColorMap) {
   if (name === 'Home' && data.home?.length) return <HomeContent items={data.home} color={color} />;
   if (name === 'Household' && data.household) return <HouseholdContent h={data.household} color={color} />;
   const { lines } = data;
