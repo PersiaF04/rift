@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -82,15 +82,13 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
   const { step, n, m, title, body, primary, next, secondary, skip: target } = welcomeContent(nav.name, nav.params?.page);
   const { state, retry } = useScreen(nav.name, nav.params?.state);
   const { play } = useSfx();
-  useLayoutEffect(() => navigation.setOptions({ headerShown: false }), [navigation]);
   useEffect(() => { if (state.kind === 'ready') play('system-open'); }, [state.kind, n, play]);
   const skip = () => navigation.push(target.name, target.params);
-  const back = n && n > 1 && navigation.canGoBack() ? () => navigation.goBack() : undefined;
-  const padding = { paddingTop: space[3] + insets.top, paddingBottom: space[3] + insets.bottom, paddingLeft: space[3] + insets.left, paddingRight: space[3] + insets.right };
+  const padding = { paddingTop: space[3], paddingBottom: space[3] + insets.bottom, paddingLeft: space[3] + insets.left, paddingRight: space[3] + insets.right };
   return (
     <ThemeOverride value={{ textScale: scale ?? textScale }}>
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={[styles.content, padding]}>
-        <OnboardingWindow step={step && n && m ? { n, m, label: step } : undefined} onBack={back}>
+        <OnboardingWindow step={step && n && m ? { n, m, label: step } : undefined}>
           {state.kind === 'ready' ? (
             <>
               <Text variant="display">{title}</Text>
