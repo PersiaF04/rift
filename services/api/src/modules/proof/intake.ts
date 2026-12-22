@@ -18,14 +18,14 @@ export type InsertOutcome =
   | { outcome: 'conflict'; reason: 'idempotency_key_payload_mismatch' | 'external_event_replayed' };
 
 /** Port. SQL enforces UNIQUE (player_id, idempotency_key) and UNIQUE (provider, external_event_id) in one transaction. */
-export interface ProofIntakeStore {
+export interface NonCameraProofIntakeStore {
   insertIfAbsent(record: ProofIntakeRecord): Promise<InsertOutcome>;
 }
 
 const idemKey = (playerId: string, key: string) => `${playerId}\0${key}`;
 const extKey = (p: NonCameraProofInput) => (p.kind === 'linked_service' ? `${p.provider}\0${p.externalEventId}` : null);
 
-export function createMemoryProofIntakeStore(): ProofIntakeStore {
+export function createMemoryProofIntakeStore(): NonCameraProofIntakeStore {
   const byIdem = new Map<string, ProofIntakeRecord>();
   const byExt = new Set<string>();
   return {
@@ -46,7 +46,7 @@ export function createMemoryProofIntakeStore(): ProofIntakeStore {
   };
 }
 
-export type IntakeDeps = { store: ProofIntakeStore; now: () => number; id?: () => string };
+export type IntakeDeps = { store: NonCameraProofIntakeStore; now: () => number; id?: () => string };
 
 export type IntakeResult =
   | { ok: true; receipt: NonCameraProofReceipt; replayed: boolean }
