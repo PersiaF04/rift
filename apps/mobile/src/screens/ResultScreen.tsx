@@ -19,7 +19,6 @@ import { border, space, type ColorRole } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { GhostButton, PrimaryButton } from '../ui/Button.tsx';
 import { RankBadge } from '../ui/RankBadge.tsx';
-import { StatBar } from '../ui/StatBar.tsx';
 import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
@@ -35,11 +34,10 @@ function VerdictBody({ data, view, color, onAppeal }: { data: Verdict; view: App
       <ProofSeal status={data.status} xpAwarded={awardedXp(data)} />
       <View style={[styles.verdict, verdict.tone === 'danger' && { borderLeftWidth: border.thick, borderLeftColor: color.danger, paddingLeft: space[3] }]}>
         <Text variant="caption" style={{ color: toneColor }}>{verdict.kicker}</Text>
-        {data.status !== 'approved' ? <Text variant="display" style={styles.num}>{verdict.headline}</Text> : null}
-        {verdict.xpAwarded !== undefined ? <StatBar name="XP awarded" value={verdict.xpAwarded} max={Math.max(100, verdict.xpAwarded)} /> : null}
+        <Text variant="display" style={styles.num}>{verdict.headline}</Text>
         {verdict.rankUp ? (
           <View style={styles.rankRow}><RankBadge rank={verdict.rankUp} /><Text variant="label">{verdict.detail}</Text></View>
-        ) : <Text variant="body" muted={verdict.tone !== 'danger'}>{verdict.detail}</Text>}
+        ) : data.status !== 'approved' ? <Text variant="body" muted={verdict.tone !== 'danger'}>{verdict.detail}</Text> : null}
       </View>
       {view ? (
         <View style={[styles.box, { borderTopColor: color.border }]}>

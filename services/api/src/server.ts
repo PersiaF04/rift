@@ -2,6 +2,7 @@ import { createServer as createHttpServer } from 'node:http';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Db } from './db/ports.ts';
 import type { FlagEvaluator } from './flags/index.ts';
+import type { Router } from './http/router.ts';
 import { traced } from './telemetry/http.ts';
 import type { Handler } from './telemetry/http.ts';
 import type { Telemetry } from './telemetry/telemetry.ts';
@@ -15,6 +16,8 @@ export interface ServerDeps {
   telemetry?: Telemetry;
   flags?: FlagEvaluator;
   modules?: Record<string, ModuleCheck>;
+  /** The `/v1` business API; absent means only health and flags are served. */
+  v1?: Router;
 }
 
 async function checkModule(check: ModuleCheck): Promise<ModuleHealth> {
@@ -58,8 +61,13 @@ async function handleReadyz(
   }
 }
 
-/** Liveness and readiness only; business endpoints are out of scope. */
+/** Liveness, readiness and flags, plus the `/v1` business routes when a router is given. */
 export function createServer(deps: ServerDeps): Server {
+  const fallback: Handler = async (req, res, log) => {
+    if (deps.v1 && await deps.v1.handle(req, res, log)) return;
+    res.writeHead(404, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ error: 'not found' }));
+  };
   const handler: Handler = async (req, res, log) => {
     const send = (status: number, body: unknown) => {
       res.writeHead(status, { 'content-type': 'application/json' });
@@ -83,8 +91,9 @@ export function createServer(deps: ServerDeps): Server {
       }
       return;
     }
-    send(404, { error: 'not found' });
+    return fallback(req, res, log);
   };
   const t = deps.telemetry;
-  return createHttpServer(t ? traced(t, routeOf, handler, deps.clock) : (req, res) => handler(req, res, () => {}));
+  const routeTemplate = (req: IncomingMessage) => routeOf(req) ?? deps.v1?.routeOf(req);
+  return createHttpServer(t ? traced(t, routeTemplate, handler, deps.clock) : (req, res) => handler(req, res, () => {}));
 }
