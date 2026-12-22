@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import type { ApiResult, PaywallOffer } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { paywallView } from '../paywall/paywall.ts';
@@ -17,7 +18,8 @@ import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
 type Props = NativeStackScreenProps<ParamList, RouteName>;
-const toOfferState = (r: ApiResult<PaywallOffer>): ScreenState<PaywallOffer> => r.ok ? { kind: 'ready', data: r.value }
+type OfferResult = ApiResult<PaywallOffer>;
+const toOfferState = (r: OfferResult): ScreenState<PaywallOffer> => r.ok ? { kind: 'ready', data: r.value }
   : r.error.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: r.error.kind === 'unavailable' || r.error.kind === 'rate_limited' };
 
 // S25: honest paywall (E12.R4) — clear price, explicit trial terms, store-unavailable state, no dark patterns.
@@ -40,7 +42,7 @@ export function PaywallScreen({ navigation, route: nav }: Props) {
     return (
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
         <StateView state={state} copy={copyFor('Paywall')} onAction={load} />
-        <Button variant="secondary" label="Stay on Free" onPress={stayFree} />
+        <Button variant="secondary" label={t('paywall.stayFree')} onPress={stayFree} />
       </ScrollView>
     );
   }
