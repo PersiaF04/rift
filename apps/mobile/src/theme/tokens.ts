@@ -54,3 +54,18 @@ export const motion = {
   easing: { enter: [0.16, 1, 0.3, 1], exit: [0.4, 0, 1, 1] },
   reduced: { duration: 0, travel: 0, scale: 1 },
 } as const;
+
+// Sound: quiet by default, loud on purpose. UI cues sit below signature moments, stay short,
+// and every meaningful cue also has on-screen text (E15.R4, E16.R2).
+export const sound = {
+  mix: { master: 1, signature: 1, ui: 0.6 },
+  maxCueMs: { ui: 80, signature: 600 },
+  maxToneGain: 0.9,
+} as const;
+
+// Haptics: four patterns only, weight rising with meaning. Reduced motion keeps one haptic per moment.
+export type HapticPattern = 'light' | 'medium' | 'heavy' | 'success';
+export const haptics = {
+  patterns: ['light', 'medium', 'heavy', 'success'] as const satisfies readonly HapticPattern[],
+  role: { tap: 'light', reveal: 'medium', impact: 'heavy', complete: 'success' } as const satisfies Record<string, HapticPattern>,
+} as const;
