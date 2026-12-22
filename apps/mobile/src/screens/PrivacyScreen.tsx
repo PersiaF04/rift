@@ -49,7 +49,6 @@ export function PrivacyScreen({ summary, actions, newKey = defaultNewKey }: Prop
   const showInput = del.kind === 'confirming' || del.kind === 'failed';
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Privacy and data</Text>
       <View style={styles.section}>{dataSummaryLines(summary).map((line) => <Text key={line}>{line}</Text>)}</View>
       <View style={styles.section}>
         {ev.title ? <Text variant="label">{ev.title}</Text> : null}

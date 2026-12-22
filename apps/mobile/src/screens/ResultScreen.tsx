@@ -8,7 +8,8 @@ import type { IdempotencyKey, Verdict } from '../api/types.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
-import { SealStamp } from '../result/SealStamp.tsx';
+import { useSfx } from '../sound/useSfx.ts';
+import { ProofSeal } from '../moments/ProofSeal.tsx';
 import {
   afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, verdictLines, type Appeal,
 } from '../result/verdict.ts';
@@ -21,10 +22,12 @@ import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
 const newKey = createKeyFactory(randomUUID);
+const awardedXp = (v: Verdict) => (v.status === 'approved' ? v.xpAwarded : 0);
 
 // S8: the verdict, Seal signature moment on approval, one-tap appeal on rejection.
 export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
   const { color } = useTheme();
+  const { play } = useSfx();
   const screen = route(nav.name);
   const proofId = resolveProofId(nav.params?.proofId);
   const [state, setState] = useState<ScreenState<Verdict>>({ kind: 'loading' });
@@ -46,6 +49,11 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
     return () => { live = false; };
   }, [proofId, nav.params?.state]);
   useEffect(load, [load]);
+  useEffect(() => {
+    if (state.kind !== 'ready') return;
+    if (state.data.status === 'approved') play('proof-accepted');
+    else if (state.data.status === 'rejected') play('proof-rejected');
+  }, [state, play]);
 
   const sendAppeal = async () => {
     key.current ??= newKey(); // made on the first tap; every retry of this appeal reuses it
@@ -56,10 +64,9 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">{screen.title}</Text>
       {state.kind === 'ready' ? (
         <>
-          <SealStamp status={state.data.status} />
+          <ProofSeal status={state.data.status} xpAwarded={awardedXp(state.data)} />
           {verdictLines(state.data).map((line) => <Text key={line}>{line}</Text>)}
           {view ? (
             <View style={styles.box}>

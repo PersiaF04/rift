@@ -1,41 +1,42 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { boardRifts, formatRiftLine, maxEffortFor, sampleRifts } from "../../apps/mobile/src/quests/board.ts";
+import { questBoard, sampleRifts } from "../../apps/mobile/src/quests/board.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
 import { loadScreen } from "../../apps/mobile/src/screens/load.ts";
 
 const replay = (scenario) => createReplayProvider({ scenario, sleep: async () => {} });
+const rift = (id, effort, cadence) => ({ id, title: id, effort, cadence, xpPreview: 40, proofKind: "housemate", sample: false });
+const ids = (board) => board.rifts.map((r) => r.id);
 
-test("energy caps effort: low offers small Rifts, steady up to 2, high all", () => {
-  assert.deepEqual([maxEffortFor("low"), maxEffortFor("steady"), maxEffortFor("high")], [1, 2, 3]);
-  const low = boardRifts(sampleRifts, { cadence: "daily", energy: "low" });
-  assert.equal(low.usingSamples, false);
-  assert.ok(low.items.length > 0 && low.items.every((r) => r.effort === 1 && r.cadence === "daily"));
-  const weekly = boardRifts(sampleRifts, { cadence: "weekly", energy: "high" });
-  assert.ok(weekly.items.every((r) => r.cadence === "weekly"));
+test("energy caps effort and keeps the server's order", () => {
+  const rifts = [rift("big", 3, "daily"), rift("small", 1, "daily"), rift("mid", 2, "daily")];
+  assert.deepEqual(ids(questBoard(rifts, "daily", "low")), ["small"]);
+  assert.deepEqual(ids(questBoard(rifts, "daily", "medium")), ["small", "mid"]);
+  assert.deepEqual(ids(questBoard(rifts, "daily", "high")), ["big", "small", "mid"]);
+  assert.equal(questBoard(rifts, "daily", "high").note, undefined);
 });
 
-test("an empty board falls back to sample Rifts instead of a blank screen", () => {
-  const daily = boardRifts([], { cadence: "daily", energy: "low" });
-  assert.equal(daily.usingSamples, true);
-  assert.ok(daily.items.length > 0 && daily.items.every((r) => r.sample && r.effort === 1));
-  assert.match(formatRiftLine(daily.items[0]), /sample$/);
+test("daily and weekly boards are separate; a Rift without a cadence is daily", () => {
+  const rifts = [rift("week", 1, "weekly"), rift("plain", 1, undefined)];
+  assert.deepEqual(ids(questBoard(rifts, "daily", "low")), ["plain"]);
+  assert.deepEqual(ids(questBoard(rifts, "weekly", "low")), ["week"]);
 });
 
-test("RiftWindow opens the filtered top Rift or a sample Rift by riftId while preserving no-ID fallback", async () => {
-  const normal = replay("normal");
-  const board = await normal.getQuestBoard();
-  const weeklyTop = boardRifts(board.value.rifts, { cadence: "weekly", energy: "steady" }).items[0];
-  const weeklyState = await loadScreen("RiftWindow", normal, undefined, { riftId: weeklyTop.id });
-  assert.equal(weeklyState.kind, "ready");
-  assert.equal(weeklyState.data.lines[0], "Clear the floor");
+test("every empty board shows labelled samples that fit, and says why", () => {
+  for (const cadence of ["daily", "weekly"]) for (const energy of ["low", "medium", "high"]) {
+    const board = questBoard([], cadence, energy);
+    assert.ok(board.rifts.length > 0 && board.rifts.every((r) => r.sample && r.cadence === cadence), `${cadence} ${energy}`);
+    assert.ok(energy !== "low" || board.rifts.every((r) => r.effort === 1));
+    assert.match(board.note, /^Sample Rifts\. Clear one/);
+  }
+  assert.match(questBoard([rift("big", 3, "daily")], "daily", "low").note, /^Sample Rifts\. Nothing on your board fits/);
+});
 
-  const sampleTop = boardRifts([], { cadence: "daily", energy: "low" }).items[0];
-  const sampleState = await loadScreen("RiftWindow", replay("empty"), undefined, { riftId: sampleTop.id });
-  assert.equal(sampleState.kind, "ready");
-  assert.equal(sampleState.data.lines[0], sampleTop.title);
-
-  assert.equal((await loadScreen("RiftWindow", normal)).data.lines[0], "Clear the desk");
-  assert.deepEqual(await loadScreen("RiftWindow", replay("empty")), { kind: "empty" });
+test("the Rift window opens the Rift it was given; samples open on an empty board and offline", async () => {
+  const open = (scenario, id) => loadScreen("RiftWindow", replay(scenario), undefined, id);
+  const floor = await open("normal", "rift-floor");
+  assert.deepEqual([floor.data.lines[0], floor.data.surface], ["Clear the floor", "floor"]);
+  assert.deepEqual(await open("normal", "gone"), { kind: "error", retryable: false });
+  for (const scenario of ["empty", "offline"]) for (const s of sampleRifts) assert.equal((await open(scenario, s.id)).data.lines[0], s.title);
 });

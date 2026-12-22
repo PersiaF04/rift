@@ -1,58 +1,76 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import type { Cadence, Energy, Rift } from '../api/types.ts';
+import type { Cadence, Energy } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
-import { copyFor, route } from '../navigation/routes.ts';
-import { provider } from '../providers/index.ts';
-import { boardRifts, formatRiftLine } from '../quests/board.ts';
+import { copyFor, type RouteName } from '../navigation/routes.ts';
+import { questBoard, riftLine } from '../quests/board.ts';
 import { StateView } from '../states/StateView.tsx';
-import { space } from '../theme/tokens.ts';
+import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
-import { Button } from '../ui/Button.tsx';
+import { Button, PrimaryButton } from '../ui/Button.tsx';
+import { ListRow } from '../ui/ListRow.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
+import { VoiceBar } from '../voice/VoiceBar.tsx';
 import { useScreen } from './useScreen.ts';
 
-const energies: readonly Energy[] = ['low', 'steady', 'high'];
 const cadences: readonly Cadence[] = ['daily', 'weekly'];
+const energies: readonly Energy[] = ['low', 'medium', 'high'];
 
-// S10: energy-aware daily and weekly quest board; falls back to sample Rifts instead of an empty board.
-export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, 'Home'>) {
+// S10 (E5.R5): daily and weekly boards sized to today's energy, with sample Rifts instead of a blank board.
+export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
   const { color } = useTheme();
   const { state, retry } = useScreen('Home', nav.params?.state);
-  const [rifts, setRifts] = useState<Rift[]>([]);
-  const [energy, setEnergy] = useState<Energy>('steady');
   const [cadence, setCadence] = useState<Cadence>('daily');
-  useEffect(() => { provider.getQuestBoard().then((r) => r.ok && setRifts(r.value.rifts)); }, [state.kind]);
-  useEffect(() => navigation.addListener('focus', () => {
-    retry();
-    provider.getQuestBoard().then((r) => r.ok && setRifts(r.value.rifts));
-  }), [navigation, retry]);
-
-  const showBoard = state.kind === 'ready' || state.kind === 'empty';
-  const { items, usingSamples } = boardRifts(state.kind === 'empty' ? [] : rifts, { cadence, energy });
-  const top = items[0];
+  const [energy, setEnergy] = useState<Energy>('medium');
+  useEffect(() => navigation.addListener('focus', retry), [navigation, retry]);
+  const loaded = state.kind === 'ready' || state.kind === 'empty';
+  const { rifts, note } = questBoard((state.kind === 'ready' && state.data.rifts) || [], cadence, energy);
+  const openTop = () => navigation.push('RiftWindow', { riftId: rifts[0].id });
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">{route('Home').title}</Text>
-      {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('Home')} onAction={retry} /> : null}
-      {showBoard ? (
-        <>
-          <View style={styles.row}>
-            {cadences.map((c) => <Button key={c} variant="secondary" label={cadence === c ? `${c} (on)` : c} onPress={() => setCadence(c)} />)}
-          </View>
-          <View style={styles.row}>
-            {energies.map((e) => <Button key={e} variant="secondary" label={energy === e ? `${e} energy (on)` : `${e} energy`} onPress={() => setEnergy(e)} />)}
-          </View>
-          {usingSamples ? <Text variant="caption" muted>Sample Rifts for this energy level</Text> : null}
-          {items.map((r) => <Text key={r.id}>{formatRiftLine(r)}</Text>)}
-          <Button variant="secondary" label="Quest library" onPress={() => navigation.push('QuestLibrary')} />
-          <Button label="Open the top Rift" disabled={!top} onPress={() => top && navigation.push('RiftWindow', { riftId: top.id })} />
-        </>
-      ) : null}
+      <SystemPanel kicker="S10 // SYSTEM" accent={loaded}>
+        {loaded ? (
+          <>
+            <Choice label={t('board.cadence')} options={cadences} value={cadence} onChange={setCadence} />
+            <Choice label={t('board.energy')} options={energies} value={energy} onChange={setEnergy} />
+            {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
+            {rifts.map((r, i) => (
+              <ListRow key={r.id} title={riftLine(r)} subtitle={t('load.effort', { effort: r.effort, max: 3 })}
+                trailingLabel={i ? undefined : t('board.top')} trailing={i ? undefined : <Text variant="caption">{t('board.top')}</Text>} />
+            ))}
+          </>
+        ) : <StateView state={state} copy={copyFor('Home')} onAction={retry} />}
+      </SystemPanel>
+      {loaded ? <Button variant="secondary" label="Quest library" onPress={() => navigation.push('QuestLibrary')} /> : null}
+      {loaded ? <PrimaryButton label="Open the top Rift" onPress={openTop} /> : null}
+      {loaded ? <VoiceBar route="Home" onPrimary={openTop} /> : null}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] } });
+type ChoiceProps<T> = { label: string; options: readonly T[]; value: T; onChange: (next: T) => void };
+function Choice<T extends Cadence | Energy>({ label, options, value, onChange }: ChoiceProps<T>) {
+  const { color } = useTheme();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.choice}>
+      <Text variant="caption" muted style={styles.choiceLabel}>{label}</Text>
+      {options.map((o) => (
+        <Pressable key={o} accessibilityRole="radio" accessibilityLabel={t(`board.${o}`)} aria-checked={o === value} onPress={() => onChange(o)}
+          style={[styles.option, { borderColor: color.border, backgroundColor: o === value ? color.action : color.surface }]}>
+          <Text variant="label" style={{ color: o === value ? color.onAction : color.text }}>{t(`board.${o}`)}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { flexGrow: 1, gap: space[4], padding: space[4], paddingBottom: space[6] },
+  choice: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  choiceLabel: { width: '100%' },
+  option: { flex: 1, minHeight: touchTarget, minWidth: touchTarget, alignItems: 'center', justifyContent: 'center', borderWidth: border.thin, borderRadius: radius.sm },
+});

@@ -1,9 +1,9 @@
-import type { AccountSession, Household, InboxItem, NotificationSettings, PlayerProfile, PlayerStatus, QuestBoard, SocialBoard, Verdict } from '../../api/types.ts';
+import type { AccountSession, Household, InboxItem, KeeperSettings, Ledger, NotificationSettings, PlayerProfile, PlayerStatus, QuestBoard, RankTrial, SocialBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
 // (BRIEF.md: sample data instead of blank states) until seeds and fixtures land (Claude's lane).
-export type Recordings = { board: QuestBoard; household: Household; profile: PlayerProfile; status: PlayerStatus; social: SocialBoard; account: AccountSession;
+export type Recordings = { board: QuestBoard; household: Household; ledger: Ledger; profile: PlayerProfile; keeperSettings: KeeperSettings; status: PlayerStatus; trial: RankTrial; social: SocialBoard; account: AccountSession;
   verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
   redactions: ProofRedaction[]; inbox: InboxItem[]; notificationSettings: NotificationSettings;
@@ -13,10 +13,9 @@ export const recordings: Recordings = {
   board: {
     asOf: '2026-12-05T09:00:00Z',
     rifts: [
-      { id: 'rift-desk', title: 'Clear the desk', surface: 'desk', kind: 'chore', cadence: 'daily', effort: 1, xpPreview: 40, proofKind: 'camera', sample: true },
-      { id: 'rift-sink', title: 'Empty the sink', surface: 'sink', kind: 'chore', cadence: 'daily', effort: 2, xpPreview: 60, proofKind: 'camera', sample: true },
-      { id: 'rift-floor', title: 'Clear the floor', surface: 'floor', kind: 'chore', cadence: 'weekly', effort: 2, xpPreview: 60, proofKind: 'housemate', sample: true },
-      { id: 'rift-weekly-code', title: 'Solve two coding drills', kind: 'coding', cadence: 'weekly', effort: 3, xpPreview: 90, proofKind: 'linked_service', sample: true },
+      { id: 'rift-desk', title: 'Clear the desk', surface: 'desk', effort: 1, xpPreview: 40, proofKind: 'camera', sample: true },
+      { id: 'rift-sink', title: 'Empty the sink', surface: 'sink', effort: 2, xpPreview: 60, proofKind: 'camera', sample: true },
+      { id: 'rift-floor', title: 'Clear the floor', surface: 'floor', cadence: 'weekly', effort: 2, xpPreview: 60, proofKind: 'housemate', sample: true },
     ],
   },
   status: {
@@ -26,6 +25,10 @@ export const recordings: Recordings = {
       { id: 'h-1', title: 'Clear the desk', detail: '+40 XP · Order', at: '2026-12-05' },
       { id: 'h-2', title: 'Empty the sink', detail: '+60 XP · Discipline', at: '2026-12-04' },
     ],
+  },
+  trial: {
+    id: 'trial-d-1', fromRank: 'E', targetRank: 'D', status: 'eligible',
+    tasks: [{ id: 't1', taskType: 'chore', effort: 2, status: 'pending' }, { id: 't2', taskType: 'study', effort: 2, status: 'pending' }],
   },
   profile: { handle: 'persia', rank: 'E', timezone: 'Europe/London', energyPattern: 'morning' },
   account: { playerId: 'anon-replay', anonymous: true },
@@ -44,6 +47,15 @@ export const recordings: Recordings = {
       { day: 2, memberId: 'm-persia', name: 'Persia', at: '2026-12-05T08:05:00Z' }],
     invite: { code: 'FLAT3-7Q2K', expiresAt: '2026-12-12T09:00:00Z', expired: false },
     spotChecks: [{ proofId: 'proof-floors', chore: 'Floors', by: 'Ali' }, { proofId: 'proof-dishes', chore: 'Dishes', by: 'Sam', confirmedBy: 'Jo' }],
+  },
+  keeperSettings: { tone: 'strict', quietHours: { enabled: true, startHour: 22, endHour: 7 }, updatedAt: '2026-12-05T09:00:00Z' },
+  ledger: {
+    id: 'ledger-2026-w49', weekOf: '2026-12-01', status: 'ready',
+    panels: [
+      { id: 'p1', kind: 'rift_clear', title: 'Desk cleared', narration: 'Tuesday night. You cleared the desk before midnight.', redactedRef: 'redacted:proof-r1' },
+      { id: 'p2', kind: 'house_win', title: 'Flat 3 rota complete', narration: 'All four turns landed without a missed day.', redactedRef: 'redacted:proof-r2' },
+      { id: 'p3', kind: 'rank_up', title: 'Rank D reached', narration: 'Three verified clears sealed the trial.', impact: 'RANK UP — D', redactedRef: 'redacted:proof-r4' },
+    ],
   },
   social: {
     inviteHandle: '@persia', resetsAt: '2026-12-07T00:00:00Z',

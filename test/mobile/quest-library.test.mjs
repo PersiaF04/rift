@@ -22,7 +22,7 @@ test("addQuest appends to the board and a retried key returns the same Rift", as
   assert.deepEqual(retry, first);
   const board = await provider.getQuestBoard();
   assert.equal(board.value.rifts.filter((r) => r.id === first.value.id).length, 1);
-  const windowState = await loadScreen("RiftWindow", provider, undefined, { riftId: first.value.id });
+  const windowState = await loadScreen("RiftWindow", provider, undefined, first.value.id);
   assert.equal(windowState.kind, "ready");
   assert.equal(windowState.data.lines[0], "Wipe the counter");
 });

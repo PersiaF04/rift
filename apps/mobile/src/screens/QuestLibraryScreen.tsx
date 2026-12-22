@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, QuestKind } from '../api/types.ts';
 import type { ParamList } from '../navigation/linking.ts';
-import { copyFor, route } from '../navigation/routes.ts';
+import { copyFor } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
 import { filterLibrary, questLibrary } from '../quests/library.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -43,7 +43,6 @@ export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreen
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">{route('QuestLibrary').title}</Text>
       {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('QuestLibrary')} onAction={retry} /> : (
         <>
           <View style={styles.row}>
@@ -55,7 +54,6 @@ export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreen
               onPress={() => { setSelectedId(q.id); key.current = null; setNote(null); }} />
           ))}
           {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
-          <Button variant="secondary" label="Create custom quest" onPress={() => navigation.push('CustomQuest')} />
           <Button label="Add quest" disabled={busy} onPress={add} />
         </>
       )}
