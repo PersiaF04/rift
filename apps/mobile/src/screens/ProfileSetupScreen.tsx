@@ -3,8 +3,10 @@ import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { EnergyPattern, IdempotencyKey, Rank } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { detectTimezone, energyPatterns, showsProfileForm, validateHandle, validateTimezone, type FieldCheck } from '../profile/profile.ts';
@@ -41,6 +43,7 @@ export function ProfileSetupScreen({ navigation, route: nav }: NativeStackScreen
   }, [state.kind]);
 
   const handleCheck = validateHandle(handle), tzCheck = validateTimezone(timezone);
+  useAnnounce(note || undefined);
   const edit = <T,>(set: (v: T) => void) => (v: T) => { key.current = null; set(v); };
   const save = async () => {
     if (!handleCheck.ok || !tzCheck.ok || saving) return;
@@ -54,19 +57,18 @@ export function ProfileSetupScreen({ navigation, route: nav }: NativeStackScreen
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Profile setup</Text>
       {!showsProfileForm(state) ? <StateView state={state} copy={copyFor(nav.name)} onAction={retry} /> : (
         <>
           {state.kind === 'empty' && copyFor(nav.name).empty?.body ? <Text muted>{copyFor(nav.name).empty?.body}</Text> : null}
           <View style={styles.row}>
             <RankAvatar rank={rank} />
-            <Text variant="caption" muted style={styles.flex}>Avatar is generated from your rank. No photo needed.</Text>
+            <Text variant="caption" muted style={styles.flex}>{t('profile.avatarNote')}</Text>
           </View>
-          <Field label="Handle" value={handle} placeholder="your-handle" check={handleCheck} onChange={edit(setHandle)} />
-          <Field label="Timezone" value={timezone} placeholder="Europe/London" check={tzCheck} onChange={edit(setTimezone)} />
+          <Field label={t('profile.handle')} value={handle} placeholder={t('profile.handlePlaceholder')} check={handleCheck} onChange={edit(setHandle)} />
+          <Field label={t('profile.timezone')} value={timezone} placeholder={t('profile.timezonePlaceholder')} check={tzCheck} onChange={edit(setTimezone)} />
           <View style={styles.field}>
-            <Text variant="label">Energy pattern</Text>
-            <Text variant="caption" muted>Tunes when the Keeper suggests Rifts.</Text>
+            <Text variant="label">{t('profile.energy')}</Text>
+            <Text variant="caption" muted>{t('profile.energyNote')}</Text>
             {energyPatterns.map((p) => {
               const picked = energy === p.id;
               return (
@@ -90,6 +92,7 @@ export function ProfileSetupScreen({ navigation, route: nav }: NativeStackScreen
 
 function Field({ label, value, placeholder, check, onChange }: { label: string; value: string; placeholder: string; check: FieldCheck; onChange: (v: string) => void }) {
   const { color } = useTheme();
+  useAnnounce(!check.ok ? check.message : undefined);
   return (
     <View style={styles.field}>
       <Text variant="label">{label}</Text>

@@ -1,3 +1,4 @@
+import { sound } from '../theme/tokens.ts';
 import { soundCatalog, type SoundBus, type SoundCue } from './catalog.ts';
 
 export type AudioOutput = { play(cue: SoundCue, gain: number): void };
@@ -12,7 +13,7 @@ export type MixerOptions = {
 };
 
 // Quiet by default, loud on purpose: UI cues sit below signature moments.
-export const defaultMixLevels: MixLevels = { master: 1, signature: 1, ui: 0.6 };
+export const defaultMixLevels: MixLevels = { ...sound.mix };
 
 const clamp = (n: number) => (Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0);
 const merge = (base: MixLevels, patch?: Partial<MixLevels>): MixLevels => ({

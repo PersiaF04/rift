@@ -1,5 +1,5 @@
-import type { ApiError, ApiResult, AppealReceipt, Verdict } from '../api/types.ts';
-import { plural, t } from '../i18n/index.ts';
+import type { ApiError, ApiResult, AppealReceipt, Rank, Verdict } from '../api/types.ts';
+import { formatNumber, plural, t } from '../i18n/index.ts';
 import type { RouteName } from '../navigation/routes.ts';
 
 // Fallback proof id when Result opens without a proofId param (e.g. direct deep link in replay).
@@ -27,6 +27,20 @@ export function verdictLines(v: Verdict): string[] {
   if (v.status === 'approved') return [t('verdict.approved', { xp: v.xpAwarded }), ...(v.rankUp ? [t('verdict.rankUp', { rank: v.rankUp })] : [])];
   if (v.status === 'rejected') return [t('verdict.rejected', { reason: v.reason })];
   return [t('verdict.pending'), hasEstimate(v.estimateSeconds) ? t('verdict.estimate', { eta: eta(v.estimateSeconds) }) : t('verdict.safe')];
+}
+
+export type VerdictView = { kicker: string; headline: string; detail: string; tone: 'action' | 'danger' | 'muted'; xpAwarded?: number; rankUp?: Rank };
+
+export function verdictView(v: Verdict): VerdictView {
+  if (v.status === 'approved') return {
+    kicker: 'VERDICT // APPROVED', headline: `+${formatNumber(v.xpAwarded)} XP`, tone: 'action', xpAwarded: v.xpAwarded, rankUp: v.rankUp,
+    detail: v.rankUp ? t('verdict.rankUp', { rank: v.rankUp }) : t('verdict.approved', { xp: v.xpAwarded }),
+  };
+  if (v.status === 'rejected') return { kicker: 'VERDICT // REJECTED', headline: 'Not approved', detail: v.reason, tone: 'danger' };
+  return {
+    kicker: 'VERDICT // PENDING', headline: t('verdict.pending'), tone: 'muted',
+    detail: hasEstimate(v.estimateSeconds) ? t('verdict.estimate', { eta: eta(v.estimateSeconds) }) : t('verdict.safe'),
+  };
 }
 
 export type Appeal =
