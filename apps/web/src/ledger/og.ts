@@ -10,7 +10,6 @@ export function renderLedgerOgSvg(ledger: SharedLedger): string {
   const title = escapeXml(ledger.title.slice(0, 64));
   const week = escapeXml(ledger.weekRange.slice(0, 40));
   const headline = escapeXml(ledger.keeperHeadline.slice(0, 90));
-  const handle = escapeXml(ledger.ownerHandle.slice(0, 32));
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" role="img" aria-label="${title}">`,
     `<rect width="1200" height="630" fill="#090c10"/>`,
@@ -20,7 +19,7 @@ export function renderLedgerOgSvg(ledger: SharedLedger): string {
     `<text x="1120" y="82" fill="#96b0bf" font-family="sans-serif" font-size="20" text-anchor="end">${week}</text>`,
     `<rect x="80" y="148" width="120" height="120" rx="4" fill="#090c10" stroke="${rankColor}" stroke-width="3"/>`,
     `<text x="140" y="232" fill="${rankColor}" font-family="sans-serif" font-size="76" font-weight="700" text-anchor="middle">${ledger.rank}</text>`,
-    `<text x="232" y="196" fill="#96b0bf" font-family="sans-serif" font-size="22">RANK ${ledger.rank} · ${handle}</text>`,
+    `<text x="232" y="196" fill="#96b0bf" font-family="sans-serif" font-size="22">RANK ${ledger.rank}</text>`,
     `<text x="232" y="256" fill="#eef6fa" font-family="sans-serif" font-size="44" font-weight="700">${title}</text>`,
     `<text x="80" y="366" fill="#eef6fa" font-family="sans-serif" font-size="30">${headline}</text>`,
     `<text x="80" y="540" fill="#38e8ff" font-family="monospace" font-size="20">RIFT — REAL-LIFE PROGRESSION GAME</text>`,

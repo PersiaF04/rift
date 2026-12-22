@@ -2,13 +2,9 @@ import type { Metadata } from "next";
 import { SharedLedgerView } from "@/components/SharedLedgerView";
 import { selectLedgerProvider } from "@/ledger/replay";
 import { buildLedgerMetadata } from "@/ledger/state";
-import type { SharedLedgerScenario } from "@/ledger/types";
+import { pickScenario } from "@/ledger/scenario";
 
 export const dynamic = "force-dynamic";
-
-const SCENARIOS = new Set<SharedLedgerScenario>(["ready", "expired", "loading", "error", "offline"]);
-const pickScenario = (raw?: string): SharedLedgerScenario =>
-  raw && SCENARIOS.has(raw as SharedLedgerScenario) ? (raw as SharedLedgerScenario) : "ready";
 
 type PageProps = {
   params: Promise<{ token: string }>;
