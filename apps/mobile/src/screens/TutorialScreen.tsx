@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
+import { firstClearTimer } from '../flow/firstClearTimer.ts';
 import { nextTutorialStep, tutorial, tutorialComplete } from '../flow/onboardingSteps.ts';
 import { acceptTutorial, scanDesk, sealTutorial, type DeskScan } from '../flow/tutorial.ts';
 import { parseTutorialReward, proofMethodKey } from '../flow/tutorialCard.ts';
@@ -98,6 +99,7 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
   const keys = useRef<{ accept?: IdempotencyKey; seal?: IdempotencyKey }>({});
   const { state, retry } = useScreen('Tutorial', nav.params?.state);
   useAnnounce(note);
+  useEffect(() => { firstClearTimer.start(); }, []);
 
   useEffect(() => {
     if (state.kind !== 'ready') return;
@@ -118,6 +120,7 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
     setNote(res.note);
     if (!res.ok) return;
     if ('before' in res) before.current = res.before;
+    if (index === 2) firstClearTimer.stop();
     if (index === 0) {
       play('quest-accepted', { userGesture: true, haptic: false });
       void nativeMomentHaptics.trigger(haptics.role.reveal);

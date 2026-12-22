@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Rank } from '../api/types.ts';
+import { firstClearTimer } from '../flow/firstClearTimer.ts';
 import { t } from '../i18n/index.ts';
 import { opener, type ParamList, parseScale } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
@@ -87,6 +88,7 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
   const { state, retry } = useScreen(nav.name, nav.params?.state);
   const progress = useEntrance(state.kind === 'ready');
   const { play, preload, unlock } = useSfx();
+  useEffect(() => { firstClearTimer.start(); }, []);
   // Only browsers need a tap before sound; on a phone the first window opens with its cue and haptic.
   useEffect(() => {
     if (state.kind !== 'ready') return;
