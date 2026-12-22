@@ -84,6 +84,9 @@ export type AppealItem = {
   status: AppealStatus; reason?: string; xpAwarded?: number; updatedAt: string;
 };
 
+export type LinkedServiceStatus = 'disconnected' | 'connecting' | 'connected' | 'auth_failed' | 'revoked';
+export type LinkedService = { id: string; name: string; status: LinkedServiceStatus; handle?: string; note?: string };
+
 export type KeeperTone = 'strict' | 'encouraging';
 export type QuietHours = { enabled: boolean; startHour: number; endHour: number };
 export type KeeperSettings = { tone: KeeperTone; quietHours: QuietHours; updatedAt: string };

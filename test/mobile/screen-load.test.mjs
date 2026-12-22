@@ -90,6 +90,12 @@ test("the S21 inbox lists appeal outcomes and reaches empty and offline states",
   assert.deepEqual(await loadScreen("Inbox", replay("empty")), { kind: "empty" });
   assert.deepEqual(await loadScreen("Inbox", replay("offline")), { kind: "offline" });
 });
+test("linked services loads the status list and reaches empty, offline and error states", async () => {
+  assert.deepEqual((await loadScreen("LinkedServices", replay("normal"))).data.lines, ["GitHub: Connected"]);
+  assert.deepEqual(await loadScreen("LinkedServices", replay("empty")), { kind: "empty" });
+  assert.deepEqual(await loadScreen("LinkedServices", replay("offline")), { kind: "offline" });
+  assert.deepEqual(await loadScreen("LinkedServices", replay("error")), { kind: "error", retryable: true });
+});
 test("judging shows a server-supplied ETA when pending and never invents a fixed one", async () => {
   assert.deepEqual((await loadScreen("Judging", replay("normal"))).data.lines, ["The Keeper is checking"]);
   const pending = { getVerdict: async (proofId) => ({ ok: true, value: { proofId, status: "pending_verification", estimateSeconds: 35 } }) };
