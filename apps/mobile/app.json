@@ -6,8 +6,25 @@
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
-    "ios": { "bundleIdentifier": "app.rift.mobile", "supportsTablet": false },
-    "android": { "package": "app.rift.mobile" },
+    "ios": {
+      "bundleIdentifier": "app.rift.mobile",
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "The Lens scans a surface to open a Rift and check before-and-after proof. Faces, screens and papers are blurred on this phone before anything leaves it."
+      }
+    },
+    "android": {
+      "package": "app.rift.mobile",
+      "permissions": ["android.permission.CAMERA"]
+    },
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "The Lens scans a surface to open a Rift and check before-and-after proof. Faces, screens and papers are blurred on this phone before anything leaves it."
+        }
+      ]
+    ],
     "web": { "bundler": "metro", "output": "single" }
   }
 }

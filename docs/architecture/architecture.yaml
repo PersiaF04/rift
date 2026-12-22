@@ -135,6 +135,7 @@ relationships:
   - { from: mobile, to: identity, verb: signs in and attests each proof capture, technology: "passkeys, App Attest, Play Integrity" }
   - { from: web, to: api, verb: reads the Domain and Ledger, technology: HTTPS JSON }
   - { from: api, to: db, verb: reads and writes state and the outbox, technology: SQL }
+  - { from: limits, to: db, verb: reserves and settles AI cost, technology: SQL }
   - { from: api, to: rules, verb: decides rewards with, technology: TypeScript import }
   - { from: mobile, to: rules, verb: previews rewards with, technology: TypeScript import }
   - { from: api, to: cache, verb: checks rate limits and reads leaderboards, technology: RESP }
@@ -144,12 +145,12 @@ relationships:
   - { from: api, to: realtime-ai, verb: issues short-lived session tokens for, technology: HTTPS }
   - { from: api, to: proof-workers, verb: enqueues proof jobs after commit, technology: Postgres queue, async: true }
   - { from: proof-workers, to: vision-ai, verb: judges redacted frames on doubt or appeal, technology: HTTPS }
-  - { from: proof-workers, to: db, verb: records verdicts idempotently, technology: SQL }
+  - { from: proof-workers, to: db, verb: records verdicts and settles AI cost, technology: SQL }
   - { from: db, to: cache, verb: feeds leaderboards from the outbox relay, technology: outbox relay, async: true }
   - { from: db, to: realtime, verb: streams committed events to, technology: outbox relay, async: true }
   - { from: db, to: notifier, verb: streams rota and verdict events to, technology: outbox relay, async: true }
   - { from: notifier, to: db, verb: reads chat links and records delivery dedupe in, technology: SQL }
-  - { from: notifier, to: chat-providers, verb: posts text-only rota, turns and results to opted-in test chats via, technology: HTTPS }
+  - { from: notifier, to: chat-providers, verb: "posts text-only rota, turns and results to opted-in test chats via", technology: HTTPS }
   - { from: api, to: media-workers, verb: enqueues Ledger and reel jobs, technology: Postgres queue, async: true }
   - { from: media-workers, to: voice-ai, verb: generates narration and portraits, technology: HTTPS }
   - { from: media-workers, to: media-store, verb: writes kept media, technology: HTTPS }

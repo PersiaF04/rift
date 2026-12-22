@@ -30,9 +30,9 @@ test("ActionScroll applies both layouts inside a ScrollView", () => {
 });
 
 test("screens with their own layout keep their primary action in the footer", () => {
-  assert.match(footerOf(screen("TutorialScreen")), /<Button label=\{step\.action\}/);
-  assert.match(footerOf(screen("ProofCaptureScreen")), /<PrimaryButton label="Seal proof"/);
-  assert.match(footerOf(screen("ResultScreen")), /<Button label=\{screen\.primary\.label\}/);
+  assert.match(footerOf(screen("TutorialScreen")), /<PrimaryButton label=\{step\.action\}/);
+  assert.match(footerOf(screen("ProofCaptureScreen")), /<PrimaryButton label=\{t\('route\.ProofCapture\.primary'\)\}/);
+  assert.match(footerOf(screen("ResultScreen")), /<PrimaryButton label=\{screen\.primary\.label\}/);
   assert.match(footerOf(screen("StatusScreen")), /<Button label=\{view\.trialAction\.label\}/);
   assert.match(footerOf(screen("RankTrialScreen")), /<Button label=\{view\.action\.label\}/);
 });

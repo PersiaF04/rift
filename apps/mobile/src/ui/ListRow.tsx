@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { t } from '../i18n/index.ts';
 import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from './Button.tsx';
@@ -41,7 +42,7 @@ export function ListRow({ title, subtitle, trailing, trailingLabel, status = 're
         {view.detail ? <Text variant="caption" muted>{view.detail}</Text> : null}
       </View>
       {status === 'ready' && trailing ? <View style={styles.trailing}>{trailing}</View> : null}
-      {status === 'error' && onRetry ? <Button variant="secondary" label="Retry" onPress={onRetry} /> : null}
+      {status === 'error' && onRetry ? <Button variant="secondary" label={t('common.retry')} onPress={onRetry} /> : null}
     </View>
   );
 

@@ -16,7 +16,7 @@ export function RankMark({ rank, size = 'md', glowing = false }: Props) {
     : undefined;
   return (
     <View accessible accessibilityRole="image" accessibilityLabel={spec.label}
-      style={[styles.outer, { width: box, height: box, backgroundColor: color.surface, borderColor: glowing ? color.action : spec.accent, borderWidth: glowing ? border.thick : spec.borderWidth }, aura]}>
+      style={[styles.outer, { minWidth: box, minHeight: box, backgroundColor: color.surface, borderColor: glowing ? color.action : spec.accent, borderWidth: glowing ? border.thick : spec.borderWidth }, aura]}>
       <View style={[styles.inner, (spec.doubleFrame || glowing) && { borderColor: spec.accent, borderWidth: border.thin }]}>
         <Text variant={size === 'hero' ? 'display' : 'title'} style={{ color: spec.accent }}>{spec.rank}</Text>
       </View>
