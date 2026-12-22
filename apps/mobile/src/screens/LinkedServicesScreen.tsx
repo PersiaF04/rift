@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
 import type { ParamList } from '../navigation/linking.ts';
@@ -25,6 +26,8 @@ export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<Para
   const preview = previewLinkedState(nav.params?.state);
   const port = useMemo(() => (nav.params?.state ? createReplayLinkedServices() : defaultPort), [nav.params?.state]);
   const [state, setState] = useState<ScreenState<LinkedService[]>>(preview ?? { kind: 'loading' });
+  const [announcement, setAnnouncement] = useState<string>();
+  useAnnounce(announcement);
   const keys = useRef<Partial<Record<string, IdempotencyKey>>>({});
   const patch = (id: ServiceId, fn: (s: LinkedService) => LinkedService) =>
     setState((prev) => (prev.kind === 'ready' ? { kind: 'ready', data: prev.data.map((s) => (s.id === id ? fn(s) : s)) } : prev));
@@ -42,8 +45,16 @@ export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<Para
     const wasReady = state.kind === 'ready';
     if (kind === 'connect') patch(id, (s) => ({ ...s, status: 'connecting' }));
     const res = await (kind === 'connect' ? port.connect(id, key) : port.disconnect(id, key));
-    if (!res.ok) return wasReady ? patch(id, (s) => ({ ...s, status: 'auth_failed' })) : setState(toLinkedState(res));
+    if (!res.ok) {
+      if (wasReady) {
+        const cur = state.data.find((s) => s.id === id);
+        if (cur) setAnnouncement(`${cur.name}: ${serviceRowView({ ...cur, status: 'auth_failed' }).note}`);
+        return patch(id, (s) => ({ ...s, status: 'auth_failed' }));
+      }
+      return setState(toLinkedState(res));
+    }
     delete keys.current[slot];
+    setAnnouncement(`${res.value.name}: ${serviceRowView(res.value).note}`);
     if (wasReady) return patch(id, () => res.value);
     setState(toLinkedState(await port.list()));
   };
