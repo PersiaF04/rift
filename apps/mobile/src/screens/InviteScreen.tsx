@@ -102,7 +102,7 @@ export function InviteScreen({ navigation, route }: NativeStackScreenProps<Param
   const card = [styles.qrCard, { backgroundColor: color.surface, borderColor: color.border }];
   return (
     <ScrollView contentContainerStyle={[styles.root, { backgroundColor: color.ground }]}>
-      <Text variant="title" accessibilityRole="header">Join the house</Text>
+      <Text variant="title" accessibilityRole="header">Share or enter a code</Text>
       {view.qr ? <QrCard qr={view.qr} busy={busy} onRotate={rotate} card={card} /> : <Text variant="body" muted>Enter an invite code or link from a housemate to join.</Text>}
       <TextInput value={input} onChangeText={(t) => { setInput(t); joinKey.current = null; }} placeholder={view.qr?.code ?? 'FLAT3-7Q2K'}
         placeholderTextColor={color.textMuted} autoCapitalize="characters" accessibilityLabel="Invite code or link"
