@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { grantedTarget, noCameraTarget, parsePermission, primingView, requestCamera, type CameraPermissionResult, type PrimingAction } from '../lens/cameraPermission.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { onboardingStep } from '../navigation/onboarding.ts';
@@ -41,6 +42,7 @@ export function CameraPrimingScreen({ navigation, route: nav }: Props) {
     else setPerm(next);
   };
   const view = primingView(perm);
+  useAnnounce(view.statusBadge ? `${view.statusBadge}. ${view.title}` : undefined);
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {step ? <Text variant="caption" muted accessibilityLabel={step.label}>{step.label}</Text> : null}

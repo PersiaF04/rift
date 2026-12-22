@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, ProofNonce, Rift } from '../api/types.ts';
 import { proofLabel, selectRift } from '../lens/cameraPermission.ts';
@@ -33,6 +34,7 @@ function NoCameraProof({ navigation, route: nav }: Props) {
   const [state, setState] = useState<ScreenState<Rift>>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  useAnnounce(note ?? undefined);
   const key = useRef<IdempotencyKey | null>(null);
   const load = () => {
     let live = true;

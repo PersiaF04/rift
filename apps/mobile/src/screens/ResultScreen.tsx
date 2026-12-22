@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, Verdict } from '../api/types.ts';
 import type { ParamList } from '../navigation/linking.ts';
@@ -61,6 +62,7 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
     setAppeal(afterSend(await provider.appeal(proofId, key.current)));
   };
   const view = appeal ? appealView(appeal) : null;
+  useAnnounce(view?.note);
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>

@@ -6,6 +6,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...(config as ExpoConfig),
   experiments: { ...config.experiments, baseUrl: process.env.EXPO_BASE_URL },
   extra: {
+    baseUrl: process.env.EXPO_BASE_URL ?? '',
     providers: process.env.RIFT_PROVIDERS ?? 'replay',
     replayScenario: process.env.RIFT_REPLAY_SCENARIO ?? 'normal',
     cameraPermission: process.env.RIFT_CAMERA_PERMISSION,
