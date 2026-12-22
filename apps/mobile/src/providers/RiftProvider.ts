@@ -25,6 +25,8 @@ export interface RiftProvider {
   auditQueue(): Promise<ApiResult<AuditQueue>>;
   getHousehold(): Promise<ApiResult<Household | null>>;
   setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  joinHousehold(code: string, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  rotateInvite(key: IdempotencyKey): Promise<ApiResult<Household>>;
   linkHouseChat(input: HouseChatLinkInput, key: IdempotencyKey): Promise<ApiResult<Household>>;
   unlinkHouseChat(key: IdempotencyKey): Promise<ApiResult<Household>>;
   getLedger(): Promise<ApiResult<Ledger | null>>;
