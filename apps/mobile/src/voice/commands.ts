@@ -137,13 +137,9 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Privacy: ['privacy', 'open privacy', 'my data'],
   KeeperSettings: ['save', 'save settings', 'save keeper settings'],
   Ledger: ['share the ledger', 'share my ledger'],
-<<<<<<< HEAD
   LinkedServices: ['connect service', 'link service'],
-||||||| ab9c5fd
-=======
   Inbox: ['open', 'open notification', 'open inbox'],
   NotificationSettings: ['save', 'save settings', 'save notification settings'],
->>>>>>> origin/main
 };
 
 export function triggersFor(name: RouteName): readonly string[] {
