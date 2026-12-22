@@ -159,6 +159,7 @@ export const en = {
   'common.close': 'Close', 'common.dismiss': 'Dismiss', 'common.to': 'to',
   'header.back': 'Back', 'header.backSymbol': '←',
   'moment.proofSealed': '[ PROOF SEALED ]',
+  'result.kicker': 'PROOF VERDICT', 'result.sealedNote': 'Server-verified reward added to your status.', 'appeal.kicker': 'SECOND LOOK',
   'home.kicker': 'QUEST BOARD',
   'lens.kicker': 'S3 // THE LENS', 'lens.browseCatalogue': 'Browse quest catalogue', 'lens.riftSeam': '[ RIFT SEAM ]',
   'gallery.listRow': 'List row', 'gallery.kitchenSink': 'Kitchen sink', 'gallery.hallwayFloor': 'Hallway floor',
