@@ -2,7 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { t } from '../i18n/index.ts';
-import type { ParamList } from '../navigation/linking.ts';
+import { opener, type ParamList } from '../navigation/linking.ts';
 import type { RouteName } from '../navigation/routes.ts';
 import { useSfx } from '../sound/useSfx.ts';
 import { space } from '../theme/tokens.ts';
@@ -13,7 +13,7 @@ import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 
 type SettingsLink = {
-  route: RouteName;
+  route: 'KeeperSettings' | 'ProfileSetup' | 'Privacy';
   titleKey: 'settings.keeperTitle' | 'settings.profileTitle' | 'settings.privacyTitle';
   subKey: 'settings.keeperSub' | 'settings.profileSub' | 'settings.privacySub';
 };
@@ -42,7 +42,7 @@ export function SettingsScreen({ navigation }: NativeStackScreenProps<ParamList,
             subtitle={t(item.subKey)}
             trailingLabel={t('settings.open')}
             trailing={<Text variant="caption" style={{ color: color.action }}>{t('settings.open')}</Text>}
-            onPress={() => navigation.push(item.route)}
+            onPress={() => opener(navigation).push(item.route)}
           />
         ))}
       </SystemPanel>

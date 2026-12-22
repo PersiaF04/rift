@@ -1,6 +1,6 @@
 import type {
   AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, Duel, HouseChatLinkInput, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare,
-  NotificationSettings, PlayerProfile, PlayerStatus, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
+  NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
   QuestBoard, RankTrial, Rift, SocialBoard, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
@@ -32,6 +32,7 @@ export interface RiftProvider {
   reviewSpotCheck(proofId: string, decision: 'confirm' | 'question', key: IdempotencyKey): Promise<ApiResult<Household>>;
   getLedger(): Promise<ApiResult<Ledger | null>>;
   shareLedger(ledgerId: string, key: IdempotencyKey): Promise<ApiResult<LedgerShare>>;
+  getPaywallOffer(): Promise<ApiResult<PaywallOffer>>;
   getProfile(): Promise<ApiResult<PlayerProfile | null>>;
   saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
   getKeeperSettings(): Promise<ApiResult<KeeperSettings>>;
