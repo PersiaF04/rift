@@ -38,6 +38,7 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   Ledger: ['share ledger', 'share my ledger'],
   Inbox: ['open notification', 'open inbox'],
   NotificationSettings: ['save', 'save notification settings'],
+  Paywall: ['trial', 'start my trial'],
   ReportProblem: ['send report', 'submit report'],
 };
 
@@ -72,7 +73,7 @@ function activePrimary(current: RouteName, ctx?: VoiceContext) {
   const { primary } = route(current);
   if (!primary) return undefined;
   const dest = destination(current, ctx?.page ? { page: ctx.page } : undefined);
-  return { label: primary.label, next: dest?.name as RouteName | undefined, nextParams: dest?.params, nextTutorialStep: undefined };
+  return { label: primary.label, next: dest?.name, nextParams: dest?.params, nextTutorialStep: undefined };
 }
 
 export function voicePhrasesFor(name: RouteName, ctx?: VoiceContext): readonly string[] {
@@ -111,7 +112,7 @@ const normalize = (s: string) => s.toLowerCase().replace(/['’]/g, '').replace(
 const PAUSE_TRIGGERS = ['stop listening', 'pause voice', 'stop voice', 'mute voice'];
 const READ_RESULT_TRIGGERS = ['read result', 'whats the verdict', 'hear result', 'read verdict'];
 const APPEAL_TRIGGERS = ['appeal', 'appeal this result', 'appeal rejection'];
-const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck', 'ReportProblem']);
+const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck', 'Paywall', 'ReportProblem']);
 
 const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Welcome: ['start', 'begin'],
@@ -139,6 +140,7 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Ledger: ['share the ledger', 'share my ledger'],
   Inbox: ['open', 'open notification', 'open inbox'],
   NotificationSettings: ['save', 'save settings', 'save notification settings'],
+  Paywall: ['start trial', 'subscribe'],
   ReportProblem: ['send report', 'submit report'],
 };
 

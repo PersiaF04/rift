@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
 import { canSend, captureScreenshot, reportView, submitProblemReport, type ReportState, type ScreenshotState } from '../feedback/report.ts';
@@ -40,6 +41,7 @@ export function ReportProblemScreen({ navigation, route: nav }: NativeStackScree
     setReport(res.ok ? { kind: 'sent', receipt: res.value } : { kind: 'failed', error: res.error });
   };
   const view = reportView(shot, report);
+  useAnnounce(view.note ?? view.shotNote);
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>

@@ -89,6 +89,8 @@ export type KeeperSettingsInput = Omit<KeeperSettings, 'updatedAt'>;
 export type LedgerPanel = { id: string; kind: 'rift_clear' | 'rank_up' | 'house_win'; title: string; narration: string; impact?: string; redactedRef?: string };
 export type Ledger = { id: string; weekOf: string; status: 'ready' | 'pending'; panels: LedgerPanel[] };
 export type LedgerShare = { shareId: string; url: string; expiresAt: string };
+export type PaywallOffer = { planName: string; priceDisplay: string; period: 'month' | 'year'; trialDays: number;
+  freeFeatures: readonly string[]; paidFeatures: readonly string[] };
 export type BoardScope = 'household' | 'friends';
 export type Friend = { id: string; handle: string; name: string; rank: Rank; weeklyXp: number };
 export type BoardEntry = { id: string; name: string; rank: Rank; xp: number; me?: boolean };
