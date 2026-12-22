@@ -12,7 +12,7 @@ import { useSfx } from '../sound/useSfx.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, radius, space } from '../theme/tokens.ts';
 import { ThemeOverride, useTheme } from '../theme/useTheme.ts';
-import { GhostButton, PrimaryButton } from '../ui/Button.tsx';
+import { Button, PrimaryButton } from '../ui/Button.tsx';
 import { heroRankReveal } from '../ui/primitives.ts';
 import { RankMark } from '../ui/RankMark.tsx';
 import { StatRow } from '../ui/StatRow.tsx';
@@ -138,7 +138,7 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
             <>
               <PrimaryButton label={primary} disabled={!next}
                 onPress={() => next && navigation.push(next.name, scale ? { ...next.params, scale } : next.params)} />
-              <GhostButton label={secondary} onPress={skip} />
+              <Button variant="link" label={secondary} onPress={skip} />
             </>
           ) : state.kind === 'offline' ? (
             <PrimaryButton label={t('welcome.offlinePlay')} onPress={skip} />
