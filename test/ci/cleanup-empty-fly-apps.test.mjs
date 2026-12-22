@@ -31,9 +31,9 @@ test('cleanupEmptyApps lists machines across the org, destroys legacy leftovers 
   }, calls);
   const result = cleanupEmptyApps({ run });
   assert.deepEqual(result.destroyedMachines.sort(), [
-    'rift-staging-notifier/m1', 'rift-staging-notifier/m2', 'rift-staging-realtime/m3', 'rift-staging-workers/w1',
+    'rift-staging-notifier/m1', 'rift-staging-notifier/m2', 'rift-staging-realtime/m3',
   ]);
-  assert.deepEqual(result.deleted.sort(), ['rift-staging-notifier', 'rift-staging-realtime', 'rift-staging-workers']);
+  assert.deepEqual(result.deleted.sort(), ['rift-staging-notifier', 'rift-staging-realtime']);
   assert.deepEqual(result.skipped, []);
   assert.ok(calls.includes('machine destroy m1 --app rift-staging-notifier --force'));
   assert.ok(calls.includes('machine destroy m3 --app rift-staging-realtime --force'));
@@ -58,10 +58,7 @@ test('cleanupEmptyApps frees machines but keeps the app when volumes remain', ()
   const result = cleanupEmptyApps({ run });
   assert.deepEqual(result.destroyedMachines, ['rift-staging-notifier/m1']);
   assert.deepEqual(result.deleted, ['rift-staging-realtime']);
-  assert.deepEqual(result.skipped, [
-    { app: 'rift-staging-notifier', reason: 'has-volumes' },
-    { app: 'rift-staging-workers', reason: 'not-found' },
-  ]);
+  assert.deepEqual(result.skipped, [{ app: 'rift-staging-notifier', reason: 'has-volumes' }]);
   assert.ok(!calls.includes('apps destroy rift-staging-notifier --yes'));
 });
 
@@ -76,7 +73,6 @@ test('cleanupEmptyApps reports missing apps and malformed machine lists without 
   assert.deepEqual(result.skipped, [
     { app: 'rift-staging-notifier', reason: 'unknown-machines' },
     { app: 'rift-staging-realtime', reason: 'not-found' },
-    { app: 'rift-staging-workers', reason: 'not-found' },
   ]);
 });
 
@@ -92,9 +88,26 @@ test('cleanupEmptyApps keeps the app when a machine fails to destroy', () => {
   });
   const result = cleanupEmptyApps({ run });
   assert.deepEqual(result.destroyedMachines, []);
-  assert.deepEqual(result.skipped, [
-    { app: 'rift-staging-notifier', reason: 'machine-destroy-failed' },
-    { app: 'rift-staging-workers', reason: 'not-found' },
-  ]);
+  assert.deepEqual(result.skipped, [{ app: 'rift-staging-notifier', reason: 'machine-destroy-failed' }]);
   assert.deepEqual(result.deleted, ['rift-staging-realtime']);
+});
+
+test('cleanupEmptyApps scales live worker apps down to one machine without deleting them', () => {
+  const calls = [];
+  const run = fakeFlyctl({
+    'apps list --org personal --json': JSON.stringify(APPS),
+    'machines list --app rift-staging-api --json': JSON.stringify([{ id: 'a1' }]),
+    'machines list --app rift-staging-notifier --json': JSON.stringify([]),
+    'machines list --app rift-staging-realtime --json': JSON.stringify([]),
+    'machines list --app rift-staging-workers --json': JSON.stringify([{ id: 'w1' }, { id: 'w2' }, { id: 'w3' }]),
+    'scale count 1 --app rift-staging-workers --yes': '',
+    'volumes list --app rift-staging-notifier --json': JSON.stringify([]),
+    'volumes list --app rift-staging-realtime --json': JSON.stringify([]),
+    'apps destroy': '',
+  }, calls);
+  const result = cleanupEmptyApps({ run });
+  assert.deepEqual(result.scaled, [{ app: 'rift-staging-workers', from: 3 }]);
+  assert.deepEqual(result.machines['rift-staging-workers'], ['w1', 'w2', 'w3']);
+  assert.ok(!calls.some((c) => c.startsWith('machine destroy w')));
+  assert.ok(!calls.some((c) => c === 'apps destroy rift-staging-workers --yes'));
 });
