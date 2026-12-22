@@ -34,18 +34,23 @@ function VerdictBody({ data, view, color, onAppeal, onOpenInbox }: { data: Verdi
   return (
     <View style={styles.stack}>
       <ProofSeal status={data.status} xpAwarded={awardedXp(data)} />
-      <View style={[styles.verdict, verdict.tone === 'danger' && { borderLeftWidth: border.thick, borderLeftColor: color.danger, paddingLeft: space[3] }]}>
-        <Text variant="caption" style={{ color: toneColor }}>{verdict.kicker}</Text>
-        <Text variant="display" style={styles.num}>{verdict.headline}</Text>
-        {verdict.rankUp ? (
+      {data.status === 'approved' ? (
+        verdict.rankUp ? (
           <View style={styles.rankRow}><RankBadge rank={verdict.rankUp} /><Text variant="label">{verdict.detail}</Text></View>
-        ) : data.status !== 'approved' ? <Text variant="body" muted={verdict.tone !== 'danger'}>{verdict.detail}</Text> : null}
-      </View>
+        ) : null
+      ) : (
+        <View style={[styles.verdict, verdict.tone === 'danger' && { borderLeftWidth: border.thick, borderLeftColor: color.danger, paddingLeft: space[3] }]}>
+          <Text variant="caption" style={{ color: toneColor }}>{verdict.kicker}</Text>
+          <Text variant="display" style={styles.num}>{verdict.headline}</Text>
+          <Text variant="body" muted={verdict.tone !== 'danger'}>{verdict.detail}</Text>
+        </View>
+      )}
       {view ? (
         <View style={[styles.box, { borderTopColor: color.border }]}>
+          {view.action ? <Text variant="caption" style={{ color: color.action }}>{t('appeal.kicker')}</Text> : null}
           {view.title ? <Text variant="label">{view.title}</Text> : null}
           {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
-          {view.action ? <GhostButton label={view.action} disabled={view.busy} onPress={onAppeal} /> : null}
+          {view.action ? <PrimaryButton label={view.action} disabled={view.busy} onPress={onAppeal} /> : null}
           {onOpenInbox ? <GhostButton label={t('appeal.openInbox')} onPress={onOpenInbox} /> : null}
         </View>
       ) : null}
@@ -91,15 +96,19 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
   const view = appeal ? appealView(appeal) : null;
   useAnnounce(view?.note);
 
+  const appealPrimary = Boolean(view?.action);
+  const onContinue = () => state.kind === 'ready' && navigation.push(nextAfterVerdict(state.data));
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <SystemPanel kicker={`${screen.id} // SYSTEM`} accent={state.kind === 'ready'}>
+      <SystemPanel kicker={t('result.kicker')} accent={state.kind === 'ready'}>
         {state.kind === 'ready'
           ? <VerdictBody data={state.data} view={view} color={color} onAppeal={sendAppeal} onOpenInbox={appeal?.kind === 'open' ? () => navigation.push('Inbox') : undefined} />
           : <StateView state={state} copy={copyFor(nav.name)} onAction={load} />}
       </SystemPanel>
       {state.kind === 'ready' && screen.primary ? (
-        <PrimaryButton label={screen.primary.label} onPress={() => navigation.push(nextAfterVerdict(state.data))} />
+        appealPrimary
+          ? <GhostButton label={screen.primary.label} onPress={onContinue} />
+          : <PrimaryButton label={screen.primary.label} onPress={onContinue} />
       ) : null}
     </ScrollView>
   );

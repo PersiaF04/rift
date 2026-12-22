@@ -1,54 +1,68 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import type { AppealItem } from '../api/types.ts';
+import type { AppealItem, InboxItem } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
-import { copyFor, route, type RouteName } from '../navigation/routes.ts';
+import { copyFor, type RouteName } from '../navigation/routes.ts';
+import { routeForTarget } from '../notifications/deepLinks.ts';
 import { provider } from '../providers/index.ts';
-import { inboxLines, topAppealProofId } from '../result/inbox.ts';
-import type { ScreenState } from '../states/screenState.ts';
+import { appealStatusLine, topAppealProofId } from '../result/inbox.ts';
 import { StateView } from '../states/StateView.tsx';
-import { space } from '../theme/tokens.ts';
+import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
-import { previewState } from './load.ts';
+import { useScreen } from './useScreen.ts';
 
-// S21: appeal status list; Open passes the top appeal's proofId into S8 Result.
+// S21: push-mirror inbox (E11.R1, E11.R4) and appeal status list (#35).
 export function InboxScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
   const { color } = useTheme();
-  const screen = route(nav.name);
-  const [state, setState] = useState<ScreenState<AppealItem[]>>({ kind: 'loading' });
+  const { state, retry } = useScreen('Inbox', nav.params?.state, nav.params);
+  const [items, setItems] = useState<InboxItem[]>([]);
+  const [appeals, setAppeals] = useState<AppealItem[]>([]);
+  useEffect(() => {
+    if (state.kind !== 'ready') return;
+    provider.getInbox().then((r) => r.ok && setItems(r.value));
+    provider.getAppeals().then((r) => r.ok && setAppeals(r.value));
+  }, [state.kind]);
 
-  const load = useCallback(() => {
-    let live = true;
-    const forced = previewState(nav.params?.state);
-    if (forced) { setState(forced as ScreenState<AppealItem[]>); return; }
-    setState({ kind: 'loading' });
-    provider.getAppeals().then((r) => {
-      if (!live) return;
-      if (r.ok) { setState(r.value.length ? { kind: 'ready', data: r.value } : { kind: 'empty' }); return; }
-      const retryable = r.error.kind === 'unavailable' || r.error.kind === 'rate_limited';
-      setState(r.error.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable });
-    });
-    return () => { live = false; };
-  }, [nav.params?.state]);
-  useEffect(load, [load]);
-
-  const topProofId = state.kind === 'ready' ? topAppealProofId(state.data) : undefined;
+  const open = (item: InboxItem) => { const d = routeForTarget(item.target); navigation.push(d.name, d.params); };
+  const lead = items.find((i) => !i.read) ?? items[0];
+  const topProofId = topAppealProofId(appeals);
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      {state.kind === 'ready' ? (
-        <>
-          {inboxLines(state.data).map((line, i) => <Text key={state.data[i].appealId}>{line}</Text>)}
-          {screen.primary && topProofId ? (
-            <Button label={screen.primary.label} onPress={() => navigation.push('Result', { proofId: topProofId })} />
-          ) : null}
-        </>
-      ) : <StateView state={state} copy={copyFor(nav.name)} onAction={load} />}
+      {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('Inbox')} onAction={retry} /> : (
+        <View style={styles.list}>
+          {items.map((item) => (
+            <Pressable key={item.id} onPress={() => open(item)} accessibilityRole="button"
+              accessibilityLabel={t(item.read ? 'inbox.itemLabel' : 'inbox.itemLabelUnread', { title: item.title, body: item.body })}
+              style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}>
+              <Text variant="label">{item.read ? item.title : t('inbox.unread', { title: item.title })}</Text>
+              <Text muted>{item.body}</Text>
+            </Pressable>
+          ))}
+          {appeals.map((appeal) => {
+            const line = appealStatusLine(appeal);
+            return (
+              <Pressable key={appeal.appealId} onPress={() => navigation.push('Result', { proofId: appeal.proofId })}
+                accessibilityRole="button" accessibilityLabel={line}
+                style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}>
+                <Text>{line}</Text>
+              </Pressable>
+            );
+          })}
+          {lead ? <Button label={t('route.Inbox.primary')} onPress={() => open(lead)} />
+            : topProofId ? <Button label={t('route.Inbox.primary')} onPress={() => navigation.push('Result', { proofId: topProofId })} /> : null}
+          <Button label={t('inbox.settings')} variant="secondary" onPress={() => navigation.push('NotificationSettings')} />
+        </View>
+      )}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] } });
+const styles = StyleSheet.create({
+  content: { gap: space[4], padding: space[4] }, list: { gap: space[3] },
+  card: { minHeight: touchTarget, minWidth: touchTarget, padding: space[3], gap: space[1], borderWidth: border.thin, borderRadius: radius.sm },
+});
