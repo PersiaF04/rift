@@ -143,6 +143,7 @@ export const en = {
   'household.chatFailed': "That didn't save. Try again.",
   'household.chatOn': 'On. Posting starts once your house chat is linked. Never proof photos.',
   'household.chatOff': 'Off. Nothing is posted.',
+  'household.houseName': 'House name', 'household.matesPlaceholder': 'Sam, Ali, Jo', 'household.matesLabel': 'Housemates, comma separated', 'household.invite': 'Invite',
   'stat.loading': '{name}, loading',
   'stat.error': "{name} didn't load",
   'stat.order': 'Order', 'stat.focus': 'Focus', 'stat.vitality': 'Vitality', 'stat.knowledge': 'Knowledge',

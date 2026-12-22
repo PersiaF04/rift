@@ -132,6 +132,14 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
         invite: { code: 'RIFT-NEW1', expiresAt: new Date(now().getTime() + 7 * DAY_MS).toISOString(), expired: false }, spotChecks: [], chatOptIn: false, chatLink: null });
     }),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    async saveHouseholdRota(name, members, chores, key) {
+      if (!name.trim() || members.length < 2 || chores.length === 0)
+        return { ok: false, error: { kind: 'invalid', message: 'Add a house name, at least 2 housemates, and 1 chore.' } };
+      return once(key, () => {
+        houseMade = true;
+        return (household = { ...household, name: name.trim(), me: members[0].id, members: [...members], chores: [...chores], claims: [] });
+      });
+    },
     claimSlot: (day, key) => withHouse<ClaimResult>(key, (h) => {
       const me = h.members.find((m) => m.id === h.me);
       if (!Number.isInteger(day) || day < 0 || day > 6 || !me) return { ok: false, error: { kind: 'invalid', message: 'Invalid claim' } };

@@ -27,6 +27,8 @@ export interface RiftProvider {
   auditQueue(): Promise<ApiResult<AuditQueue>>;
   getHousehold(): Promise<ApiResult<Household | null>>;
   setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  // Replaces the household name, members and chores (resets replay claims; real backend preserves server member ids).
+  saveHouseholdRota(name: string, members: Household['members'], chores: string[], key: IdempotencyKey): Promise<ApiResult<Household>>;
   claimSlot(day: number, key: IdempotencyKey): Promise<ApiResult<ClaimResult>>;
   requestSwap(day: number, withMemberId: string, key: IdempotencyKey): Promise<ApiResult<Household>>;
   respondSwap(swapId: string, accept: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
