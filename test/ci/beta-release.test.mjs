@@ -158,6 +158,7 @@ test('validateBetaConfig requires an https beta API URL', () => {
 
 test('beta-release workflow captures eas JSON and summarises it after the build, even on failure', () => {
   const yml = readFileSync('.github/workflows/beta-release.yml', 'utf8');
+  assert.match(yml, /set -o pipefail\n\s+args=/, 'pipe to tee must not hide an eas build failure');
   assert.match(yml, /eas build .*--json \| tee "\$RUNNER_TEMP\/eas-beta\.json"/);
   const summary = yml.slice(yml.indexOf('beta-release-summary.mjs'));
   assert.ok(yml.indexOf('eas build') < yml.indexOf('beta-release-summary.mjs'));
