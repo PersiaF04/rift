@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, QuestKind } from '../api/types.ts';
 import type { ParamList } from '../navigation/linking.ts';
@@ -26,6 +27,7 @@ export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreen
   const [kind, setKind] = useState<QuestKind | 'all'>('all');
   const [selectedId, setSelectedId] = useState(questLibrary[0].id);
   const [note, setNote] = useState<string | null>(null);
+  useAnnounce(note ?? undefined);
   const [busy, setBusy] = useState(false);
   const key = useRef<IdempotencyKey | null>(null);
   const list = filterLibrary(kind);
