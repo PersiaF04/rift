@@ -18,6 +18,16 @@ type Options = {
 const DAY_MS = 86_400_000;
 const failures: Partial<Record<ReplayScenario, ApiError>> = { error: { kind: 'unavailable' }, offline: { kind: 'offline' } };
 
+function applySpotCheck(household: Recordings['household'], proofId: string, decision: 'confirm' | 'question'): ApiResult<Recordings['household']> {
+  const item = household.spotChecks.find((c) => c.proofId === proofId);
+  if (!item) return { ok: false, error: { kind: 'not_found' } };
+  if (item.confirmedBy) return { ok: false, error: { kind: 'invalid', message: `Already confirmed by ${item.confirmedBy}.` } };
+  if (item.questionedBy) return { ok: false, error: { kind: 'invalid', message: `Already questioned by ${item.questionedBy}.` } };
+  const reviewer = household.members.find((m) => m.id === household.me)?.name ?? 'You';
+  const patch = decision === 'confirm' ? { confirmedBy: reviewer } : { questionedBy: reviewer };
+  return { ok: true, value: { ...household, spotChecks: household.spotChecks.map((c) => (c.proofId === proofId ? { ...c, ...patch } : c)) } };
+}
+
 export function createReplayProvider({ scenario = 'normal', recordings = defaults, auditRate, now = () => new Date(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }: Options = {}): RiftProvider {
   const applied = new Map<IdempotencyKey, ApiResult<unknown>>();
   let sequence = 0;
@@ -38,8 +48,10 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   let household = recordings.household;
+  let trial = recordings.trial;
   let profile: PlayerProfile | null = scenario === 'empty' ? null : recordings.profile;
   let social = recordings.social;
+  let keeperSettings = recordings.keeperSettings;
   let notificationSettings = recordings.notificationSettings;
   let account = recordings.account;
   const authApplied = new Map<IdempotencyKey, AuthResult>();
@@ -65,10 +77,48 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
       appeals.set(proofId, appealId);
       return { appealId, proofId };
     }),
-    getStatus: () => reply(() => recordings.status),
+    getStatus: () => reply(() => ({ ...recordings.status, trialEligible: trial.status === 'eligible', openTrial: trial.status === 'open' })),
+    getRankTrial: () => reply(() => (scenario === 'empty' ? null : trial)),
+    startRankTrial: (key) => once(key, () => (trial = { ...trial, status: 'open', expiresAt: trial.expiresAt ?? new Date(now().getTime() + 7 * DAY_MS).toISOString() })),
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    async joinHousehold(code, key) {
+      const seen = applied.get(key);
+      if (seen) return seen as ApiResult<typeof household>;
+      if (failures[scenario]) return { ok: false, error: failures[scenario]! };
+      const clean = code.trim().toUpperCase();
+      if (!clean || household.invite.expired || clean !== household.invite.code.toUpperCase())
+        return { ok: false, error: { kind: 'invalid', message: household.invite.expired ? 'This invite has expired.' : 'Check the invite code.' } };
+      return once(key, () => (household = { ...household }));
+    },
+    rotateInvite: (key) => once(key, () => (household = {
+      ...household,
+      invite: { code: `RIFT-${4822 + ++sequence}`, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(), expired: false },
+    })),
+    linkHouseChat: (input, key) => once(key, () => {
+      const chatId = input.chatId.trim();
+      const same = household.chatLink?.channel === input.channel && household.chatLink?.chatId === chatId;
+      return (household = { ...household, chatOptIn: same ? household.chatOptIn : false, chatLink: { channel: input.channel, chatId, isTestChat: input.isTestChat ?? true } });
+    }),
+    unlinkHouseChat: (key) => once(key, () => (household = { ...household, chatOptIn: false, chatLink: null })),
+    async reviewSpotCheck(proofId, decision, key) {
+      const seen = applied.get(key);
+      if (seen) return seen as ApiResult<typeof household>;
+      await sleep(scenario === 'slow' ? 1500 : 150);
+      const err = failures[scenario];
+      if (err) return { ok: false, error: err };
+      const again = applied.get(key);
+      if (again) return again as ApiResult<typeof household>;
+      const result = applySpotCheck(household, proofId, decision);
+      if (result.ok) { household = result.value; applied.set(key, result); }
+      return result;
+    },
+    getLedger: () => reply(() => (scenario === 'empty' ? null : recordings.ledger)),
+    shareLedger: (ledgerId, key) => once(key, () => {
+      const shareId = `share-${++sequence}`;
+      return { shareId, url: `https://rift.app/ledger/${ledgerId}/${shareId}`, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString() };
+    }),
     getProfile: () => reply(() => profile),
     saveProfile: (input, key) => once(key, () => (profile = { rank: profile?.rank ?? recordings.profile.rank, ...input })),
     getSocial: () => reply(() => (scenario === 'empty' ? { ...social, friends: [], householdBoard: [], friendsBoard: [], duels: [] } : social)),
@@ -82,6 +132,8 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
         return (social = { ...social, duels: [...social.duels, duel] }), duel;
       });
     },
+    getKeeperSettings: () => reply(() => keeperSettings),
+    saveKeeperSettings: (next, key) => once(key, () => (keeperSettings = { ...next, updatedAt: new Date().toISOString() })),
     getInbox: () => reply(() => (scenario === 'empty' ? [] : recordings.inbox)),
     getNotificationSettings: () => reply(() => notificationSettings),
     saveNotificationSettings: (settings, key) => once(key, () => (notificationSettings = settings)),

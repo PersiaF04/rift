@@ -1,5 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScrollView, StyleSheet } from 'react-native';
+import { t } from '../i18n/index.ts';
 import { RankUpCeremony } from '../moments/RankUpCeremony.tsx';
 import { RiftOpenAlert } from '../moments/RiftOpenAlert.tsx';
 import { destination, type ParamList } from '../navigation/linking.ts';
@@ -15,15 +16,15 @@ type Props = NativeStackScreenProps<ParamList, RouteName>;
 export function RiftWindowScreen({ navigation, route: nav }: Props) {
   const { color } = useTheme();
   const next = destination(nav.name, nav.params);
-  const { state, retry } = useScreen(nav.name, nav.params?.state);
+  const { state, retry } = useScreen(nav.name, nav.params?.state, nav.params?.riftId);
   const [title, ...details] = state.kind === 'ready' && state.data.lines.length ? state.data.lines : ['Clear the desk'];
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {state.kind === 'ready' ? (
-        <RiftOpenAlert title={title} details={details} actionLabel={route(nav.name).primary?.label ?? 'Accept'}
+        <RiftOpenAlert surface={state.data.surface} title={title} details={details} actionLabel={route(nav.name).primary?.label ?? 'Accept'}
           onAccept={() => next && navigation.push(next.name, next.params)} />
       ) : (
-        <SystemPanel kicker="SYSTEM // STATUS"><StateView state={state} copy={copyFor(nav.name)} onAction={retry} /></SystemPanel>
+        <SystemPanel kicker={t('moment.systemStatus')}><StateView state={state} copy={copyFor(nav.name)} onAction={retry} /></SystemPanel>
       )}
     </ScrollView>
   );
@@ -40,7 +41,7 @@ export function RankUpScreen({ navigation, route: nav }: Props) {
           before={{ discipline: 3, focus: 2, order: 4 }} after={{ discipline: 5, focus: 4, order: 7 }}
           onContinue={() => next && navigation.push(next.name, next.params)} />
       ) : (
-        <SystemPanel kicker="SYSTEM // STATUS"><StateView state={state} copy={copyFor(nav.name)} onAction={retry} /></SystemPanel>
+        <SystemPanel kicker={t('moment.systemStatus')}><StateView state={state} copy={copyFor(nav.name)} onAction={retry} /></SystemPanel>
       )}
     </ScrollView>
   );

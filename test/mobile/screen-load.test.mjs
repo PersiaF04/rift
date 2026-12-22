@@ -12,6 +12,10 @@ test("the quest board shows the recorded Rifts as sample previews", async () => 
   const state = await loadScreen("Home", replay("normal"));
   assert.equal(state.kind, "ready");
   assert.match(state.data.lines[0], /^Clear the desk, about 40 XP, sample$/);
+  assert.equal(state.data.home[0].isTop, true);
+  assert.equal(state.data.home[0].title, "Clear the desk");
+  assert.equal(state.data.home[0].xpLabel, "About 40 XP");
+  assert.equal(state.data.home[1].isTop, false);
 });
 
 test("an empty board and a missing top Rift are designed empty states", async () => {
@@ -45,16 +49,22 @@ test("screens without a loader are ready, and any designed state can be previewe
   assert.equal(previewState("constructor"), undefined);
 });
 
-test("the Lens shows the scene, what was hidden and the AR or flat view; a failed scan is the error state", async () => {
+test("the Lens shows the scene, confidence, what was hidden and the AR or flat view; a failed scan is the error state", async () => {
   const lens = (o) => loadScreen("Lens", replay("normal"), createReplayLens(o));
-  assert.deepEqual((await lens()).data.lines, ["A desk is in view", "Hidden on this phone: face", "Lens view"]);
+  assert.deepEqual((await lens()).data.lines, ["A desk is in view (92% confidence)", "Hidden on this phone: face", "Lens view"]);
+  assert.equal((await lens({ detect: async () => ({ surface: "sink", regions: [] }) })).data.lines[0], "A sink is in view");
   assert.deepEqual(await lens({ detect: async () => ({ regions: [] }) }), { kind: "empty" });
   assert.deepEqual(await lens({ detect: async () => { throw new Error("model"); } }), { kind: "error", retryable: true });
 });
 
 test("the house screens read the household, and no house yet is a designed empty state", async () => {
   const lines = async (name) => (await loadScreen(name, replay("normal"))).data.lines;
-  assert.deepEqual((await lines("Household")).slice(0, 2), ["Flat 3", "Persia (you), Sam, Ali, Jo"]);
+  const household = (await loadScreen("Household", replay("normal"))).data;
+  assert.deepEqual(household.lines.slice(0, 2), ["Flat 3", "Persia (you), Sam, Ali, Jo"]);
+  assert.equal(household.household.name, "Flat 3");
+  assert.equal(household.household.memberCount, 4);
+  assert.equal(household.household.roster, "Persia (you), Sam, Ali, Jo");
+  assert.match(household.household.conflict, /^Sam claimed it first:/);
   assert.equal((await lines("RotaWeek"))[0], "Mon: Bins, Persia");
   assert.match((await lines("RotaWeek")).at(-1), /^Sam claimed it first: Wed, Floors\. Pick another day\.$/);
   assert.match((await lines("Invite"))[1], /QR code: placeholder/);

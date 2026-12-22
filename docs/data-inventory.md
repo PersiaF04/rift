@@ -22,6 +22,7 @@ Living inventory of every data store and external processor (E14.R1, `AGENTS.md`
 | `voice-ai` (External TTS / image gen) | Keeper script text, Ledger narration text, Echo portrait prompts | Low | **Zero-retention** tier; no user room photos sent | Ephemeral; outputs in `media-store` |
 | `payments` (Stripe, App Store, Google Play) | Billing identity, checkout/subscription state, store transaction IDs | Financial (no raw PANs in RIFT) | Provider-managed PCI scope; RIFT keeps provider IDs & entitlement status only | Subscription history exported; tax/billing tombstones retained as required by law |
 | `identity` (Passkeys, Apple/Google, App Attest, Play Integrity) | Sign-in assertions, device attestation tokens bound to server nonce | Auth / Security | Tokens verified and discarded; only public key IDs and verification outcomes kept | Auth links removed on account delete |
+| `chat-providers` (Telegram Bot API, WhatsApp Cloud API) | Text-only rota, turn and verdict summaries sent to opted-in household test chats; never proof images or media | Low (household chore text) | TLS in transit; allowlisted test chats only until launch; RIFT stores chat link ID only | Unlink removes link row; chat history governed by chat provider |
 | `telemetry` (`services/api/src/telemetry/`) | OTel traces, HTTP metrics, stdout JSON logs | Low (operational) | Spans omit URL, query, headers; `PRIVATE_FIELD` drops secrets/PII (nested scrub tracked in #170) | Operational only; no player PII |
 
 ## Review notes (2026-12-21)
