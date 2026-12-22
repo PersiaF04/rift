@@ -109,10 +109,6 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
   const step = tutorial[index], next = nextTutorialStep(index);
   const advance = async () => {
     if (next === undefined) return navigation.replace(tutorialComplete.name, tutorialComplete.params);
-    if (index === 0) {
-      play('quest-accepted', { userGesture: true, haptic: false });
-      void nativeMomentHaptics.trigger(haptics.role.reveal);
-    }
     if (index !== 0 && index !== 2) { setNote(undefined); return setIndex(next); }
     setBusy(true);
     const res = index === 0
@@ -122,6 +118,10 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
     setNote(res.note);
     if (!res.ok) return;
     if ('before' in res) before.current = res.before;
+    if (index === 0) {
+      play('quest-accepted', { userGesture: true, haptic: false });
+      void nativeMomentHaptics.trigger(haptics.role.reveal);
+    }
     setIndex(next);
   };
 
