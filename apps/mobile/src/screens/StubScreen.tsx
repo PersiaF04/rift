@@ -90,7 +90,9 @@ export function StubScreen({ navigation, route: nav, children }: Props) {
   const step = onboardingStep(nav.name, nav.params?.page);
   const next = destination(nav.name, nav.params);
   const { state, retry } = useScreen(nav.name, nav.params?.state, nav.params);
-  const pushNext = next ? () => opener(navigation).push(next.name, next.params) : undefined;
+  const nextParams = state.kind === 'ready' && state.data.riftId
+    ? { ...next?.params, riftId: state.data.riftId } : next?.params;
+  const pushNext = next ? () => opener(navigation).push(next.name, nextParams) : undefined;
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       <View style={styles.stack}>
