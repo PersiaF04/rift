@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Animated, Easing, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -87,7 +87,6 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
   const { state, retry } = useScreen(nav.name, nav.params?.state);
   const progress = useEntrance(state.kind === 'ready');
   const { play, preload, unlock } = useSfx();
-  useLayoutEffect(() => navigation.setOptions({ headerShown: false }), [navigation]);
   // Only browsers need a tap before sound; on a phone the first window opens with its cue and haptic.
   useEffect(() => {
     if (state.kind !== 'ready') return;
@@ -100,12 +99,11 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
     return () => { live = false; };
   }, [state.kind, n, play, preload, unlock]);
   const skip = () => navigation.push(target.name, target.params);
-  const back = n && n > 1 && navigation.canGoBack() ? () => navigation.goBack() : undefined;
-  const padding = { paddingTop: space[3] + insets.top, paddingBottom: space[3] + insets.bottom, paddingLeft: space[3] + insets.left, paddingRight: space[3] + insets.right };
+  const padding = { paddingTop: space[3], paddingBottom: space[3] + insets.bottom, paddingLeft: space[3] + insets.left, paddingRight: space[3] + insets.right };
   return (
     <ThemeOverride value={{ textScale: scale ?? textScale }}>
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={[styles.content, padding]}>
-        <OnboardingWindow progress={progress} step={step && n && m ? { n, m, label: step } : undefined} onBack={back}>
+        <OnboardingWindow progress={progress} step={step && n && m ? { n, m, label: step } : undefined}>
           {state.kind === 'ready' ? (
             <>
               <TypedHeading text={title} progress={progress.heading} />

@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
 
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import { t } from '../i18n/index.ts';
-import { border, glow, radius, space, touchTarget } from '../theme/tokens.ts';
+import { border, glow, radius, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Text } from '../ui/Text.tsx';
 import type { Progress } from './useEntrance.ts';
 
-type Props = { progress: Progress; step?: { n: number; m: number; label: string }; onBack?: () => void; children: ReactNode };
+type Props = { progress: Progress; step?: { n: number; m: number; label: string }; children: ReactNode };
 
 function Frame({ progress }: { progress: Progress }) {
   const { scheme, color } = useTheme();
@@ -30,17 +30,13 @@ function Frame({ progress }: { progress: Progress }) {
 }
 
 // Full-height System window: the frame, a title bar with the step, and whatever the step shows.
-export function OnboardingWindow({ progress, step, onBack, children }: Props) {
+export function OnboardingWindow({ progress, step, children }: Props) {
   const { color } = useTheme();
   return (
     <View style={styles.window}>
       <Frame progress={progress} />
       <View style={styles.bar}>
-        {onBack ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={t('header.back')} onPress={onBack} style={styles.back}>
-            <Text variant="label">{t('header.back')}</Text>
-          </Pressable>
-        ) : <Text variant="label" style={{ color: color.action }}>{t('welcome.system')}</Text>}
+        <Text variant="label" style={{ color: color.action }}>{t('welcome.system')}</Text>
         {step ? <Text variant="label" muted>{step.label}</Text> : null}
       </View>
       {step ? (
@@ -74,8 +70,7 @@ const styles = StyleSheet.create({
   topRight: { top: 0, right: 0, borderTopWidth: border.thick, borderRightWidth: border.thick, borderTopRightRadius: radius.md },
   bottomLeft: { bottom: 0, left: 0, borderBottomWidth: border.thick, borderLeftWidth: border.thick, borderBottomLeftRadius: radius.md },
   bottomRight: { bottom: 0, right: 0, borderBottomWidth: border.thick, borderRightWidth: border.thick, borderBottomRightRadius: radius.md },
-  bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: touchTarget, paddingHorizontal: space[4], paddingTop: space[1] },
-  back: { minHeight: touchTarget, minWidth: touchTarget, justifyContent: 'center' },
+  bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: space[4], paddingBottom: space[2] },
   track: { flexDirection: 'row', gap: space[2], paddingHorizontal: space[4] },
   segment: { flex: 1, height: space[1], borderWidth: border.thin, borderRadius: radius.sm },
   content: { flexGrow: 1, padding: space[4], paddingTop: space[6], gap: space[4] },
