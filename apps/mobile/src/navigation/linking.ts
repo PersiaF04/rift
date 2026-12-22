@@ -7,7 +7,7 @@ import { devRoutes, route, routes, type DevRouteName, type RouteName } from './r
 
 // `state` previews a designed state and `scale` previews Dynamic Type (1..3): rift://welcome?scale=2.5
 export type Params = {
-  page?: number; state?: string; scale?: number; riftId?: string; proofId?: string; appealId?: string;
+  page?: number; state?: string; scale?: number; permission?: string; noCamera?: boolean; riftId?: string; proofId?: string; appealId?: string;
   ledgerId?: string; householdId?: string; duelId?: string; day?: number; rank?: Rank; code?: string;
 } | undefined;
 export type ParamList = Record<RouteName | DevRouteName, Params>;
@@ -29,16 +29,22 @@ export const initialParams: Params = { page: 1 };
 export const devScreens = (globalThis as { __DEV__?: boolean }).__DEV__ === true ? devRoutes : [];
 
 export const pathFor = (name: RouteName | DevRouteName) => name.replace(/(?<!^)([A-Z])/g, '-$1').toLowerCase();
+const parseBool = (v: string) => v === 'true' || v === '1';
 
 // Deep links (and Expo web URLs): /welcome?page=2, /camera-priming, … /status.
 // URL params arrive as strings; `page` and `scale` are parsed so onboarding and Dynamic Type previews match.
 export const linking = {
   prefixes: ['rift://'],
   config: { screens: {
-    ...Object.fromEntries(routes.map((r) => [r.name, { path: pathFor(r.name), parse: { page: Number, day: Number, scale: parseScale } }])),
+    ...Object.fromEntries(routes.map((r) => [r.name, { path: pathFor(r.name), parse: { page: Number, day: Number, scale: parseScale, noCamera: parseBool } }])),
     ...Object.fromEntries(devScreens.map((r) => [r.name, { path: pathFor(r.name) }])),
   } },
 };
+
+const flowParams = (p: Params): Params =>
+  p?.noCamera || p?.riftId || p?.proofId
+    ? { ...(p.noCamera ? { noCamera: true } : {}), ...(p.riftId ? { riftId: p.riftId } : {}), ...(p.proofId ? { proofId: p.proofId } : {}) }
+    : undefined;
 
 // Resolves notification deep links (including shorthand paths like /rift/<id>) into React Navigation state.
 export function resolveLinkPath(path: string) {
@@ -48,11 +54,10 @@ export function resolveLinkPath(path: string) {
   const state = new URL(raw).searchParams.get('state') ?? undefined;
   return { routes: [{ name: dest.name, params: state ? { ...dest.params, state } : dest.params }] };
 }
-
 // The primary action's destination: the welcome flow while onboarding, else the route table.
 export function destination(name: RouteName, params: Params): { name: Exclude<RouteName, 'Paywall' | 'EchoGallery'>; params: Params } | undefined {
   const step = welcomeNext(name, params?.page);
   if (step) return step;
   const next = route(name).primary?.next;
-  return next ? { name: next, params: undefined } : undefined;
+  return next ? { name: next, params: flowParams(params) } : undefined;
 }

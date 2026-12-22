@@ -1,4 +1,4 @@
-import type { ApiError, ApiResult, AuthErrorKind, AuthResult, ClaimResult, Household, IdempotencyKey, LinkedService, PlayerProfile, Rift } from '../../api/types.ts';
+import type { ApiError, ApiResult, AuthErrorKind, AuthResult, ClaimResult, Household, IdempotencyKey, LinkedService, PlayerProfile, ProofSubmission, Rift } from '../../api/types.ts';
 import { buildAuditQueue } from '../../audit/sample.ts';
 import { firstClaim } from '../../house/rota.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
@@ -61,6 +61,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     offline: 'network', error: 'unavailable', cancelled: 'cancelled', account_exists: 'account_exists',
   };
   const appeals = new Map<string, string>(); // proof id → its open appeal
+  const submitted = new Map<string, ProofSubmission>();
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
   const updateService = async (id: string, key: IdempotencyKey, patch: (s: LinkedService) => LinkedService): Promise<ApiResult<LinkedService>> => {
     const res = await once(key, () => {
@@ -89,9 +90,18 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     },
     acceptRift: (riftId, key) => once(key, () => ({ riftId, startedAt: new Date().toISOString() })),
     getProofNonce: (riftId) => reply(() => ({ value: `replay-${riftId}-${++sequence}`, expiresAt: new Date(Date.now() + 300_000).toISOString() })),
-    submitProof: (_proof, key) => once(key, () => ({ proofId: `proof-${++sequence}`, status: 'pending_verification' as const })),
-    getVerdict: (proofId) => reply(() => (scenario === 'rejected'
-      ? { proofId, ...recordings.rejection, appealId: appeals.get(proofId) } : { proofId, ...recordings.verdict })),
+    submitProof: (proof, key) => once(key, () => {
+      const proofId = `proof-${++sequence}`;
+      submitted.set(proofId, proof);
+      return { proofId, status: 'pending_verification' as const };
+    }),
+    getVerdict: (proofId) => reply(() => {
+      if (scenario === 'rejected') return { proofId, ...recordings.rejection, appealId: appeals.get(proofId) };
+      const proof = submitted.get(proofId);
+      // Housemate and linked-service proofs wait on someone else; recall is graded on submit like camera.
+      if (proof && (proof.kind === 'housemate' || proof.kind === 'linked_service')) return { proofId, status: 'pending_verification' as const };
+      return { proofId, ...recordings.verdict };
+    }),
     appeal: (proofId, key) => once(key, () => {
       const appealId = appeals.get(proofId) ?? `appeal-${++sequence}`;
       appeals.set(proofId, appealId);

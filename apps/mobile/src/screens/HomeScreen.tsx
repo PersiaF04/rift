@@ -30,13 +30,13 @@ const quickLinks: readonly { route: 'Status' | 'Household' | 'Ledger' | 'Setting
 // S10 (E5.R5): daily and weekly boards sized to today's energy, with sample Rifts instead of a blank board.
 export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
   const { color } = useTheme();
-  const { state, retry } = useScreen('Home', nav.params?.state);
+  const { state, retry } = useScreen('Home', nav.params);
   const [cadence, setCadence] = useState<Cadence>('daily');
   const [energy, setEnergy] = useState<Energy>('medium');
   const loaded = state.kind === 'ready' || state.kind === 'empty';
   const { rifts, note } = questBoard((state.kind === 'ready' && state.data.rifts) || [], cadence, energy);
   useAnnounce(loaded ? note : undefined);
-  const openRift = (id: string) => navigation.push('RiftWindow', { riftId: id });
+  const openRift = (id: string) => navigation.push('RiftWindow', { riftId: id, ...(nav.params?.noCamera ? { noCamera: true } : {}) });
   const openTop = () => openRift(rifts[0].id);
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>

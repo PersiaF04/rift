@@ -9,6 +9,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     baseUrl: process.env.EXPO_BASE_URL ?? '',
     providers: process.env.RIFT_PROVIDERS ?? 'replay',
     replayScenario: process.env.RIFT_REPLAY_SCENARIO ?? 'normal',
+    cameraPermission: process.env.RIFT_CAMERA_PERMISSION,
     ...(process.env.EAS_PROJECT_ID ? { eas: { projectId: process.env.EAS_PROJECT_ID } } : {}),
   },
 });
