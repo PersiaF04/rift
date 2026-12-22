@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.ts';
 import type { StateCopy } from '../states/screenState.ts';
 
 // S1–S11 from docs/prd/screens.md: one primary action each, and the copy for its designed
@@ -8,79 +9,109 @@ import type { StateCopy } from '../states/screenState.ts';
 
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
-  | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger';
+  | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'RankTrial' | 'Tutorial'
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'EchoGallery' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'Paywall' | 'SignIn' | 'AccountClaim' | 'LinkedServices' | 'ReportProblem' | 'QuestLibrary' | 'QuestEditor';
 
 export type Route = {
   id: `S${number}`;
   name: RouteName;
   title: string;
-  primary?: { label: string; next?: RouteName };
+  primary?: { label: string; next?: Exclude<RouteName, 'Paywall' | 'EchoGallery'> };
   copy: Partial<StateCopy>;
 };
 
 const defaults: StateCopy = {
-  loading: 'Loading',
-  error: { title: "That didn't work", body: 'Nothing was lost.', action: 'Try again' },
-  offline: { title: "You're offline", body: 'Your progress is kept on this phone and sends when you are back.' },
+  loading: t('state.loading'),
+  error: { title: t('route.default.errorTitle'), body: t('route.default.errorBody'), action: t('state.retry') },
+  offline: { title: t('route.default.offlineTitle'), body: t('route.default.offlineBody') },
 };
 
 export const routes: readonly Route[] = [
-  { id: 'S1', name: 'Welcome', title: 'Welcome', primary: { label: 'Start', next: 'CameraPriming' },
-    copy: { offline: { title: "You're offline", body: 'Play the tutorial Rift here. XP lands once the server checks it.' } } },
-  { id: 'S1', name: 'Tutorial', title: 'Tutorial Rift', primary: { label: 'Open the quest board', next: 'Home' },
-    copy: { loading: 'Opening the tutorial Rift', error: { title: "The tutorial Rift didn't open", body: 'Nothing was lost.' },
-      offline: { title: 'Playing on this phone', body: 'The tutorial runs offline. Nothing is awarded until the server checks a proof.' } } },
-  { id: 'S2', name: 'CameraPriming', title: 'The Lens needs your camera', primary: { label: 'Allow camera', next: 'Lens' },
-    copy: { error: { title: 'Camera is off', body: 'You can still play. Pick a Rift from the catalogue.' } } },
-  { id: 'S3', name: 'Lens', title: 'The Lens', primary: { label: 'Open a Rift here', next: 'RiftWindow' },
-    copy: { empty: { title: 'Point at a desk, sink or floor', body: 'Hold the phone steady for a moment.' }, loading: 'Scanning the room',
-      error: { title: 'Redaction failed', body: 'Nothing was uploaded.', action: 'Retry' } } },
-  { id: 'S4', name: 'RiftWindow', title: 'A Rift has opened', primary: { label: 'Accept', next: 'ActiveRift' },
-    copy: { error: { title: "The Keeper can't read the room", body: 'Nothing was lost. Try again in a moment.' } } },
-  { id: 'S5', name: 'ActiveRift', title: 'Rift in progress', primary: { label: 'Capture proof', next: 'ProofCapture' },
-    copy: { loading: 'Rift timer running', offline: { title: 'Paused', body: 'The Rift paused while the app was away.' } } },
-  { id: 'S6', name: 'ProofCapture', title: 'Before and after', primary: { label: 'Seal proof', next: 'Judging' },
-    copy: { loading: 'Uploading proof', offline: { title: 'Upload queued', body: 'Your proof is saved and sends when you are back online.' } } },
-  { id: 'S7', name: 'Judging', title: 'Judging', primary: { label: 'See the result', next: 'Result' },
-    copy: { loading: 'The Keeper is checking',
-      error: { title: 'Pending verification', body: 'Your proof is safe. It is never rejected because a check is down.' } } },
-  { id: 'S8', name: 'Result', title: 'Proof sealed', primary: { label: 'Continue', next: 'RankUp' },
-    copy: { error: { title: "The verdict didn't load", body: 'Your proof is safe and stays pending verification.' } } },
-  { id: 'S9', name: 'RankUp', title: 'Rank up', primary: { label: 'Continue', next: 'Home' }, copy: {} },
-  { id: 'S10', name: 'Home', title: 'Quest board', primary: { label: 'Open the top Rift', next: 'RiftWindow' },
-    copy: { empty: { title: 'Sample Rifts for today', body: 'Clear one to see how proof and XP work.' }, loading: "Loading today's Rifts",
-      offline: { title: "You're offline", body: 'Showing the board saved on this phone.' } } },
-  { id: 'S11', name: 'Status', title: 'Status', primary: { label: 'Start Rank Trial' },
-    copy: { empty: { title: 'New player', body: 'Discipline, Focus, Order, Knowledge and Vitality grow from the Rifts you clear.' },
-      loading: 'Loading your status', offline: { title: "You're offline", body: 'Showing your last saved status.' } } },
-  { id: 'S13', name: 'Household', title: 'Your house', primary: { label: 'Claim my turn', next: 'RotaWeek' },
-    copy: { empty: { title: 'Invite your house', body: 'Share your link or QR code. The rota starts when someone joins.' }, loading: 'Loading your house',
-      offline: { title: "You're offline", body: 'Your house and rota load when you are back online.' } } },
-  { id: 'S14', name: 'RotaWeek', title: 'This week', primary: { label: 'Swap or claim', next: 'SpotCheck' },
-    copy: { empty: { title: 'No rota yet', body: 'Create one: add your housemates and the week fills itself.' }, loading: 'Loading the rota' } },
-  { id: 'S15', name: 'Invite', title: 'Join the house', primary: { label: 'Join house', next: 'Household' },
-    copy: { empty: { title: 'No invite yet', body: 'Ask a housemate to send you their link.' }, loading: 'Checking the invite' } },
-  { id: 'S16', name: 'SpotCheck', title: 'Spot-check', primary: { label: 'Confirm', next: 'Household' },
-    copy: { empty: { title: 'Nothing to check', body: 'When a housemate clears a Rift, it shows here for you to confirm.' }, loading: 'Loading spot-checks' } },
-  { id: 'S18', name: 'Ledger', title: 'Weekly Ledger', primary: { label: 'Share' },
-    copy: { empty: { title: 'Your first Ledger arrives Sunday', body: 'Preview: cleared Rifts, house wins and rank moments become panels as you play.' },
-      loading: 'Revealing panels',
-      error: { title: 'Generation pending', body: 'Your weekly Ledger is still being assembled. Try again shortly.', action: 'Try again' },
-      offline: { title: 'Generation pending', body: 'Your Ledger loads when you are back online.' } } },
-  { id: 'S20', name: 'Friends', title: 'Friends', primary: { label: 'Challenge to a duel' },
-    copy: { empty: { title: 'Invite friends', body: 'Share your handle or link. Household and friends boards appear once someone joins.' },
-      loading: 'Loading friends and boards', offline: { title: "You're offline", body: 'Showing your saved friends and weekly board.' } } },
-  { id: 'S11', name: 'ProfileSetup', title: 'Profile setup', primary: { label: 'Save profile', next: 'Status' },
-    copy: { empty: { title: 'Set up your profile', body: 'Choose a handle, timezone and energy pattern to tune your Rifts.' },
-      loading: 'Loading your profile', offline: { title: "You're offline", body: 'Profile changes save when you are back online.' } } },
-  { id: 'S22', name: 'Settings', title: 'Settings', primary: { label: 'System sounds' }, copy: {} },
-  { id: 'S24', name: 'Privacy', title: 'Privacy and data', primary: { label: 'Export my data' },
-    copy: { loading: 'Loading what RIFT holds', error: { title: "Your data summary didn't load", body: 'Nothing was changed.', action: 'Try again' },
-      offline: { title: "You're offline", body: 'Export and deletion need a connection. Nothing was changed.' } } },
-  { id: 'S23', name: 'KeeperSettings', title: 'Keeper settings', primary: { label: 'Save' },
-    copy: { loading: 'Loading Keeper settings',
-      offline: { title: "You're offline", body: 'Changes stay on this phone and sync when you are back.' } } },
+  { id: 'S1', name: 'Welcome', title: t('route.Welcome.title'), primary: { label: t('route.Welcome.primary'), next: 'CameraPriming' },
+    copy: { offline: { title: t('route.default.offlineTitle'), body: t('route.Welcome.offlineBody') } } },
+  { id: 'S1', name: 'Tutorial', title: t('route.Tutorial.title'), primary: { label: t('route.Tutorial.primary'), next: 'Home' },
+    copy: { loading: t('route.Tutorial.loading'), error: { title: t('route.Tutorial.errorTitle'), body: t('route.default.errorBody') },
+      offline: { title: t('route.Tutorial.offlineTitle'), body: t('route.Tutorial.offlineBody') } } },
+  { id: 'S2', name: 'CameraPriming', title: t('route.CameraPriming.title'), primary: { label: t('route.CameraPriming.primary'), next: 'Lens' },
+    copy: { error: { title: t('route.CameraPriming.errorTitle'), body: t('route.CameraPriming.errorBody') } } },
+  { id: 'S3', name: 'Lens', title: t('route.Lens.title'), primary: { label: t('route.Lens.primary'), next: 'RiftWindow' },
+    copy: { empty: { title: t('route.Lens.emptyTitle'), body: t('route.Lens.emptyBody') }, loading: t('route.Lens.loading'),
+      error: { title: t('route.Lens.errorTitle'), body: t('route.Lens.errorBody'), action: t('route.Lens.errorAction') } } },
+  { id: 'S4', name: 'RiftWindow', title: t('route.RiftWindow.title'), primary: { label: t('route.RiftWindow.primary'), next: 'ActiveRift' },
+    copy: { error: { title: t('route.RiftWindow.errorTitle'), body: t('route.RiftWindow.errorBody') } } },
+  { id: 'S5', name: 'ActiveRift', title: t('route.ActiveRift.title'), primary: { label: t('route.ActiveRift.primary'), next: 'ProofCapture' },
+    copy: { loading: t('route.ActiveRift.loading'), offline: { title: t('route.ActiveRift.offlineTitle'), body: t('route.ActiveRift.offlineBody') } } },
+  { id: 'S6', name: 'ProofCapture', title: t('route.ProofCapture.title'), primary: { label: t('route.ProofCapture.primary'), next: 'Judging' },
+    copy: { loading: t('route.ProofCapture.loading'), offline: { title: t('route.ProofCapture.offlineTitle'), body: t('route.ProofCapture.offlineBody') } } },
+  { id: 'S7', name: 'Judging', title: t('route.Judging.title'), primary: { label: t('route.Judging.primary'), next: 'Result' },
+    copy: { loading: t('route.Judging.loading'),
+      error: { title: t('route.Judging.errorTitle'), body: t('route.Judging.errorBody') } } },
+  { id: 'S8', name: 'Result', title: t('route.Result.title'), primary: { label: t('route.Result.primary'), next: 'RankUp' },
+    copy: { error: { title: t('route.Result.errorTitle'), body: t('route.Result.errorBody') } } },
+  { id: 'S9', name: 'RankUp', title: t('route.RankUp.title'), primary: { label: t('route.RankUp.primary'), next: 'Home' }, copy: {} },
+  { id: 'S10', name: 'Home', title: t('route.Home.title'), primary: { label: t('route.Home.primary'), next: 'RiftWindow' },
+    copy: { empty: { title: t('route.Home.emptyTitle'), body: t('route.Home.emptyBody') }, loading: t('route.Home.loading'),
+      offline: { title: t('route.default.offlineTitle'), body: t('route.Home.offlineBody') } } },
+  { id: 'S11', name: 'Status', title: t('route.Status.title'), primary: { label: t('route.Status.primary'), next: 'RankTrial' },
+    copy: { empty: { title: t('route.Status.emptyTitle'), body: t('route.Status.emptyBody') },
+      loading: t('route.Status.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.Status.offlineBody') } } },
+  { id: 'S12', name: 'RankTrial', title: t('route.RankTrial.title'), primary: { label: t('route.RankTrial.primary'), next: 'Home' },
+    copy: { empty: { title: t('route.RankTrial.emptyTitle'), body: t('route.RankTrial.emptyBody') }, loading: t('route.RankTrial.loading'),
+      error: { title: t('route.RankTrial.errorTitle'), body: t('route.RankTrial.errorBody') },
+      offline: { title: t('route.RankTrial.offlineTitle'), body: t('route.RankTrial.offlineBody') } } },
+  { id: 'S13', name: 'Household', title: t('route.Household.title'), primary: { label: t('route.Household.primary'), next: 'RotaWeek' },
+    copy: { empty: { title: t('route.Household.emptyTitle'), body: t('route.Household.emptyBody') }, loading: t('route.Household.loading'),
+      offline: { title: t('route.default.offlineTitle'), body: t('route.Household.offlineBody') } } },
+  { id: 'S14', name: 'RotaWeek', title: t('route.RotaWeek.title'), primary: { label: t('route.RotaWeek.primary'), next: 'SpotCheck' },
+    copy: { empty: { title: t('route.RotaWeek.emptyTitle'), body: t('route.RotaWeek.emptyBody') }, loading: t('route.RotaWeek.loading') } },
+  { id: 'S15', name: 'Invite', title: t('route.Invite.title'), primary: { label: t('route.Invite.primary'), next: 'Household' },
+    copy: { empty: { title: t('route.Invite.emptyTitle'), body: t('route.Invite.emptyBody') }, loading: t('route.Invite.loading') } },
+  { id: 'S16', name: 'SpotCheck', title: t('route.SpotCheck.title'), primary: { label: t('route.SpotCheck.primary'), next: 'Household' },
+    copy: { empty: { title: t('route.SpotCheck.emptyTitle'), body: t('route.SpotCheck.emptyBody') }, loading: t('route.SpotCheck.loading') } },
+  { id: 'S18', name: 'Ledger', title: t('route.Ledger.title'), primary: { label: t('route.Ledger.primary') },
+    copy: { empty: { title: t('route.Ledger.emptyTitle'), body: t('route.Ledger.emptyBody') }, loading: t('route.Ledger.loading'),
+      error: { title: t('route.Ledger.pendingTitle'), body: t('route.Ledger.errorBody'), action: t('route.Privacy.errorAction') },
+      offline: { title: t('route.Ledger.pendingTitle'), body: t('route.Ledger.offlineBody') } } },
+  { id: 'S19', name: 'EchoGallery', title: 'Echo gallery', primary: { label: 'Open an Echo' },
+    copy: { empty: { title: 'No Echoes earned yet', body: 'Clear Rifts to unlock Echoes. Each mark holds the real moments behind it.' },
+      loading: 'Loading your Echoes', offline: { title: "You're offline", body: 'Your Echoes load when you are back online.' } } },
+  { id: 'S20', name: 'Friends', title: t('route.Friends.title'), primary: { label: t('route.Friends.primary') },
+    copy: { empty: { title: t('route.Friends.emptyTitle'), body: t('route.Friends.emptyBody') },
+      loading: t('route.Friends.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.Friends.offlineBody') } } },
+  { id: 'S21', name: 'Inbox', title: t('route.Inbox.title'), primary: { label: t('route.Inbox.primary'), next: 'Home' },
+    copy: { empty: { title: t('route.Inbox.emptyTitle'), body: t('route.Inbox.emptyBody') }, loading: t('route.Inbox.loading'),
+      offline: { title: t('route.default.offlineTitle'), body: t('route.Inbox.offlineBody') } } },
+  { id: 'S23', name: 'NotificationSettings', title: t('route.NotificationSettings.title'), primary: { label: t('route.NotificationSettings.primary'), next: 'Inbox' },
+    copy: { loading: t('route.NotificationSettings.loading') } },
+  { id: 'S29', name: 'SignIn', title: t('route.SignIn.title'), primary: { label: t('route.SignIn.primary'), next: 'Home' },
+    copy: { loading: t('route.SignIn.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.SignIn.offlineBody') } } },
+  { id: 'S30', name: 'AccountClaim', title: t('route.AccountClaim.title'), primary: { label: t('route.AccountClaim.primary'), next: 'Home' },
+    copy: { loading: t('route.AccountClaim.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.AccountClaim.offlineBody') } } },
+  { id: 'S11', name: 'ProfileSetup', title: t('route.ProfileSetup.title'), primary: { label: t('route.ProfileSetup.primary'), next: 'Status' },
+    copy: { empty: { title: t('route.ProfileSetup.emptyTitle'), body: t('route.ProfileSetup.emptyBody') },
+      loading: t('route.ProfileSetup.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.ProfileSetup.offlineBody') } } },
+  { id: 'S22', name: 'Settings', title: t('route.Settings.title'), primary: { label: t('route.Settings.primary') }, copy: {} },
+  { id: 'S24', name: 'Privacy', title: t('route.Privacy.title'), primary: { label: t('route.Privacy.primary') },
+    copy: { loading: t('route.Privacy.loading'), error: { title: t('route.Privacy.errorTitle'), body: t('route.Privacy.errorBody'), action: t('route.Privacy.errorAction') },
+      offline: { title: t('route.default.offlineTitle'), body: t('route.Privacy.offlineBody') } } },
+  { id: 'S23', name: 'KeeperSettings', title: t('route.KeeperSettings.title'), primary: { label: t('route.KeeperSettings.primary') },
+    copy: { loading: t('route.KeeperSettings.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.KeeperSettings.offlineBody') } } },
+  { id: 'S25', name: 'Paywall', title: 'RIFT Plus', primary: { label: 'Start trial' },
+    copy: { loading: 'Price loading',
+      error: { title: 'Store unavailable', body: 'Try again later. Free play keeps working.', action: 'Try again' },
+      offline: { title: "You're offline", body: 'Store prices load when you are back online. Free play keeps working.' } } },
+  { id: 'S26', name: 'QuestLibrary', title: t('route.QuestLibrary.title'), primary: { label: t('route.QuestLibrary.primary'), next: 'Home' },
+    copy: { loading: t('route.QuestLibrary.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.QuestLibrary.offlineBody') } } },
+  { id: 'S27', name: 'QuestEditor', title: t('route.QuestEditor.title'), primary: { label: t('route.QuestEditor.primary'), next: 'Home' },
+    copy: { loading: t('route.QuestEditor.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.QuestEditor.offlineBody') } } },
+  { id: 'S28', name: 'LinkedServices', title: t('route.LinkedServices.title'), primary: { label: t('route.LinkedServices.primary') },
+    copy: { empty: { title: t('route.LinkedServices.emptyTitle'), body: t('route.LinkedServices.emptyBody') }, loading: t('route.LinkedServices.loading'),
+      error: { title: t('route.LinkedServices.errorTitle'), body: t('route.LinkedServices.errorBody'), action: t('common.retry') },
+      offline: { title: t('route.default.offlineTitle'), body: t('route.LinkedServices.offlineBody') } } },
+  { id: 'S22', name: 'ReportProblem', title: t('route.ReportProblem.title'), primary: { label: t('route.ReportProblem.primary') },
+    copy: { empty: { title: t('route.ReportProblem.emptyTitle'), body: t('route.ReportProblem.emptyBody') },
+      loading: t('route.ReportProblem.loading'), error: { title: t('route.ReportProblem.errorTitle'), body: t('route.default.errorBody') },
+      offline: { title: t('route.default.offlineTitle'), body: t('route.ReportProblem.offlineBody') } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
@@ -98,4 +129,4 @@ export function copyFor(name: RouteName): StateCopy {
 
 // Developer screens: linked and registered only in dev builds, never part of the player flow.
 export type DevRouteName = 'Gallery';
-export const devRoutes: readonly { name: DevRouteName; title: string }[] = [{ name: 'Gallery', title: 'Component gallery' }];
+export const devRoutes: readonly { name: DevRouteName; title: string }[] = [{ name: 'Gallery', title: t('route.Gallery.title') }];

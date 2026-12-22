@@ -49,3 +49,17 @@ test("mute suppresses playback, persists to storage, and restores on preload", a
   assert.equal(restored.play("proof-accepted"), false);
   assert.deepEqual(played, []);
 });
+
+test("a second preload waits for the first, so a cue played after it is loaded and respects mute", async () => {
+  let release; const played = [];
+  const gate = new Promise((r) => { release = r; });
+  const ctrl = createSfxController({
+    configureAudio: () => gate, loadPlayer: (cue) => ({ play: () => played.push(cue) }), storage: makeStorage(),
+  });
+  void ctrl.preload();
+  const cue = ctrl.preload().then(() => { ctrl.unlock(); return ctrl.play("system-open"); });
+  assert.deepEqual(played, []);
+  release();
+  assert.equal(await cue, true);
+  assert.deepEqual(played, ["system-open"]);
+});

@@ -40,11 +40,13 @@ One primary action per screen; first run teaches by playing; designed empty, loa
 
 Source of truth: `apps/mobile/src/theme/tokens.ts` (dark field is the primary scheme; light scheme kept WCAG AA compliant).
 
-- **Typography (2 faces, 5 sizes):** Display `Chakra Petch` (`display` 28/34, `title` 20/26); Text `IBM Plex Sans` (`body` 16/24, `label` 14/20, `caption` 12/16) with tabular numerals for stats.
+- **Typography (2 faces, 5 sizes, min 13px, body 16px):** Display `Chakra Petch` (`display` 28/34, `title` 20/26); Text `IBM Plex Sans` (`body` 16/24, `label` 14/20, `caption` 13/18) with tabular numerals for stats.
 - **Colour roles (dark primary):** `ground` `#090C10` (OKLCH 0.15 0.01 250), `surface` `#111722` (OKLCH 0.20 0.02 250), `border` `#4EA8BA` (OKLCH 0.69 0.09 205), `text` `#EEF6FA`, `textMuted` `#96B0BF`, accent `action` `#38E8FF` (OKLCH 0.86 0.15 200), `onAction` `#061318`, `danger` `#FF7A8A`, `focus` `#38E8FF`.
 - **Rank colours (E–S, all ≥7:1 on `surface`):** E `#9BA8B4`, D `#5CE1A6`, C `#38E8FF`, B `#9BA6FF`, A `#FFA347`, S `#FFD452`.
 - **Spacing & radii:** 4/8px grid (`4, 8, 12, 16, 24, 32, 48`); radii `none: 0`, `sm: 2`, `md: 4`, `lg: 6`; borders `thin: 1`, `thick: 2`; min touch target `44pt`.
 - **Motion:** `instant: 0`, `fast: 110ms`, `base: 180ms`, `slow: 300ms`; snap enter `[0.16, 1, 0.3, 1]`, exit `[0.4, 0, 1, 1]`; reduced-motion fallback `{ duration: 0, travel: 0, scale: 1 }`.
+- **Sound:** original synth cues only (`apps/mobile/src/sound/catalog.ts`, CC0). Mix `master: 1`, `signature: 1`, `ui: 0.6`; cue length ≤ `80ms` (UI) and ≤ `600ms` (signature); tone gain ≤ `0.9`. System mute and the player's sound setting always win; every meaningful cue has on-screen text.
+- **Haptics:** four patterns, weight rising with meaning: `tap` → `light`, `reveal` → `medium`, `impact` → `heavy`, `complete` → `success`. Every haptic in a moment uses one of these four; the reduced-motion version keeps exactly one.
 
 ## Requirements implemented
 
