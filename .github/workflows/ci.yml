@@ -38,10 +38,18 @@ jobs:
       REDIS_URL: redis://127.0.0.1:6379
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
+      - name: Contracts compatibility check
+        env:
+          CONTRACTS_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: npm run check:contracts
+      - name: Contract tests
+        run: npm run test:contracts
       - name: Typecheck
         run: npm run typecheck
       - name: Lint
