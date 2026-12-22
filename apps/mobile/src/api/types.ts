@@ -69,7 +69,7 @@ export type PlayerStatus = {
 
 export type Member = { id: string; name: string };
 export type Claim = { day: number; memberId: string; name: string; at: string };
-export type SpotCheck = { proofId: string; chore: string; by: string; confirmedBy?: string };
+export type SpotCheck = { proofId: string; chore: string; by: string; confirmedBy?: string; questionedBy?: string };
 
 export type HouseChatChannel = 'telegram' | 'whatsapp';
 export type HouseChatLinkInfo = { channel: HouseChatChannel; chatId: string; isTestChat: boolean };

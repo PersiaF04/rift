@@ -6,6 +6,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, RankTrial } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { trialView, type TrialPhase } from '../progression/trial.ts';
@@ -73,13 +74,13 @@ export function RankTrialScreen({ navigation, route: nav }: NativeStackScreenPro
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       <SystemWindow visible kicker={view.kicker} title={view.title}>
         <View style={styles.ranks} accessible accessibilityLabel={`From Rank ${trial.fromRank} to Rank ${trial.targetRank}. ${view.progress}`}>
-          <RankBadge rank={trial.fromRank} /><Text variant="label">to</Text><RankBadge rank={trial.targetRank} />
+          <RankBadge rank={trial.fromRank} /><Text variant="label">{t('common.to')}</Text><RankBadge rank={trial.targetRank} />
         </View>
         <Text variant="label">{view.progress}</Text>
         <View style={styles.list}>
-          {view.tasks.map((t) => (
-            <View key={t.id} accessible accessibilityLabel={t.accessibilityLabel} style={[styles.task, { borderColor: color.border }]}>
-              <Text variant="body">{t.title}</Text><Text variant="caption" muted>{t.statusText}</Text>
+          {view.tasks.map((task) => (
+            <View key={task.id} accessible accessibilityLabel={task.accessibilityLabel} style={[styles.task, { borderColor: color.border }]}>
+              <Text variant="body">{task.title}</Text><Text variant="caption" muted>{task.statusText}</Text>
             </View>
           ))}
         </View>
