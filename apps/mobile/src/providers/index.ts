@@ -15,14 +15,16 @@ import type { RiftProvider } from './RiftProvider.ts';
 import { createReplayLens, createReplayTracker } from './replay/ReplayLens.ts';
 import { selectProvider } from './select.ts';
 
-const extra = (Constants.expoConfig?.extra ?? {}) as { providers?: string; replayScenario?: string; cameraPermission?: string };
+const extra = (Constants.expoConfig?.extra ?? {}) as { apiUrl?: string; providers?: string; replayScenario?: string; cameraPermission?: string };
 const openSettings = () => Linking.openSettings();
 
-export const provider: RiftProvider = selectProvider(extra.providers, extra.replayScenario);
+export const provider: RiftProvider = selectProvider(extra.providers, extra.replayScenario, {
+  apiUrl: extra.apiUrl || process.env.EXPO_PUBLIC_API_URL,
+});
 const replayLens = createReplayLens(); // fake frames until the native camera module lands
 const runtime = createArRuntime({
   bridge: loadNativeArBridge(), baseReadDevice: replayLens.readDevice,
-  replay: { tracker: createReplayTracker(), enabled: (extra.providers || 'replay') === 'replay' },
+  replay: { tracker: createReplayTracker(), enabled: (extra.providers || 'http') === 'replay' },
 });
 export const lens: LensDevice = { ...replayLens, readDevice: runtime.readDevice };
 export const arTracker: ArTracker = runtime.tracker;

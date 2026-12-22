@@ -18,6 +18,7 @@
       "distribution": "store",
       "channel": "beta",
       "autoIncrement": true,
+      "env": { "EXPO_PUBLIC_API_URL": "https://rift-staging-api.fly.dev" },
       "ios": {
         "resourceClass": "m-medium"
       },
