@@ -3,6 +3,8 @@ import Constants from 'expo-constants';
 import { Linking } from 'react-native';
 
 import type { ArTracker } from '../lens/anchor.ts';
+import { createArRuntime } from '../lens/arRuntime.ts';
+import { loadNativeArBridge } from '../lens/nativeAr.ts';
 import {
   createExpoCameraPermission, createReplayCameraPermission, parsePermission,
   type CameraPermissionPort,
@@ -17,8 +19,13 @@ const extra = (Constants.expoConfig?.extra ?? {}) as { providers?: string; repla
 const openSettings = () => Linking.openSettings();
 
 export const provider: RiftProvider = selectProvider(extra.providers, extra.replayScenario);
-export const lens: LensDevice = createReplayLens(); // fake frames until the native camera module lands
-export const arTracker: ArTracker = createReplayTracker();
+const replayLens = createReplayLens(); // fake frames until the native camera module lands
+const runtime = createArRuntime({
+  bridge: loadNativeArBridge(), baseReadDevice: replayLens.readDevice,
+  replay: { tracker: createReplayTracker(), enabled: (extra.providers || 'replay') === 'replay' },
+});
+export const lens: LensDevice = { ...replayLens, readDevice: runtime.readDevice };
+export const arTracker: ArTracker = runtime.tracker;
 export const proofQueue: UploadQueue = createMemoryQueue();
 const override = parsePermission(extra.cameraPermission);
 export const cameraPermission: CameraPermissionPort = override
