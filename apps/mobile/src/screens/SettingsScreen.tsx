@@ -13,7 +13,7 @@ import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 
 type SettingsLink = {
-  route: RouteName;
+  route: 'KeeperSettings' | 'ProfileSetup' | 'Privacy';
   titleKey: 'settings.keeperTitle' | 'settings.profileTitle' | 'settings.privacyTitle';
   subKey: 'settings.keeperSub' | 'settings.profileSub' | 'settings.privacySub';
 };
