@@ -8,11 +8,13 @@ import { typedCount } from './entrance.ts';
 // Untyped letters are laid out but transparent, so the heading holds its final size from the first frame.
 export function TypedHeading({ text, progress }: { text: string; progress: Animated.Value }) {
   const reducedMotion = useReducedMotion();
-  const [count, setCount] = useState(0);
+  const [typed, setTyped] = useState(0);
+  const count = typedCount(text, typed);
   useEffect(() => {
-    const id = progress.addListener(({ value }) => setCount(typedCount(text, value)));
+    if (reducedMotion) return;
+    const id = progress.addListener(({ value }) => setTyped(value));
     return () => progress.removeListener(id);
-  }, [progress, text]);
+  }, [progress, reducedMotion]);
   if (reducedMotion) return <Animated.View style={{ opacity: progress }}><Text variant="display">{text}</Text></Animated.View>;
   return (
     <Text variant="display" accessibilityLabel={text}>
