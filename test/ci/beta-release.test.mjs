@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { betaSummaryMarkdown, extractBetaBuilds } from '../../scripts/ci/beta-release-summary.mjs';
 import { BETA_COHORT_CAP, checkReleaseEnv, validateBetaConfig, validateCohortSize } from '../../scripts/ci/beta-release-preflight.mjs';
 import { withAscAppId } from '../../scripts/ci/beta-release-submit-profile.mjs';
 
@@ -23,7 +27,7 @@ test('validateBetaConfig catches bad build type, track, versioning and id mismat
   };
   const { ok, errors } = validateBetaConfig({ appConfig, easConfig: badEas });
   assert.equal(ok, false);
-  assert.equal(errors.length, 7);
+  assert.equal(errors.length, 8);
 });
 
 test('checkReleaseEnv requires EXPO_TOKEN and EAS_PROJECT_ID and validates platform', () => {
@@ -84,4 +88,80 @@ test('beta-release workflow runs preflight and builds the beta profile via secre
   assert.match(yml, /vars\.ASC_APP_ID/);
   assert.ok(yml.indexOf('beta-release-preflight.mjs') < yml.indexOf('beta-release-submit-profile.mjs'));
   assert.ok(yml.indexOf('beta-release-submit-profile.mjs') < yml.indexOf('eas build'));
+});
+
+const FIXTURE = JSON.stringify([
+  { id: 'a', platform: 'IOS', appBuildVersion: '7', artifacts: { buildUrl: 'https://expo.dev/artifacts/a.ipa' } },
+  { id: 'b', platform: 'ANDROID', buildDetailsPageUrl: 'https://expo.dev/builds/b' },
+]);
+
+test('extractBetaBuilds reads both platforms and falls back to the details URL', () => {
+  assert.deepEqual(extractBetaBuilds(FIXTURE), [
+    { platform: 'ios', buildUrl: 'https://expo.dev/artifacts/a.ipa', buildNumber: '7' },
+    { platform: 'android', buildUrl: 'https://expo.dev/builds/b', buildNumber: null },
+  ]);
+});
+
+test('extractBetaBuilds rejects http URLs, empty output, invalid JSON and no builds', () => {
+  const http = JSON.stringify([{ id: 'x', platform: 'IOS', buildDetailsPageUrl: 'http://expo.dev/b' }]);
+  for (const bad of [http, '', '  ', '{nope', '[]', '{}']) assert.throws(() => extractBetaBuilds(bad));
+});
+
+test('betaSummaryMarkdown lists store steps and never claims installs work', () => {
+  const builds = extractBetaBuilds(FIXTURE);
+  const base = { builds, platform: 'all', apiUrl: 'https://api.example.com', sha: 'abc', runUrl: 'https://run' };
+  const md = betaSummaryMarkdown({ ...base, submit: true });
+  assert.match(md, /not yet verified on testers' devices/);
+  assert.match(md, /TestFlight/);
+  assert.match(md, /releaseStatus: draft/);
+  assert.match(md, /Submission requested/);
+  assert.match(md, /api\.example\.com/);
+  assert.doesNotMatch(md, /install link works/i);
+  const manual = betaSummaryMarkdown({ ...base, submit: false });
+  assert.doesNotMatch(manual, /Submission requested/);
+  assert.match(manual, /eas submit/);
+});
+
+test('beta-release-summary CLI writes a summary, and a note for missing or empty output', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'beta-'));
+  const run = (file) => {
+    const out = join(dir, `out-${Math.random()}.md`);
+    const r = spawnSync('node', ['scripts/ci/beta-release-summary.mjs', file], {
+      env: { ...process.env, GITHUB_STEP_SUMMARY: out, RELEASE_SUBMIT: 'true' },
+      encoding: 'utf8',
+    });
+    return { status: r.status, text: readFileSync(out, 'utf8') };
+  };
+  writeFileSync(join(dir, 'ok.json'), FIXTURE);
+  writeFileSync(join(dir, 'empty.json'), '');
+  const ok = run(join(dir, 'ok.json'));
+  assert.equal(ok.status, 0);
+  assert.match(ok.text, /expo\.dev\/builds\/b/);
+  for (const f of ['empty.json', 'missing.json']) {
+    const r = run(join(dir, f));
+    assert.equal(r.status, 0);
+    assert.match(r.text, /no build output/);
+  }
+});
+
+test('validateBetaConfig requires an https beta API URL', () => {
+  const appConfig = readJson('apps/mobile/app.json');
+  for (const url of [undefined, 'http://api.example.com']) {
+    const easConfig = readJson('apps/mobile/eas.json');
+    if (url) easConfig.build.beta.env.EXPO_PUBLIC_API_URL = url;
+    else delete easConfig.build.beta.env;
+    const { errors } = validateBetaConfig({ appConfig, easConfig });
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /EXPO_PUBLIC_API_URL/);
+  }
+});
+
+test('beta-release workflow captures eas JSON and summarises it after the build, even on failure', () => {
+  const yml = readFileSync('.github/workflows/beta-release.yml', 'utf8');
+  assert.match(yml, /set -o pipefail\n\s+args=/, 'pipe to tee must not hide an eas build failure');
+  assert.match(yml, /eas build .*--json \| tee "\$RUNNER_TEMP\/eas-beta\.json"/);
+  const summary = yml.slice(yml.indexOf('beta-release-summary.mjs'));
+  assert.ok(yml.indexOf('eas build') < yml.indexOf('beta-release-summary.mjs'));
+  assert.match(yml.slice(yml.indexOf('- name: Beta build summary')), /if: always\(\)/);
+  assert.doesNotMatch(summary, /hashFiles/);
 });

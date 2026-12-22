@@ -17,6 +17,7 @@ export function validateBetaConfig({ appConfig, easConfig }) {
     [get(easConfig, ['build', 'beta', 'distribution']) === 'store', 'eas.json: build.beta.distribution must be "store"'],
     [get(easConfig, ['build', 'beta', 'autoIncrement']) === true, 'eas.json: build.beta.autoIncrement must be true'],
     [get(easConfig, ['build', 'beta', 'android', 'buildType']) === 'app-bundle', 'eas.json: build.beta.android.buildType must be "app-bundle"'],
+    [/^https:\/\/\S+$/.test(get(easConfig, ['build', 'beta', 'env', 'EXPO_PUBLIC_API_URL']) ?? ''), 'eas.json: build.beta.env.EXPO_PUBLIC_API_URL must be an https URL'],
     [get(easConfig, ['submit', 'beta', 'ios', 'bundleIdentifier']) === iosId, 'eas.json: submit.beta.ios.bundleIdentifier must match app.json'],
     [get(easConfig, ['submit', 'beta', 'android', 'applicationId']) === androidId, 'eas.json: submit.beta.android.applicationId must match app.json'],
     [get(easConfig, ['submit', 'beta', 'android', 'track']) === 'internal', 'eas.json: submit.beta.android.track must be "internal"'],
