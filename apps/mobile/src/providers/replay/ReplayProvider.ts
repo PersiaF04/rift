@@ -18,6 +18,16 @@ type Options = {
 const DAY_MS = 86_400_000;
 const failures: Partial<Record<ReplayScenario, ApiError>> = { error: { kind: 'unavailable' }, offline: { kind: 'offline' } };
 
+function applySpotCheck(household: Recordings['household'], proofId: string, decision: 'confirm' | 'question'): ApiResult<Recordings['household']> {
+  const item = household.spotChecks.find((c) => c.proofId === proofId);
+  if (!item) return { ok: false, error: { kind: 'not_found' } };
+  if (item.confirmedBy) return { ok: false, error: { kind: 'invalid', message: `Already confirmed by ${item.confirmedBy}.` } };
+  if (item.questionedBy) return { ok: false, error: { kind: 'invalid', message: `Already questioned by ${item.questionedBy}.` } };
+  const reviewer = household.members.find((m) => m.id === household.me)?.name ?? 'You';
+  const patch = decision === 'confirm' ? { confirmedBy: reviewer } : { questionedBy: reviewer };
+  return { ok: true, value: { ...household, spotChecks: household.spotChecks.map((c) => (c.proofId === proofId ? { ...c, ...patch } : c)) } };
+}
+
 export function createReplayProvider({ scenario = 'normal', recordings = defaults, auditRate, now = () => new Date(), sleep = (ms) => new Promise((r) => setTimeout(r, ms)) }: Options = {}): RiftProvider {
   const applied = new Map<IdempotencyKey, ApiResult<unknown>>();
   let sequence = 0;
@@ -92,6 +102,18 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
       return (household = { ...household, chatOptIn: same ? household.chatOptIn : false, chatLink: { channel: input.channel, chatId, isTestChat: input.isTestChat ?? true } });
     }),
     unlinkHouseChat: (key) => once(key, () => (household = { ...household, chatOptIn: false, chatLink: null })),
+    async reviewSpotCheck(proofId, decision, key) {
+      const seen = applied.get(key);
+      if (seen) return seen as ApiResult<typeof household>;
+      await sleep(scenario === 'slow' ? 1500 : 150);
+      const err = failures[scenario];
+      if (err) return { ok: false, error: err };
+      const again = applied.get(key);
+      if (again) return again as ApiResult<typeof household>;
+      const result = applySpotCheck(household, proofId, decision);
+      if (result.ok) { household = result.value; applied.set(key, result); }
+      return result;
+    },
     getLedger: () => reply(() => (scenario === 'empty' ? null : recordings.ledger)),
     shareLedger: (ledgerId, key) => once(key, () => {
       const shareId = `share-${++sequence}`;
