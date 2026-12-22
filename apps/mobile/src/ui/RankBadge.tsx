@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 
 import type { Rank } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { rankTier } from './meters.ts';
@@ -11,7 +12,7 @@ export function RankBadge({ rank }: { rank: Rank }) {
   const tier = rankTier(rank);
   const filled = tier === 'filled';
   return (
-    <View accessible accessibilityLabel={`Rank ${rank}`}
+    <View accessible accessibilityLabel={t('load.rank', { rank })}
       style={[styles.badge, {
         borderColor: filled ? color.action : color.border,
         borderWidth: tier === 'plain' ? border.thin : border.thick,

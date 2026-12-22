@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
-import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, verdictLines } from "../../apps/mobile/src/result/verdict.ts";
+import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, resultTitle, verdictLines, verdictView } from "../../apps/mobile/src/result/verdict.ts";
+import { proofSealSpec } from "../../apps/mobile/src/moments/specs.ts";
 import { sealMotion, triggerSealFeedback } from "../../apps/mobile/src/result/seal.ts";
+import { appealStatusLine, inboxLines, topAppealProofId } from "../../apps/mobile/src/result/inbox.ts";
 
 const rejected = { proofId: "p1", status: "rejected", reason: "Wrong desk.", appealable: true };
 
@@ -12,6 +15,14 @@ test("the verdict reads plainly, and a pending proof shows only the server's est
   assert.match(verdictLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 45 })[1], /about 45 seconds$/);
   assert.match(verdictLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 61 })[1], /about 2 minutes$/);
   assert.doesNotMatch(verdictLines({ proofId: "p1", status: "pending_verification" }).join(" "), /second|minute/);
+});
+
+test("verdictView separates kicker, headline, XP, rank-up and detail for Result hierarchy", () => {
+  assert.deepEqual(verdictView({ proofId: "p1", status: "approved", xpAwarded: 40, rankUp: "D" }),
+    { kicker: "VERDICT // APPROVED", headline: "+40 XP", detail: "Rank D reached", tone: "action", xpAwarded: 40, rankUp: "D" });
+  assert.deepEqual(verdictView(rejected),
+    { kicker: "VERDICT // REJECTED", headline: "Not approved", detail: "Wrong desk.", tone: "danger" });
+  assert.equal(verdictView({ proofId: "p1", status: "pending_verification" }).tone, "muted");
 });
 
 test("judging copy shows an ETA only when the server returns estimateSeconds", () => {
@@ -63,4 +74,39 @@ test("the Seal signature moment stamps only approved proofs, with a reduced-moti
   triggerSealFeedback({ sound: { play: (c) => cues.push(`s:${c}`) }, haptics: { impact: (c) => cues.push(`h:${c}`) } });
   triggerSealFeedback({ sound: { play: (c) => cues.push(`s:${c}`) }, haptics: { impact: (c) => cues.push(`h:${c}`) }, muted: true });
   assert.deepEqual(cues, ["s:seal.stamp", "h:seal.stamp", "h:seal.stamp"]);
+});
+test("S21 inbox lines spell out open, overturned and upheld appeal outcomes plainly", () => {
+  const lines = inboxLines([
+    { appealId: "a1", proofId: "p1", riftTitle: "Clear the desk", status: "open", updatedAt: "2026-12-05T10:00:00Z" },
+    { appealId: "a2", proofId: "p2", riftTitle: "Empty the sink", status: "overturned", xpAwarded: 60, reason: "Same sink.", updatedAt: "2026-12-05T10:15:00Z" },
+    { appealId: "a3", proofId: "p3", riftTitle: "Clear the floor", status: "upheld", reason: "Still cluttered.", updatedAt: "2026-12-05T11:00:00Z" },
+  ]);
+  assert.deepEqual(lines, [
+    "Clear the desk: Appeal open, waiting for review",
+    "Empty the sink: Appeal overturned, +60 XP — Same sink.",
+    "Clear the floor: Appeal upheld — Still cluttered.",
+  ]);
+  assert.equal(appealStatusLine({ appealId: "a4", proofId: "p4", riftTitle: "Bins", status: "upheld", updatedAt: "2026-12-05T11:00:00Z" }), "Bins: Appeal upheld");
+  assert.equal(topAppealProofId([{ appealId: "a1", proofId: "p1", riftTitle: "Desk", status: "open", updatedAt: "2026-12-05T10:00:00Z" }]), "p1");
+  assert.equal(topAppealProofId([]), undefined);
+});
+
+test("proofSealSpec keeps +N XP on the resting frame for both full and reduced motion", () => {
+  const full = proofSealSpec(40, false);
+  const reduced = proofSealSpec(40, true);
+  assert.equal(full.frames.at(-1).impactText, "+40 XP");
+  assert.equal(reduced.frames.at(-1).impactText, "+40 XP");
+});
+
+test("ResultScreen uses an in-world kicker and elevates Appeal to primary when actionable", () => {
+  const result = readFileSync("apps/mobile/src/screens/ResultScreen.tsx", "utf8");
+  assert.match(result, /kicker=\{t\('result\.kicker'\)\}/);
+  assert.doesNotMatch(result, /\/\/ SYSTEM/);
+  assert.match(result, /appealPrimary\s*\?\s*<GhostButton/);
+});
+
+test("the S8 title follows the verdict", () => {
+  assert.equal(resultTitle({ proofId: "p", status: "approved", xpAwarded: 5 }), "Proof sealed");
+  assert.equal(resultTitle(rejected), "Not approved");
+  assert.equal(resultTitle({ proofId: "p", status: "pending_verification" }), "Pending verification");
 });
