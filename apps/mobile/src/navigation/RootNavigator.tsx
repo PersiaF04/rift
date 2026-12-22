@@ -25,6 +25,7 @@ import { WelcomeScreen } from '../screens/WelcomeScreen.tsx';
 import { useTheme } from '../theme/useTheme.ts';
 import { GalleryScreen } from '../ui/gallery.tsx';
 import { SystemHeader } from '../ui/SystemHeader.tsx';
+import { SCREEN_BODY_TEST_ID, SCREEN_TEST_ID } from '../ui/webShellLayout.ts';
 import { withBaseUrl } from './baseUrl.ts';
 import { devScreens, initialParams, linking, type ParamList } from './linking.ts';
 import { initialRoute, routes, type RouteName } from './routes.ts';
@@ -45,14 +46,14 @@ export function RootNavigator() {
         initialRouteName={initialRoute}
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ground } }}
         screenLayout={({ children, route, navigation, options }) => (
-          <View style={[styles.screen, { backgroundColor: color.ground }]}>
+          <View testID={SCREEN_TEST_ID} style={[styles.screen, { backgroundColor: color.ground }]}>
             <SystemHeader
               routeName={route.name}
               title={typeof options.title === 'string' ? options.title : undefined}
               canGoBack={navigation.canGoBack()}
               onBack={() => navigation.goBack()}
             />
-            <View style={styles.body}>{children}</View>
+            <View testID={SCREEN_BODY_TEST_ID} style={styles.body}>{children}</View>
           </View>
         )}
       >
