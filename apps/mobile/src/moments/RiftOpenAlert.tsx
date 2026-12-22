@@ -1,7 +1,9 @@
 import { useEffect, useMemo } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Rank, Surface } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
 import { space } from '../theme/tokens.ts';
 import { PrimaryButton } from '../ui/Button.tsx';
@@ -18,6 +20,7 @@ type Props = { surface?: Surface; rank?: Rank; title: string; details: string[];
 export function RiftOpenAlert({ surface = 'desk', rank = 'E', title, details, actionLabel, onAccept, feedback }: Props) {
   const reducedMotion = useReducedMotion();
   const { play } = useSfx();
+  useAnnounce(`Rift opened. ${title}`, { onMount: true });
   const spec = useMemo(() => riftOpeningSpec(surface, reducedMotion), [surface, reducedMotion]);
   const { frame, pose } = useMomentTimeline(spec, { feedback });
 
@@ -25,7 +28,7 @@ export function RiftOpenAlert({ surface = 'desk', rank = 'E', title, details, ac
 
   return (
     <Animated.View accessibilityRole="alert" accessibilityLiveRegion="polite" style={pose}>
-      <SystemPanel kicker="RIFT OPENED" title="You have been assigned" accent>
+      <SystemPanel kicker={t('moment.riftOpenedKicker')} title={t('tutorial.1.kicker')} accent>
         <View style={styles.row}>
           <RankMark rank={rank} size="md" />
           <View style={styles.head}>

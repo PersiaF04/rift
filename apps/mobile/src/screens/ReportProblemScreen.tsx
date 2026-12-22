@@ -6,6 +6,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
 import { canSend, captureScreenshot, reportView, submitProblemReport, type ReportState, type ScreenshotState } from '../feedback/report.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { lens, provider } from '../providers/index.ts';
@@ -42,21 +43,21 @@ export function ReportProblemScreen({ navigation, route: nav }: NativeStackScree
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text muted>Screenshots are redacted on this phone before anything leaves it.</Text>
+      <Text muted>{t('route.ReportProblem.emptyBody')}</Text>
       {preview && preview.kind !== 'ready' ? <StateView state={preview} copy={copyFor('ReportProblem')} onAction={() => {}} /> : (
         <View style={styles.form}>
-          <Text variant="label">What went wrong?</Text>
-          <TextInput accessibilityLabel="Describe the problem" placeholder="Tell us what happened" placeholderTextColor={color.textMuted}
+          <Text variant="label">{t('report.prompt')}</Text>
+          <TextInput accessibilityLabel={t('report.inputLabel')} placeholder={t('report.inputPlaceholder')} placeholderTextColor={color.textMuted}
             value={description} onChangeText={setDescription} multiline editable={report.kind !== 'sending' && report.kind !== 'sent'}
             style={[styles.input, { backgroundColor: color.surface, borderColor: color.border, color: color.text }]} />
           <Text variant="caption" muted accessibilityLiveRegion="polite">{view.shotNote}</Text>
           {view.shotAction && report.kind !== 'sent' ? <Button label={view.shotAction} variant="secondary" disabled={report.kind === 'sending'} onPress={onShot} /> : null}
-          {shot.kind === 'failed' && report.kind !== 'sent' ? <Button label="Remove screenshot" variant="secondary" onPress={() => setShot({ kind: 'idle' })} /> : null}
+          {shot.kind === 'failed' && report.kind !== 'sent' ? <Button label={t('report.removeShot')} variant="secondary" onPress={() => setShot({ kind: 'idle' })} /> : null}
           {view.title ? <Text variant="label">{view.title}</Text> : null}
           {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
           {view.action ? <Button label={view.action} disabled={!canSend(description, shot, report) || view.busy} onPress={onSend} /> : null}
           {report.kind === 'sent' ? (
-            <Button label={navigation.canGoBack() ? 'Done' : 'Back to RIFT'} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace('Home'))} />
+            <Button label={navigation.canGoBack() ? t('report.done') : t('report.backHome')} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.replace('Home'))} />
           ) : null}
         </View>
       )}

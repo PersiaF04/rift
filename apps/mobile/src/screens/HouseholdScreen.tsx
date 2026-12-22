@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { HouseChatLinkInfo } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import type { RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -12,7 +13,7 @@ import { houseChatNote } from './houseChatNote.ts';
 import { StubScreen } from './StubScreen.tsx';
 
 const newKey = createKeyFactory(randomUUID);
-const label = 'The Keeper posts in the house chat';
+const label = t('household.chatLabel');
 
 // S13 plus the house-chat opt-in (E6.R6): off by default, per household, never proof photos.
 export function HouseholdScreen(props: NativeStackScreenProps<ParamList, RouteName>) {
