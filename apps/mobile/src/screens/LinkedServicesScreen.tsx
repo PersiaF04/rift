@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { createReplayLinkedServices, previewLinkedState, primaryTarget, serviceRowView, toLinkedState, type LinkedService, type ServiceId } from '../services/linkedServices.ts';
@@ -63,7 +64,7 @@ export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<Para
   return (
     <SafeAreaView edges={['bottom']} style={[styles.screen, { backgroundColor: color.ground }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text muted>Link accounts to verify coding and reading Rifts. Past awards stay safe if a link breaks.</Text>
+        <Text muted>{t('linkedServices.intro')}</Text>
         {state.kind !== 'ready' ? (
           <StateView state={state} copy={copyFor('LinkedServices')} onAction={() => (state.kind === 'empty' ? void act('connect', 'github') : void load())} />
         ) : state.data.map((s) => {
