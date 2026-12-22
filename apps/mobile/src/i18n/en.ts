@@ -151,6 +151,8 @@ export const en = {
   'gallery.listRow': 'List row', 'gallery.kitchenSink': 'Kitchen sink', 'gallery.hallwayFloor': 'Hallway floor',
   'gallery.sheet': 'Sheet (follows the OS reduced-motion setting)', 'gallery.riftDetails': 'Rift details', 'gallery.assigned': 'Assigned',
   'gallery.sheetBody': 'Proof stays on device until redacted.', 'gallery.toast': 'Toast (announced live region)',
+  'spotCheck.heading': 'Housemate proofs', 'spotCheck.back': 'Back to house',
+  'stub.household': 'HOUSEHOLD', 'stub.roster': 'ROSTER', 'stub.rotaConflict': 'ROTA CONFLICT',
   'gallery.signatureMoments': 'Signature moments (follows the OS reduced-motion setting)',
   'route.ReportProblem.title': 'Report a problem', 'route.ReportProblem.primary': 'Send report', 'route.ReportProblem.emptyTitle': 'Describe what went wrong', 'route.ReportProblem.emptyBody': 'Screenshots are redacted on this phone before anything leaves it.', 'route.ReportProblem.loading': 'Sending report', 'route.ReportProblem.errorTitle': "Your report didn't send", 'route.ReportProblem.offlineBody': "Your report didn't send. Try again when you are back online.",
   'report.prompt': 'What went wrong?', 'report.inputLabel': 'Describe the problem', 'report.inputPlaceholder': 'Tell us what happened', 'report.removeShot': 'Remove screenshot', 'report.done': 'Done', 'report.backHome': 'Back to RIFT',
