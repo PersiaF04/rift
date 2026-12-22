@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { scanDesk } from "../../apps/mobile/src/flow/tutorial.ts";
 import {
@@ -52,4 +53,18 @@ test("scanDesk exposes structured surface, mode and redactedKinds alongside lega
   assert.deepEqual(res.redactedKinds, ["face"]);
   assert.deepEqual(glyphSurfaceTag(res.surface, false), { key: "tutorial.glyphTag", surface: "DESK" });
   assert.deepEqual(glyphSurfaceTag(res.surface, true), { key: "tutorial.glyphLensTag", surface: "DESK" });
+});
+
+test("TutorialScreen wires RiftGlyph, quest-accepted SFX + haptic after accept succeeds, plain proof copy, and no caption text", () => {
+  const src = readFileSync("apps/mobile/src/screens/TutorialScreen.tsx", "utf8");
+  assert.match(src, /<RiftGlyph\b/);
+  assert.match(src, /proofMethodKey\(/);
+  assert.doesNotMatch(src, /variant="caption"/);
+  assert.doesNotMatch(src, /lensLines/);
+  const failGuard = src.indexOf("if (!res.ok) return;");
+  const sfxCall = src.indexOf("play('quest-accepted'");
+  const hapticCall = src.indexOf("nativeMomentHaptics.trigger");
+  const transition = src.indexOf("setIndex(next);", failGuard);
+  assert.ok(failGuard > 0 && sfxCall > failGuard && hapticCall > failGuard && transition > hapticCall,
+    "quest-accepted SFX and haptic must fire only after acceptTutorial succeeds");
 });
