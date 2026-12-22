@@ -8,6 +8,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const LEGACY_STAGING_APPS = ['rift-staging-notifier', 'rift-staging-realtime'];
+// Live staging services that must keep running but never need replicas:
+// scaled to a single machine so they fit the org's machine limit.
+export const SCALE_TO_ONE_APPS = ['rift-staging-workers'];
 
 const defaultRun = (args) => execFileSync('flyctl', args, { encoding: 'utf8' });
 
@@ -21,12 +24,20 @@ function listMachines(app, run) {
   return machines.map((m) => m?.id ?? m?.ID).filter(Boolean);
 }
 
-export function cleanupEmptyApps({ org = 'personal', targets = LEGACY_STAGING_APPS, run = defaultRun } = {}) {
+export function cleanupEmptyApps({ org = 'personal', targets = LEGACY_STAGING_APPS, scaleToOne = SCALE_TO_ONE_APPS, run = defaultRun } = {}) {
   const apps = parseJson(run(['apps', 'list', '--org', org, '--json']));
   if (!Array.isArray(apps)) throw new Error('flyctl apps list did not return a JSON array');
   const existing = [...new Set(apps.map((a) => a?.Name ?? a?.name).filter(Boolean))];
   const machines = {};
   for (const app of existing) machines[app] = listMachines(app, run);
+  const scaled = [];
+  for (const app of scaleToOne) {
+    const ids = machines[app];
+    if (ids && ids.length > 1) {
+      run(['scale', 'count', '1', '--app', app, '--yes']);
+      scaled.push({ app, from: ids.length });
+    }
+  }
   const deleted = [];
   const skipped = [];
   const destroyedMachines = [];
@@ -50,7 +61,7 @@ export function cleanupEmptyApps({ org = 'personal', targets = LEGACY_STAGING_AP
     run(['apps', 'destroy', app, '--yes']);
     deleted.push(app);
   }
-  return { deleted, skipped, destroyedMachines, machines };
+  return { deleted, skipped, destroyedMachines, scaled, machines };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

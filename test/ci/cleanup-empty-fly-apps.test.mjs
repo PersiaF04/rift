@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanupEmptyApps } from '../../scripts/ci/cleanup-empty-fly-apps.mjs';
 
-const APPS = [{ Name: 'rift-staging-api' }, { Name: 'rift-staging-notifier' }, { Name: 'rift-staging-realtime' }];
+const APPS = [{ Name: 'rift-staging-api' }, { Name: 'rift-staging-notifier' }, { Name: 'rift-staging-realtime' }, { Name: 'rift-staging-workers' }];
 
 function fakeFlyctl(map, calls = []) {
   return (args) => {
@@ -22,8 +22,10 @@ test('cleanupEmptyApps lists machines across the org, destroys legacy leftovers 
     'machines list --app rift-staging-api --json': JSON.stringify([{ id: 'a1' }]),
     'machines list --app rift-staging-notifier --json': JSON.stringify([{ id: 'm1' }, { id: 'm2' }]),
     'machines list --app rift-staging-realtime --json': JSON.stringify([{ id: 'm3' }]),
+    'machines list --app rift-staging-workers --json': JSON.stringify([{ id: 'w1' }]),
     'volumes list --app rift-staging-notifier --json': JSON.stringify([]),
     'volumes list --app rift-staging-realtime --json': JSON.stringify([]),
+    'volumes list --app rift-staging-workers --json': JSON.stringify([]),
     'machine destroy': '',
     'apps destroy': '',
   }, calls);
@@ -44,7 +46,7 @@ test('cleanupEmptyApps lists machines across the org, destroys legacy leftovers 
 test('cleanupEmptyApps frees machines but keeps the app when volumes remain', () => {
   const calls = [];
   const run = fakeFlyctl({
-    'apps list --org personal --json': JSON.stringify(APPS),
+    'apps list --org personal --json': JSON.stringify(APPS.slice(0, 3)),
     'machines list --app rift-staging-api --json': JSON.stringify([]),
     'machines list --app rift-staging-notifier --json': JSON.stringify([{ id: 'm1' }]),
     'machines list --app rift-staging-realtime --json': JSON.stringify([]),
@@ -76,7 +78,7 @@ test('cleanupEmptyApps reports missing apps and malformed machine lists without 
 
 test('cleanupEmptyApps keeps the app when a machine fails to destroy', () => {
   const run = fakeFlyctl({
-    'apps list --org personal --json': JSON.stringify(APPS),
+    'apps list --org personal --json': JSON.stringify(APPS.slice(0, 3)),
     'machines list --app rift-staging-api --json': JSON.stringify([]),
     'machines list --app rift-staging-notifier --json': JSON.stringify([{ id: 'm1' }]),
     'machines list --app rift-staging-realtime --json': JSON.stringify([]),
@@ -88,4 +90,24 @@ test('cleanupEmptyApps keeps the app when a machine fails to destroy', () => {
   assert.deepEqual(result.destroyedMachines, []);
   assert.deepEqual(result.skipped, [{ app: 'rift-staging-notifier', reason: 'machine-destroy-failed' }]);
   assert.deepEqual(result.deleted, ['rift-staging-realtime']);
+});
+
+test('cleanupEmptyApps scales live worker apps down to one machine without deleting them', () => {
+  const calls = [];
+  const run = fakeFlyctl({
+    'apps list --org personal --json': JSON.stringify(APPS),
+    'machines list --app rift-staging-api --json': JSON.stringify([{ id: 'a1' }]),
+    'machines list --app rift-staging-notifier --json': JSON.stringify([]),
+    'machines list --app rift-staging-realtime --json': JSON.stringify([]),
+    'machines list --app rift-staging-workers --json': JSON.stringify([{ id: 'w1' }, { id: 'w2' }, { id: 'w3' }]),
+    'scale count 1 --app rift-staging-workers --yes': '',
+    'volumes list --app rift-staging-notifier --json': JSON.stringify([]),
+    'volumes list --app rift-staging-realtime --json': JSON.stringify([]),
+    'apps destroy': '',
+  }, calls);
+  const result = cleanupEmptyApps({ run });
+  assert.deepEqual(result.scaled, [{ app: 'rift-staging-workers', from: 3 }]);
+  assert.deepEqual(result.machines['rift-staging-workers'], ['w1', 'w2', 'w3']);
+  assert.ok(!calls.some((c) => c.startsWith('machine destroy w')));
+  assert.ok(!calls.some((c) => c === 'apps destroy rift-staging-workers --yes'));
 });
