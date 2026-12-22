@@ -24,8 +24,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   eas-beta:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ${{ vars.CI_RUNNER == 'self' && 'harmony' || 'ubuntu-latest' }}
+    timeout-minutes: 10
     env:
       RELEASE_PLATFORM: ${{ inputs.platform || 'all' }}
       RELEASE_SUBMIT: ${{ inputs.submit != false && 'true' || 'false' }}
