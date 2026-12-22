@@ -56,7 +56,6 @@ export function ProfileSetupScreen({ navigation, route: nav }: NativeStackScreen
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Profile setup</Text>
       {!showsProfileForm(state) ? <StateView state={state} copy={copyFor(nav.name)} onAction={retry} /> : (
         <>
           {state.kind === 'empty' && copyFor(nav.name).empty?.body ? <Text muted>{copyFor(nav.name).empty?.body}</Text> : null}

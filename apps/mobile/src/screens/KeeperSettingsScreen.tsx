@@ -54,7 +54,6 @@ export function KeeperSettingsScreen({ route: nav }: NativeStackScreenProps<Para
   };
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Keeper settings</Text>
       {active.kind !== 'ready' ? <StateView state={active} copy={copyFor('KeeperSettings')} onAction={load} /> : draft ? (
         <>
           <Text variant="label">Keeper tone</Text>

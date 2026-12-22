@@ -1,19 +1,20 @@
-import type { ApiError, ApiResult, Household } from '../api/types.ts';
+import type { ApiError, ApiResult, Household, Rift, Surface } from '../api/types.ts';
 import { tutorialRiftId } from '../flow/onboardingSteps.ts';
 import { claimConflict, rotaWeek } from '../house/rota.ts';
-import { formatDate, formatWeekday, t } from '../i18n/index.ts';
+import { formatDate, formatPercent, formatWeekday, t } from '../i18n/index.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { createReplayProvider } from '../providers/replay/ReplayProvider.ts';
 import { gate } from '../lens/gates.ts';
 import { dataSummaryLines } from '../privacy/data.ts';
 import { redact, type LensDevice } from '../lens/redact.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
+import { riftLine, sampleRifts } from '../quests/board.ts';
 import { judgingLoading, resultProofId, verdictLines } from '../result/verdict.ts';
 import { boardLines, duelLine } from '../social/social.ts';
 import type { ScreenState } from '../states/screenState.ts';
 
-type Loaded = { lines: string[] };
-type Loader = (p: RiftProvider, lens: LensDevice) => Promise<ApiResult<Loaded | null>>;
+export type Loaded = { lines: string[]; surface?: Surface; rifts?: Rift[] };
+type Loader = (p: RiftProvider, lens: LensDevice, riftId?: string) => Promise<ApiResult<Loaded | null>>;
 
 const house = async (p: RiftProvider, f: (h: Household) => Loaded | null) => map(await p.getHousehold(), (h) => (h ? f(h) : null));
 const conflictLine = (h: Household, c = claimConflict(rotaWeek(h.members, h.chores, h.claims), h.me)) =>
@@ -21,6 +22,9 @@ const conflictLine = (h: Household, c = claimConflict(rotaWeek(h.members, h.chor
 
 const map = <T>(r: ApiResult<T>, f: (v: T) => Loaded | null): ApiResult<Loaded | null> =>
   r.ok ? { ok: true, value: f(r.value) } : r;
+
+const riftWindow = (r: Rift): Loaded =>
+  ({ surface: r.surface, lines: [r.title, t('load.effort', { effort: r.effort, max: 3 }), t('load.aboutXp', { xp: r.xpPreview })] });
 
 // Offline, the tutorial Rift plays from the replay recordings on this phone instead of failing.
 export async function readTutorialRift(online: RiftProvider, phone: RiftProvider = createReplayProvider()) {
@@ -30,6 +34,12 @@ export async function readTutorialRift(online: RiftProvider, phone: RiftProvider
     ({ lines: [t('load.riftPreview', { title: r.title, xp: r.xpPreview }), ...(offline ? [copyFor('Tutorial').offline.body] : [])] }));
 }
 
+export function formatSceneLine(surface: Surface, confidence?: number): string {
+  return confidence !== undefined && confidence >= 0 && confidence <= 1
+    ? t('load.lensSurfaceConfidence', { surface, confidence: formatPercent(confidence) })
+    : t('load.lensSurface', { surface });
+}
+
 // What each stub screen reads from the provider; `null` means a designed empty state.
 // Screens without a loader are ready at once (their flows land in later issues).
 export const loaders: Partial<Record<RouteName, Loader>> = {
@@ -37,14 +47,17 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     const [device, scan] = await Promise.all([lens.readDevice(), lens.capture().then((f) => redact(f, lens.detect))]).catch(() => []);
     if (!device || !scan) return { ok: false, error: { kind: 'unavailable' } };
     const { mode, reasons } = gate(device);
-    return { ok: true, value: scan.surface ? { lines: [t('load.lensSurface', { surface: scan.surface }),
+    return { ok: true, value: scan.surface ? { lines: [formatSceneLine(scan.surface, scan.confidence),
       scan.redacted.length ? t('load.lensRedacted', { kinds: scan.redacted.map((r) => r.kind).join(', ') }) : t('load.lensClean'),
       mode === 'ar' ? t('load.lensAr') : t('load.lensFlat', { reasons: reasons.join(', ') })] } : null };
   },
   Home: async (p) => map(await p.getQuestBoard(), (b) =>
-    b.rifts.length ? { lines: b.rifts.map((r) => t(r.sample ? 'load.riftPreviewSample' : 'load.riftPreview', { title: r.title, xp: r.xpPreview })) } : null),
-  RiftWindow: async (p) => map(await p.getQuestBoard(), (b) =>
-    b.rifts[0] ? { lines: [b.rifts[0].title, t('load.effort', { effort: b.rifts[0].effort, max: 3 }), t('load.aboutXp', { xp: b.rifts[0].xpPreview })] } : null),
+    b.rifts.length ? { lines: b.rifts.map(riftLine), rifts: b.rifts } : null),
+  RiftWindow: async (p, _lens, riftId) => {
+    if (!riftId) return map(await p.getQuestBoard(), (b) => (b.rifts[0] ? riftWindow(b.rifts[0]) : null));
+    const sample = sampleRifts.find((r) => r.id === riftId);
+    return sample ? { ok: true, value: riftWindow(sample) } : map(await p.getRift(riftId), riftWindow);
+  },
   Judging: async (p) => map(await p.getVerdict(resultProofId), (v) => ({ lines: [judgingLoading(v)] })),
   Result: async (p) => map(await p.getVerdict(resultProofId), (v) => ({ lines: verdictLines(v) })),
   Tutorial: (p) => readTutorialRift(p),
@@ -77,9 +90,9 @@ export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {
 const errorState = (e: ApiError): ScreenState<Loaded> =>
   e.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: e.kind === 'unavailable' || e.kind === 'rate_limited' };
 
-export async function loadScreen(name: RouteName, provider: RiftProvider, lens: LensDevice): Promise<ScreenState<Loaded>> {
+export async function loadScreen(name: RouteName, provider: RiftProvider, lens: LensDevice, riftId?: string): Promise<ScreenState<Loaded>> {
   const loader = loaders[name];
-  return loader ? toState(await loader(provider, lens)) : { kind: 'ready', data: { lines: [] } };
+  return loader ? toState(await loader(provider, lens, riftId)) : { kind: 'ready', data: { lines: [] } };
 }
 
 const previews: Record<string, ScreenState<Loaded>> = {

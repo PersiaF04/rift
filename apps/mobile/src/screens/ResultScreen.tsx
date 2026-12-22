@@ -10,7 +10,7 @@ import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
-import { SealStamp } from '../result/SealStamp.tsx';
+import { ProofSeal } from '../moments/ProofSeal.tsx';
 import {
   afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, verdictLines, type Appeal,
 } from '../result/verdict.ts';
@@ -23,6 +23,7 @@ import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
 const newKey = createKeyFactory(randomUUID);
+const awardedXp = (v: Verdict) => (v.status === 'approved' ? v.xpAwarded : 0);
 
 // S8: the verdict, Seal signature moment on approval, one-tap appeal on rejection.
 export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
@@ -65,10 +66,9 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">{screen.title}</Text>
       {state.kind === 'ready' ? (
         <>
-          <SealStamp status={state.data.status} />
+          <ProofSeal status={state.data.status} xpAwarded={awardedXp(state.data)} />
           {verdictLines(state.data).map((line) => <Text key={line}>{line}</Text>)}
           {view ? (
             <View style={styles.box}>

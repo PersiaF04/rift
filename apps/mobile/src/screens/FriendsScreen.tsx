@@ -39,7 +39,7 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
   useEffect(() => { load(); }, [load]);
   const view = challengeView(challenge);
   useAnnounce(view.note);
-  if (state.kind !== 'ready') return <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}><SystemPanel kicker="S20 // SOCIAL" title="Friends"><StateView state={state} copy={copyFor('Friends')} onAction={load} />{state.kind === 'empty' && inviteHandle ? <Text variant="label">Your handle: {inviteHandle}</Text> : null}</SystemPanel></ScrollView>;
+  if (state.kind !== 'ready') return <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}><SystemPanel kicker="S20 // SOCIAL"><StateView state={state} copy={copyFor('Friends')} onAction={load} />{state.kind === 'empty' && inviteHandle ? <Text variant="label">Your handle: {inviteHandle}</Text> : null}</SystemPanel></ScrollView>;
   const board = state.data, available = challengeable(board.friends, board.duels);
   const send = async (opponentId: string, opponentName: string) => {
     key.current ??= newKey(); // made on first tap; retries of this challenge reuse it
