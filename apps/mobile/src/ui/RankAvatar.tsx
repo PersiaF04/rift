@@ -20,7 +20,7 @@ export function RankAvatar({ rank }: { rank: Rank }) {
 }
 
 const styles = StyleSheet.create({
-  outer: { width: 72, height: 72, padding: space[1], borderRadius: radius.none },
+  outer: { minWidth: 72, minHeight: 72, padding: space[1], borderRadius: radius.none },
   inner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[1] },
   pips: { flexDirection: 'row', gap: 2 },
   pip: { width: 6, height: 4 },

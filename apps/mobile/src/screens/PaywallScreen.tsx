@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import type { ApiResult, PaywallOffer } from '../api/types.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
@@ -24,6 +25,7 @@ export function PaywallScreen({ navigation, route: nav }: Props) {
   const { color } = useTheme();
   const [state, setState] = useState<ScreenState<PaywallOffer>>({ kind: 'loading' });
   const [note, setNote] = useState<string>();
+  useAnnounce(note);
   const load = useCallback(() => {
     let live = true;
     const forced = previewState(nav.params?.state);
