@@ -58,6 +58,10 @@ export async function flushQueue(provider: RiftProvider, queue: UploadQueue): Pr
   return { sent, pending: queue.list().length, dropped };
 }
 
+// S6 -> S7 params: carry the id the server returned so S8 and its appeal address this proof.
+export const judgingParams = (riftId: string, receipt?: ProofReceipt): { riftId: string; proofId?: string } =>
+  receipt ? { riftId, proofId: receipt.proofId } : { riftId };
+
 export function captureSummary(step: CapturedFrame | null, label: string): string {
   if (!step) return `${label}: not captured`;
   return `${label}: ready (${step.redacted.length ? `hidden on this phone: ${step.redacted.map((r) => r.kind).join(', ')}` : 'nothing private in view'})`;

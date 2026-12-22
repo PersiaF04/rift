@@ -18,6 +18,13 @@ export function primaryActionFor(state: AccountViewState): string {
   }
 }
 
+/** Maps a provider rejection to a view state so the UI never dead-ends or swallows errors. */
+export function toFailureState(err: unknown, online: boolean): AccountViewState {
+  if (!online) return { kind: "offline" };
+  const message = err instanceof Error && err.message ? err.message : "Something went wrong. Try again.";
+  return { kind: "error", retryable: true, message };
+}
+
 export function describeAccountState(state: Exclude<AccountViewState, { kind: "ready" }>): StateBanner {
   switch (state.kind) {
     case "loading":
@@ -34,7 +41,7 @@ export function describeAccountState(state: Exclude<AccountViewState, { kind: "r
         action: "Sign in again",
       };
     case "error":
-      return { role: "alert", title: "Account unavailable", body: state.message, ...(state.retryable ? { action: "Try again" } : {}) };
+      return { role: "alert", title: "Account unavailable", body: state.message, action: primaryActionFor(state) };
     case "offline":
       return { role: "alert", title: "You're offline", body: "Reconnect to manage your subscription, export data, or delete your account.", action: "Try again" };
   }

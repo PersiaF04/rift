@@ -12,5 +12,5 @@ export default async function AccountPage({
   const { state } = await searchParams;
   const scenario: AccountScenario = state && SCENARIOS.has(state as AccountScenario) ? (state as AccountScenario) : "active";
   const initialState = await selectAccountProvider(process.env, scenario).load();
-  return <AccountArea initialState={initialState} />;
+  return <AccountArea initialState={initialState} scenario={scenario} />;
 }

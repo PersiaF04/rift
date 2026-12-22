@@ -1,12 +1,13 @@
-import type { AccountSession, Household, InboxItem, KeeperSettings, Ledger, NotificationSettings, PlayerProfile, PlayerStatus, QuestBoard, RankTrial, SocialBoard, Verdict } from '../../api/types.ts';
+import type { AccountSession, AppealItem, Echo, Household, InboxItem, KeeperSettings, Ledger, LinkedService, NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, QuestBoard, RankTrial, SocialBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
 // (BRIEF.md: sample data instead of blank states) until seeds and fixtures land (Claude's lane).
-export type Recordings = { board: QuestBoard; household: Household; ledger: Ledger; profile: PlayerProfile; keeperSettings: KeeperSettings; status: PlayerStatus; trial: RankTrial; social: SocialBoard; account: AccountSession;
+export type Recordings = { board: QuestBoard; household: Household; ledger: Ledger; paywall: PaywallOffer; profile: PlayerProfile; keeperSettings: KeeperSettings; status: PlayerStatus; trial: RankTrial; echoes: Echo[]; social: SocialBoard; account: AccountSession;
   verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
-  redactions: ProofRedaction[]; inbox: InboxItem[]; notificationSettings: NotificationSettings;
+  appeals: AppealItem[];
+  redactions: ProofRedaction[]; inbox: InboxItem[]; notificationSettings: NotificationSettings; linkedServices: LinkedService[];
 };
 
 export const recordings: Recordings = {
@@ -15,7 +16,7 @@ export const recordings: Recordings = {
     rifts: [
       { id: 'rift-desk', title: 'Clear the desk', surface: 'desk', effort: 1, xpPreview: 40, proofKind: 'camera', sample: true },
       { id: 'rift-sink', title: 'Empty the sink', surface: 'sink', effort: 2, xpPreview: 60, proofKind: 'camera', sample: true },
-      { id: 'rift-floor', title: 'Clear the floor', surface: 'floor', effort: 2, xpPreview: 60, proofKind: 'housemate', sample: true },
+      { id: 'rift-floor', title: 'Clear the floor', surface: 'floor', cadence: 'weekly', effort: 2, xpPreview: 60, proofKind: 'housemate', sample: true },
     ],
   },
   status: {
@@ -34,6 +35,10 @@ export const recordings: Recordings = {
   account: { playerId: 'anon-replay', anonymous: true },
   verdict: { status: 'approved', xpAwarded: 40 },
   rejection: { status: 'rejected', reason: 'The after photo shows a different desk.', appealable: true },
+  appeals: [
+    { appealId: 'appeal-seed-1', proofId: 'proof-sink', riftTitle: 'Empty the sink', status: 'overturned', reason: 'Before and after match the same sink.', xpAwarded: 60, updatedAt: '2026-12-05T10:15:00Z' },
+    { appealId: 'appeal-seed-2', proofId: 'proof-floor', riftTitle: 'Clear the floor', status: 'upheld', reason: 'Floor still has clothes in the corner.', updatedAt: '2026-12-05T11:00:00Z' },
+  ],
   redactions: [
     { id: 'proof-r1', redactionVerdict: 'passed', ts: '2026-12-05T09:10:00Z', regions: [{ kind: 'face', x: 12, y: 40, width: 64, height: 64 }] },
     { id: 'proof-r2', redactionVerdict: 'passed', ts: '2026-12-05T09:20:00Z', regions: [{ kind: 'text', x: 200, y: 310, width: 120, height: 30 }, { kind: 'screen', x: 0, y: 0, width: 300, height: 180 }] },
@@ -45,9 +50,11 @@ export const recordings: Recordings = {
     members: [{ id: 'm-persia', name: 'Persia' }, { id: 'm-sam', name: 'Sam' }, { id: 'm-ali', name: 'Ali' }, { id: 'm-jo', name: 'Jo' }],
     claims: [{ day: 2, memberId: 'm-sam', name: 'Sam', at: '2026-12-05T08:00:00Z' },
       { day: 2, memberId: 'm-persia', name: 'Persia', at: '2026-12-05T08:05:00Z' }],
+    swaps: [{ id: 'swap-tue', day: 1, fromMemberId: 'm-sam', toMemberId: 'm-persia', status: 'pending' }],
     invite: { code: 'FLAT3-7Q2K', expiresAt: '2026-12-12T09:00:00Z', expired: false },
     spotChecks: [{ proofId: 'proof-floors', chore: 'Floors', by: 'Ali' }, { proofId: 'proof-dishes', chore: 'Dishes', by: 'Sam', confirmedBy: 'Jo' }],
   },
+  linkedServices: [{ id: 'github', name: 'GitHub', status: 'connected', handle: 'persia' }],
   keeperSettings: { tone: 'strict', quietHours: { enabled: true, startHour: 22, endHour: 7 }, updatedAt: '2026-12-05T09:00:00Z' },
   ledger: {
     id: 'ledger-2026-w49', weekOf: '2026-12-01', status: 'ready',
@@ -57,6 +64,18 @@ export const recordings: Recordings = {
       { id: 'p3', kind: 'rank_up', title: 'Rank D reached', narration: 'Three verified clears sealed the trial.', impact: 'RANK UP — D', redactedRef: 'redacted:proof-r4' },
     ],
   },
+  paywall: { planName: 'RIFT Plus', priceDisplay: '£4.99', period: 'month', trialDays: 7,
+    freeFeatures: ['Solo play', 'One household', 'Core quests'],
+    paidFeatures: ['Weekly Ledger webtoon', 'Unlimited households', 'Rank Trials history', 'Advanced stats'] },
+  echoes: [
+    { id: 'first-seal', name: 'First Seal', hint: 'Clear your first Rift.', earnedAt: '2026-12-01T07:15:00Z',
+      moments: [{ id: 'm-1', title: 'Clear the desk', at: '2026-12-01T07:15:00Z' }] },
+    { id: 'full-rota', name: 'Full Rota', hint: 'Complete a full household rota week.', earnedAt: '2026-12-05T19:00:00Z',
+      moments: [{ id: 'm-2', title: 'Bins (Mon)', at: '2026-12-01T18:30:00Z' }, { id: 'm-3', title: 'Dishes (Thu)', at: '2026-12-04T20:10:00Z' }] },
+    { id: 'dawn-runner', name: 'Dawn Runner', hint: 'Clear 10 Rifts between 04:00 and 08:00.', moments: [] },
+    { id: 'night-watch', name: 'Night Watch', hint: 'Clear 10 Rifts after 22:00.', moments: [] },
+    { id: 'code-smith', name: 'Code Smith', hint: 'Clear 10 coding Rifts.', moments: [] },
+  ],
   social: {
     inviteHandle: '@persia', resetsAt: '2026-12-07T00:00:00Z',
     friends: [{ id: 'm-sam', handle: '@sam', name: 'Sam', rank: 'D', weeklyXp: 180 }, { id: 'm-ali', handle: '@ali', name: 'Ali', rank: 'E', weeklyXp: 140 }, { id: 'm-jo', handle: '@jo', name: 'Jo', rank: 'E', weeklyXp: 95 }],

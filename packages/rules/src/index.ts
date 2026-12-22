@@ -8,3 +8,5 @@ export * from './echoes.ts';
 export * from './suggestions.ts';
 export * from './stats.ts';
 export * from './gate.ts';
+export * from './trial.ts';
+export * from './rota-window.ts';
