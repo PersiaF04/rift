@@ -9,6 +9,7 @@ import { t } from '../i18n/index.ts';
 import { parseScale, type ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { OnboardingWindow } from '../onboarding/OnboardingWindow.tsx';
+import { RankLadder } from '../onboarding/RankLadder.tsx';
 import { useSfx } from '../sound/useSfx.ts';
 import { StateView } from '../states/StateView.tsx';
 import { space } from '../theme/tokens.ts';
@@ -23,7 +24,6 @@ import { welcomeContent } from './content.ts';
 import { useScreen } from './useScreen.ts';
 
 type Props = NativeStackScreenProps<ParamList, RouteName>;
-const ranks: readonly Rank[] = ['E', 'D', 'C', 'B', 'A', 'S'];
 
 function WelcomeRankHero({ rank }: { rank: Rank }) {
   const { color } = useTheme();
@@ -70,7 +70,7 @@ function StepVisual({ n }: { n?: number }) {
       </View>
     </>
   );
-  if (n === 2) return <View style={styles.rankRow}>{ranks.map((r) => <RankMark key={r} rank={r} size="sm" />)}</View>;
+  if (n === 2) return <RankLadder current="E" />;
   return null;
 }
 
@@ -122,5 +122,4 @@ const styles = StyleSheet.create({
   heroBand: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space[3], paddingVertical: space[4] },
   heroMeta: { alignItems: 'center', gap: space[1] },
   stats: { gap: space[3] },
-  rankRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
 });

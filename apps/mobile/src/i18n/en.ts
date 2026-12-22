@@ -143,7 +143,7 @@ export const en = {
   'keeper.start': 'Start: {hour}', 'keeper.end': 'End: {hour}', 'keeper.earlierStart': 'Earlier start', 'keeper.earlierEnd': 'Earlier end', 'keeper.laterStart': 'Later start', 'keeper.laterEnd': 'Later end',
   'keeper.saving': 'Saving', 'keeper.savedSynced': 'Saved and synced.', 'keeper.savedLocal': 'Saved on this phone. Will sync when online.', 'keeper.saveFailed': "That didn't save.",
   'ledger.copied': 'Link copied.', 'ledger.selectLink': 'Select the link above to copy.', 'ledger.redacted': 'Redacted proof frame attached', 'subscription.title': 'Subscription', 'subscription.restore': 'Restore purchases',
-  'welcome.system': 'RIFT SYSTEM', 'welcome.startingRank': 'STARTING RANK', 'welcome.rankHint': 'Clear Rifts to climb.',
+  'welcome.system': 'RIFT SYSTEM', 'welcome.startingRank': 'STARTING RANK', 'ladder.current': 'You start here', 'ladder.from': 'From {xp} XP', 'welcome.rankHint': 'Clear Rifts to climb.',
   'gallery.primitives': 'Manhwa System primitives', 'gallery.systemKicker': 'system', 'gallery.questPanel': 'Quest panel', 'gallery.acceptRift': 'Accept Rift', 'gallery.later': 'Later', 'gallery.alertBody': 'Proof seals +40 XP.',
   'friends.weeklyDuels': 'Weekly duels', 'friends.noDuels': 'No active duels this week.', 'friends.selectedSuffix': ' — selected',
   'common.close': 'Close', 'common.back': 'Back', 'common.dismiss': 'Dismiss', 'common.to': 'to',
