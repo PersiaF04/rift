@@ -1,0 +1,105 @@
+import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
+import type { Log } from '../telemetry/log.ts';
+
+/** A failure the client may see: `{ error: { code, message } }` with this status. */
+export class HttpError extends Error {
+  readonly status: number;
+  readonly code: string;
+  constructor(status: number, code: string, message: string = code) {
+    super(message);
+    this.name = 'HttpError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+export type Reply = { status: number; body: unknown };
+export interface RouteCtx { params: Record<string, string>; body: unknown; headers: IncomingHttpHeaders }
+export interface Route {
+  method: 'GET' | 'POST';
+  path: string;
+  /** Requires an Idempotency-Key header; the reply is stored with the key and replayed on retries. */
+  idempotent?: boolean;
+  handle(ctx: RouteCtx): Promise<Reply>;
+  /** Runs after the stored reply on first call and on replay, so values like tokens are never stored. */
+  finish?(body: unknown): unknown;
+}
+export type Idempotency = <T>(scope: string, key: string, effect: () => Promise<T>) => Promise<{ response: T; replayed: boolean }>;
+export interface Router {
+  routeOf(req: IncomingMessage): string | undefined;
+  handle(req: IncomingMessage, res: ServerResponse, log: Log): Promise<boolean>;
+}
+
+export const MAX_BODY_BYTES = 64 * 1024;
+const KEY_RE = /^[A-Za-z0-9_.:-]{8,128}$/;
+
+async function readJson(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY_BYTES) throw new HttpError(413, 'payload_too_large');
+    chunks.push(chunk as Buffer);
+  }
+  const text = Buffer.concat(chunks).toString('utf8').trim();
+  if (!text) return {};
+  try { return JSON.parse(text); } catch { throw new HttpError(400, 'invalid_json'); }
+}
+
+function compile(route: Route) {
+  const parts = route.path.split('/');
+  return (method: string, path: string): Record<string, string> | undefined => {
+    const segs = path.split('/');
+    if (method !== route.method || segs.length !== parts.length) return undefined;
+    const params: Record<string, string> = {};
+    for (let i = 0; i < parts.length; i++) {
+      if (parts[i].startsWith(':')) {
+        if (!segs[i]) return undefined;
+        try { params[parts[i].slice(1)] = decodeURIComponent(segs[i]); } catch { return undefined; }
+      } else if (parts[i] !== segs[i]) return undefined;
+    }
+    return params;
+  };
+}
+
+async function dispatch(route: Route, params: Record<string, string>, req: IncomingMessage, idempotency: Idempotency): Promise<Reply> {
+  const ctx = { params, body: route.method === 'POST' ? await readJson(req) : {}, headers: req.headers };
+  if (!route.idempotent) return route.handle(ctx);
+  const key = req.headers['idempotency-key'];
+  if (typeof key !== 'string' || !KEY_RE.test(key)) throw new HttpError(400, 'idempotency_key_required');
+  return (await idempotency(`${route.method} ${route.path}`, key, () => route.handle(ctx))).response;
+}
+
+/** The `/v1` business API: JSON in and out, one error envelope, idempotency keys on effectful routes. */
+export function createRouter(routes: Route[], deps: { idempotency: Idempotency }): Router {
+  const table = routes.map((r) => ({ route: r, match: compile(r) }));
+  const find = (req: IncomingMessage) => {
+    const path = (req.url ?? '').split('?')[0];
+    for (const { route, match } of table) {
+      const params = match(req.method ?? 'GET', path);
+      if (params) return { route, params };
+    }
+    return undefined;
+  };
+  const send = (res: ServerResponse, status: number, body: unknown) => {
+    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(body));
+  };
+  return {
+    routeOf: (req) => find(req)?.route.path,
+    async handle(req, res, log) {
+      if (!(req.url ?? '').startsWith('/v1/')) return false;
+      const found = find(req);
+      try {
+        if (!found) throw new HttpError(404, 'not_found');
+        const reply = await dispatch(found.route, found.params, req, deps.idempotency);
+        send(res, reply.status, found.route.finish ? found.route.finish(reply.body) : reply.body);
+      } catch (err) {
+        if (err instanceof HttpError) return send(res, err.status, { error: { code: err.code, message: err.message } }), true;
+        log('error', 'v1 route failed');
+        send(res, 500, { error: { code: 'internal', message: 'internal error' } });
+      }
+      return true;
+    },
+  };
+}

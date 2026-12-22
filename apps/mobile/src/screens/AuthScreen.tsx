@@ -62,7 +62,6 @@ export function AuthScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
   const methods = signInMethods(platform, mode);
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="display">{mode === 'claim' ? 'Keep your progress' : 'Sign in'}</Text>
       <Text muted>
         {mode === 'claim'
           ? 'You cleared your first Rift. Save your account so your XP and rank stay with you on any phone.'
