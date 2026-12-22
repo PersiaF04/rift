@@ -1,5 +1,5 @@
 import type {
-  AccountSession, ActiveRift, ApiResult, AppealItem, AppealReceipt, AuthRequest, AuthResult, Duel, HouseChatLinkInput, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare, LinkedService,
+  AccountSession, ActiveRift, ApiResult, AppealItem, AppealReceipt, AuthRequest, AuthResult, Duel, Echo, HouseChatLinkInput, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare, LinkedService,
   NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, ProblemReportReceipt, ProblemReportSubmission, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
   QuestBoard, RankTrial, Rift, SocialBoard, Verdict, Household,
 } from '../api/types.ts';
@@ -37,6 +37,7 @@ export interface RiftProvider {
   getLedger(): Promise<ApiResult<Ledger | null>>;
   shareLedger(ledgerId: string, key: IdempotencyKey): Promise<ApiResult<LedgerShare>>;
   getPaywallOffer(): Promise<ApiResult<PaywallOffer>>;
+  getEchoes(): Promise<ApiResult<Echo[]>>;
   getProfile(): Promise<ApiResult<PlayerProfile | null>>;
   saveProfile(input: ProfileInput, key: IdempotencyKey): Promise<ApiResult<PlayerProfile>>;
   submitProblemReport(report: ProblemReportSubmission, key: IdempotencyKey): Promise<ApiResult<ProblemReportReceipt>>;

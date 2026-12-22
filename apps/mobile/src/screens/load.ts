@@ -94,6 +94,8 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     : [t('load.inviteCode', { code: h.invite.code }), t('load.inviteQr'), t('load.inviteExpires', { date: formatDate(h.invite.expiresAt) })] })),
   SpotCheck: (p) => house(p, (h) => h.spotChecks.length ? { lines: h.spotChecks.map((c) =>
     c.confirmedBy ? t('load.spotConfirmed', { chore: c.chore, by: c.by, confirmedBy: c.confirmedBy }) : t('load.spotPending', { chore: c.chore, by: c.by })) } : null),
+  EchoGallery: async (p) => map(await p.getEchoes(), (list) =>
+    list.length ? { lines: list.map((e) => (e.earnedAt ? `${e.name}: ${e.moments.length} moments` : `Locked: ${e.hint}`)) } : null),
   Friends: async (p) => map(await p.getSocial(), (s) =>
     s.friends.length || s.householdBoard.length ? { lines: [...boardLines(s.friends.length ? s.friendsBoard : s.householdBoard, s.friends.length ? 'friends' : 'household', s.resetsAt), ...s.duels.map(duelLine)] } : null),
   ProfileSetup: async (p) => map(await p.getProfile(), (u) => (u ? { lines: [`@${u.handle}`, u.timezone, u.energyPattern] } : null)),
