@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import type { Cadence, Energy } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
@@ -29,10 +30,11 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
   useEffect(() => navigation.addListener('focus', retry), [navigation, retry]);
   const loaded = state.kind === 'ready' || state.kind === 'empty';
   const { rifts, note } = questBoard((state.kind === 'ready' && state.data.rifts) || [], cadence, energy);
+  useAnnounce(loaded ? note : undefined);
   const openTop = () => navigation.push('RiftWindow', { riftId: rifts[0].id });
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <SystemPanel kicker="S10 // SYSTEM" accent={loaded}>
+      <SystemPanel kicker={t('home.kicker')} accent={loaded}>
         {loaded ? (
           <>
             <Choice label={t('board.cadence')} options={cadences} value={cadence} onChange={setCadence} />
@@ -45,8 +47,8 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
           </>
         ) : <StateView state={state} copy={copyFor('Home')} onAction={retry} />}
       </SystemPanel>
-      {loaded ? <Button variant="secondary" label="Quest library" onPress={() => navigation.push('QuestLibrary')} /> : null}
-      {loaded ? <PrimaryButton label="Open the top Rift" onPress={openTop} /> : null}
+      {loaded ? <Button variant="secondary" label={t('route.QuestLibrary.title')} onPress={() => navigation.push('QuestLibrary')} /> : null}
+      {loaded ? <PrimaryButton label={t('route.Home.primary')} onPress={openTop} /> : null}
       {loaded ? <VoiceBar route="Home" onPrimary={openTop} /> : null}
     </ScrollView>
   );

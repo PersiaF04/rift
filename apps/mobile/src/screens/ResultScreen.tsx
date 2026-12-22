@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, Verdict } from '../api/types.ts';
 import type { ParamList } from '../navigation/linking.ts';
@@ -11,18 +12,44 @@ import { provider } from '../providers/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
 import { ProofSeal } from '../moments/ProofSeal.tsx';
 import {
-  afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, verdictLines, type Appeal,
+  afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, verdictView, type Appeal, type AppealView,
 } from '../result/verdict.ts';
 import type { ScreenState } from '../states/screenState.ts';
 import { StateView } from '../states/StateView.tsx';
-import { space } from '../theme/tokens.ts';
+import { border, space, type ColorRole } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
-import { Button } from '../ui/Button.tsx';
+import { GhostButton, PrimaryButton } from '../ui/Button.tsx';
+import { RankBadge } from '../ui/RankBadge.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
 const newKey = createKeyFactory(randomUUID);
 const awardedXp = (v: Verdict) => (v.status === 'approved' ? v.xpAwarded : 0);
+
+function VerdictBody({ data, view, color, onAppeal }: { data: Verdict; view: AppealView | null; color: Record<ColorRole, string>; onAppeal: () => void }) {
+  const verdict = verdictView(data);
+  const toneColor = { action: color.action, danger: color.danger, muted: color.textMuted }[verdict.tone];
+  return (
+    <View style={styles.stack}>
+      <ProofSeal status={data.status} xpAwarded={awardedXp(data)} />
+      <View style={[styles.verdict, verdict.tone === 'danger' && { borderLeftWidth: border.thick, borderLeftColor: color.danger, paddingLeft: space[3] }]}>
+        <Text variant="caption" style={{ color: toneColor }}>{verdict.kicker}</Text>
+        <Text variant="display" style={styles.num}>{verdict.headline}</Text>
+        {verdict.rankUp ? (
+          <View style={styles.rankRow}><RankBadge rank={verdict.rankUp} /><Text variant="label">{verdict.detail}</Text></View>
+        ) : data.status !== 'approved' ? <Text variant="body" muted={verdict.tone !== 'danger'}>{verdict.detail}</Text> : null}
+      </View>
+      {view ? (
+        <View style={[styles.box, { borderTopColor: color.border }]}>
+          {view.title ? <Text variant="label">{view.title}</Text> : null}
+          {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
+          {view.action ? <GhostButton label={view.action} disabled={view.busy} onPress={onAppeal} /> : null}
+        </View>
+      ) : null}
+    </View>
+  );
+}
 
 // S8: the verdict, Seal signature moment on approval, one-tap appeal on rejection.
 export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
@@ -61,25 +88,27 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
     setAppeal(afterSend(await provider.appeal(proofId, key.current)));
   };
   const view = appeal ? appealView(appeal) : null;
+  useAnnounce(view?.note);
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      {state.kind === 'ready' ? (
-        <>
-          <ProofSeal status={state.data.status} xpAwarded={awardedXp(state.data)} />
-          {verdictLines(state.data).map((line) => <Text key={line}>{line}</Text>)}
-          {view ? (
-            <View style={styles.box}>
-              {view.title ? <Text variant="label">{view.title}</Text> : null}
-              {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
-              {view.action ? <Button label={view.action} variant="secondary" disabled={view.busy} onPress={sendAppeal} /> : null}
-            </View>
-          ) : null}
-          {screen.primary ? <Button label={screen.primary.label} onPress={() => navigation.push(nextAfterVerdict(state.data))} /> : null}
-        </>
-      ) : <StateView state={state} copy={copyFor(nav.name)} onAction={load} />}
+      <SystemPanel kicker={`${screen.id} // SYSTEM`} accent={state.kind === 'ready'}>
+        {state.kind === 'ready'
+          ? <VerdictBody data={state.data} view={view} color={color} onAppeal={sendAppeal} />
+          : <StateView state={state} copy={copyFor(nav.name)} onAction={load} />}
+      </SystemPanel>
+      {state.kind === 'ready' && screen.primary ? (
+        <PrimaryButton label={screen.primary.label} onPress={() => navigation.push(nextAfterVerdict(state.data))} />
+      ) : null}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] }, box: { gap: space[2] } });
+const styles = StyleSheet.create({
+  content: { flexGrow: 1, justifyContent: 'space-between', gap: space[4], padding: space[4], paddingBottom: space[6] },
+  stack: { gap: space[4] },
+  verdict: { gap: space[2] },
+  num: { fontVariant: ['tabular-nums'] },
+  rankRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  box: { gap: space[2], borderTopWidth: border.thin, paddingTop: space[3] },
+});

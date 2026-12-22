@@ -3,8 +3,10 @@ import { randomUUID } from 'expo-crypto';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { Cadence, IdempotencyKey, ProofKind, QuestKind } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -32,6 +34,7 @@ export function CustomQuestScreen({ navigation, route: nav }: NativeStackScreenP
   const [proofKind, setProofKind] = useState<ProofKind>(allowedProofKindsFor('chore')[0]);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [note, setNote] = useState<string | null>(null);
+  useAnnounce(errors.title ?? errors.proofKind ?? note ?? undefined);
   const [busy, setBusy] = useState(false);
   const key = useRef<IdempotencyKey | null>(null);
   const allowed = allowedProofKindsFor(kind);
@@ -52,16 +55,16 @@ export function CustomQuestScreen({ navigation, route: nav }: NativeStackScreenP
     const res = await provider.addQuest(check.value, key.current);
     setBusy(false);
     if (res.ok) { key.current = null; navigation.popTo('Home'); }
-    else setNote("Couldn't save that quest. Try again.");
+    else setNote(t('customQuest.saveFailed'));
   };
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('CustomQuest')} onAction={retry} /> : (
         <>
-          <Text variant="label">Quest title</Text>
+          <Text variant="label">{t('customQuest.titleLabel')}</Text>
           <TextInput value={title} onChangeText={(v) => { setTitle(v); key.current = null; }}
-            accessibilityLabel="Quest title" placeholder="Clear the kitchen table" placeholderTextColor={color.textMuted}
+            accessibilityLabel={t('customQuest.titleLabel')} placeholder={t('customQuest.titlePlaceholder')} placeholderTextColor={color.textMuted}
             style={[styles.input, { backgroundColor: color.surface, borderColor: color.border, color: color.text }]} />
           {errors.title ? <Text variant="caption" accessibilityLiveRegion="polite" style={{ color: color.danger }}>{errors.title}</Text> : null}
           <View style={styles.row}>{kinds.map((k) => <Button key={k} variant="secondary" label={kind === k ? `${k} (on)` : k} onPress={() => pickKind(k)} />)}</View>
@@ -70,7 +73,7 @@ export function CustomQuestScreen({ navigation, route: nav }: NativeStackScreenP
           <View style={styles.row}>{allowed.map((p) => <Button key={p} variant="secondary" label={proofKind === p ? `${p} (on)` : p} onPress={() => { setProofKind(p); key.current = null; }} />)}</View>
           {errors.proofKind ? <Text variant="caption" accessibilityLiveRegion="polite" style={{ color: color.danger }}>{errors.proofKind}</Text> : null}
           {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
-          <Button label="Save quest" disabled={busy} onPress={save} />
+          <Button label={t('route.CustomQuest.primary')} disabled={busy} onPress={save} />
         </>
       )}
     </ScrollView>

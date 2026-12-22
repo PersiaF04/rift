@@ -3,8 +3,10 @@ import { randomUUID } from 'expo-crypto';
 import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, QuestKind } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -26,6 +28,7 @@ export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreen
   const [kind, setKind] = useState<QuestKind | 'all'>('all');
   const [selectedId, setSelectedId] = useState(questLibrary[0].id);
   const [note, setNote] = useState<string | null>(null);
+  useAnnounce(note ?? undefined);
   const [busy, setBusy] = useState(false);
   const key = useRef<IdempotencyKey | null>(null);
   const list = filterLibrary(kind);
@@ -38,7 +41,7 @@ export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreen
     const res = await provider.addQuest(quest, key.current);
     setBusy(false);
     if (res.ok) { key.current = null; navigation.popTo('Home'); }
-    else setNote("Couldn't add that quest. Try again.");
+    else setNote(t('questLibrary.addFailed'));
   };
 
   return (
@@ -54,8 +57,8 @@ export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreen
               onPress={() => { setSelectedId(q.id); key.current = null; setNote(null); }} />
           ))}
           {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
-          <Button variant="secondary" label="Create custom quest" onPress={() => navigation.push('CustomQuest')} />
-          <Button label="Add quest" disabled={busy} onPress={add} />
+          <Button variant="secondary" label={t('questLibrary.createCustom')} onPress={() => navigation.push('CustomQuest')} />
+          <Button label={t('route.QuestLibrary.primary')} disabled={busy} onPress={add} />
         </>
       )}
     </ScrollView>
