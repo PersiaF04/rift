@@ -85,7 +85,7 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
   useLayoutEffect(() => navigation.setOptions({ headerShown: false }), [navigation]);
   useEffect(() => { if (state.kind === 'ready') play('system-open'); }, [state.kind, n, play]);
   const skip = () => navigation.push(target.name, target.params);
-  const back = n && n > 1 && navigation.canGoBack() ? navigation.goBack : undefined;
+  const back = n && n > 1 && navigation.canGoBack() ? () => navigation.goBack() : undefined;
   const padding = { paddingTop: space[3] + insets.top, paddingBottom: space[3] + insets.bottom, paddingLeft: space[3] + insets.left, paddingRight: space[3] + insets.right };
   return (
     <ThemeOverride value={{ textScale: scale ?? textScale }}>
