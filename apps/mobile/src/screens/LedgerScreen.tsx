@@ -3,10 +3,12 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, ScrollView, Share, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, Ledger, LedgerPanel } from '../api/types.ts';
 import { afterShare, biggestMomentIndex, initialRevealCount, ledgerScreenState, nextRevealCount, panelMotion, shareView, type ShareState } from '../ledger/reader.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -52,7 +54,6 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
   if (state.kind !== 'ready') {
     return (
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-        <Text variant="title">Weekly Ledger</Text>
         <StateView state={state} copy={copyFor('Ledger')} onAction={load} />
       </ScrollView>
     );
@@ -62,9 +63,9 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
   const sendUrl = async (url: string) => {
     try { await Share.share(sharePayload(url)); setShareHint(undefined); } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') return;
-      const clip = (globalThis as { navigator?: { clipboard?: { writeText?: (t: string) => Promise<void> } } }).navigator?.clipboard;
-      if (clip?.writeText) await clip.writeText(url).then(() => setShareHint('Link copied.'), () => setShareHint('Select the link above to copy.'));
-      else setShareHint('Select the link above to copy.');
+      const clip = (globalThis as { navigator?: { clipboard?: { writeText?(text: string): Promise<void> } } }).navigator?.clipboard;
+      if (clip?.writeText) await clip.writeText(url).then(() => setShareHint(t('ledger.copied')), () => setShareHint(t('ledger.selectLink')));
+      else setShareHint(t('ledger.selectLink'));
     }
   };
   const onShare = async () => {
@@ -78,7 +79,6 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       <Text variant="caption" muted>{`Week of ${state.data.weekOf}`}</Text>
-      <Text variant="title">Weekly Ledger</Text>
       {panels.map((panel, i) => (
         <PanelCard key={panel.id} panel={panel} index={i} total={panels.length} revealed={i < revealed} isBiggest={i === biggest} reducedMotion={reducedMotion} />
       ))}
@@ -88,10 +88,12 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
 }
 
 function ShareBox({ view, hint, onShare }: { view: ReturnType<typeof shareView>; hint?: string; onShare: () => void }) {
+  const note = view.note ? (hint ? `${view.note} · ${hint}` : view.note) : undefined;
+  useAnnounce(note);
   return (
     <View style={styles.shareBox}>
       {view.title ? <Text variant="label">{view.title}</Text> : null}
-      {view.note ? <Text variant="caption" muted selectable accessibilityLiveRegion="polite">{hint ? `${view.note} · ${hint}` : view.note}</Text> : null}
+      {note ? <Text variant="caption" muted selectable accessibilityLiveRegion="polite">{note}</Text> : null}
       {view.action ? <Button label={view.action} disabled={view.busy} onPress={onShare} /> : null}
     </View>
   );
@@ -117,7 +119,7 @@ function PanelCard({ panel, index, total, revealed, isBiggest, reducedMotion }: 
       {isBiggest ? <View style={[styles.impact, { borderColor: color.border }]}><Text variant="display">{panel.impact ?? panel.title.toUpperCase()}</Text></View> : null}
       <Text variant="title">{panel.title}</Text>
       <Text>{panel.narration}</Text>
-      {panel.redactedRef ? <Text variant="caption" muted>Redacted proof frame attached</Text> : null}
+      {panel.redactedRef ? <Text variant="caption" muted>{t('ledger.redacted')}</Text> : null}
     </Animated.View>
   );
 }
