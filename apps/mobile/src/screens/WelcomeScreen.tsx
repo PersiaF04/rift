@@ -100,7 +100,7 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
     return () => { live = false; };
   }, [state.kind, n, play, preload, unlock]);
   const skip = () => navigation.push(target.name, target.params);
-  const back = n && n > 1 && navigation.canGoBack() ? navigation.goBack : undefined;
+  const back = n && n > 1 && navigation.canGoBack() ? () => navigation.goBack() : undefined;
   const padding = { paddingTop: space[3] + insets.top, paddingBottom: space[3] + insets.bottom, paddingLeft: space[3] + insets.left, paddingRight: space[3] + insets.right };
   return (
     <ThemeOverride value={{ textScale: scale ?? textScale }}>
