@@ -1,5 +1,5 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAnnounce } from '../a11y/useAnnounce.ts';
@@ -11,7 +11,7 @@ import { questBoard } from '../quests/board.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
-import { PrimaryButton } from '../ui/Button.tsx';
+import { Button, PrimaryButton } from '../ui/Button.tsx';
 import { ListRow } from '../ui/ListRow.tsx';
 import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
@@ -33,6 +33,7 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
   const { state, retry } = useScreen('Home', nav.params);
   const [cadence, setCadence] = useState<Cadence>('daily');
   const [energy, setEnergy] = useState<Energy>('medium');
+  useEffect(() => navigation.addListener('focus', retry), [navigation, retry]);
   const loaded = state.kind === 'ready' || state.kind === 'empty';
   const { rifts, note } = questBoard((state.kind === 'ready' && state.data.rifts) || [], cadence, energy);
   useAnnounce(loaded ? note : undefined);
@@ -69,6 +70,7 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
           </>
         ) : <StateView state={state} copy={copyFor('Home')} onAction={retry} />}
       </SystemPanel>
+      {loaded ? <Button variant="secondary" label={t('route.QuestLibrary.title')} onPress={() => navigation.push('QuestLibrary')} /> : null}
       {loaded ? <PrimaryButton label={t('route.Home.primary')} onPress={openTop} /> : null}
       <View accessibilityLabel={t('home.navLabel')} style={styles.navRow}>
         {quickLinks.map((item) => (

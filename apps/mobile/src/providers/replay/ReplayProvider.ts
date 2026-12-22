@@ -55,6 +55,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   let social = recordings.social;
   let keeperSettings = recordings.keeperSettings;
   let notificationSettings = recordings.notificationSettings;
+  const rifts = scenario === 'empty' ? [] : [...recordings.board.rifts];
   let account = recordings.account;
   const authApplied = new Map<IdempotencyKey, AuthResult>();
   const authFailures: Partial<Record<ReplayScenario, AuthErrorKind>> = {
@@ -63,7 +64,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   const appeals = new Map<string, string>(); // proof id → its open appeal
   const raisedAppeals: AppealItem[] = [];
   const submitted = new Map<string, ProofSubmission>();
-  const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
+  const findRift = (riftId: string) => rifts.find((r) => r.id === riftId) ?? recordings.board.rifts.find((r) => r.id === riftId);
   const updateService = async (id: string, key: IdempotencyKey, patch: (s: LinkedService) => LinkedService): Promise<ApiResult<LinkedService>> => {
     const res = await once(key, () => {
       const i = services.findIndex((s) => s.id === id);
@@ -84,7 +85,12 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   return {
-    getQuestBoard: () => reply(() => (scenario === 'empty' ? { ...recordings.board, rifts: [] } : recordings.board)),
+    getQuestBoard: () => reply(() => ({ ...recordings.board, rifts: [...rifts] })),
+    addQuest: (quest, key) => once(key, () => {
+      const created: Rift = { id: `rift-custom-${++sequence}`, ...quest, xpPreview: quest.effort * 20 + 20, sample: false };
+      rifts.push(created);
+      return created;
+    }),
     async getRift(riftId) {
       const found = await reply(() => findRift(riftId));
       return found.ok && !found.value ? { ok: false, error: { kind: 'not_found' } } : (found as ApiResult<Rift>);

@@ -1,6 +1,6 @@
 import type {
   AccountSession, ActiveRift, ApiResult, AppealItem, AppealReceipt, AuthRequest, AuthResult, ClaimResult, Duel, Echo, HouseChatLinkInput, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare, LinkedService,
-  NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, ProblemReportReceipt, ProblemReportSubmission, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
+  NewQuest, NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, ProblemReportReceipt, ProblemReportSubmission, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
   QuestBoard, RankTrial, Rift, SocialBoard, Verdict, Household,
 } from '../api/types.ts';
 import type { AuditQueue } from '../audit/sample.ts';
@@ -12,6 +12,7 @@ import type { DataExportReceipt, DeleteReceipt, PrivacySummary } from '../privac
 // so a retry of the same tap can never double-apply (AGENTS.md, DDIA 13).
 export interface RiftProvider {
   getQuestBoard(): Promise<ApiResult<QuestBoard>>;
+  addQuest(quest: NewQuest, key: IdempotencyKey): Promise<ApiResult<Rift>>;
   getRift(riftId: string): Promise<ApiResult<Rift>>;
   acceptRift(riftId: string, key: IdempotencyKey): Promise<ApiResult<ActiveRift>>;
   getProofNonce(riftId: string): Promise<ApiResult<ProofNonce>>;
