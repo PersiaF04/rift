@@ -38,6 +38,7 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   Ledger: ['share ledger', 'share my ledger'],
   Inbox: ['open notification', 'open inbox'],
   NotificationSettings: ['save', 'save notification settings'],
+  Paywall: ['trial', 'start my trial'],
   EchoGallery: ['echo', 'show an echo'],
 };
 
@@ -111,7 +112,7 @@ const normalize = (s: string) => s.toLowerCase().replace(/['’]/g, '').replace(
 const PAUSE_TRIGGERS = ['stop listening', 'pause voice', 'stop voice', 'mute voice'];
 const READ_RESULT_TRIGGERS = ['read result', 'whats the verdict', 'hear result', 'read verdict'];
 const APPEAL_TRIGGERS = ['appeal', 'appeal this result', 'appeal rejection'];
-const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck']);
+const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck', 'Paywall']);
 
 const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Welcome: ['start', 'begin'],
@@ -140,6 +141,7 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Ledger: ['share the ledger', 'share my ledger'],
   Inbox: ['open', 'open notification', 'open inbox'],
   NotificationSettings: ['save', 'save settings', 'save notification settings'],
+  Paywall: ['start trial', 'subscribe'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {

@@ -1,9 +1,9 @@
-import type { AccountSession, Echo, Household, InboxItem, KeeperSettings, Ledger, NotificationSettings, PlayerProfile, PlayerStatus, QuestBoard, RankTrial, SocialBoard, Verdict } from '../../api/types.ts';
+import type { AccountSession, Echo, Household, InboxItem, KeeperSettings, Ledger, NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, QuestBoard, RankTrial, SocialBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
 // (BRIEF.md: sample data instead of blank states) until seeds and fixtures land (Claude's lane).
-export type Recordings = { board: QuestBoard; household: Household; ledger: Ledger; profile: PlayerProfile; keeperSettings: KeeperSettings; status: PlayerStatus; trial: RankTrial; echoes: Echo[]; social: SocialBoard; account: AccountSession;
+export type Recordings = { board: QuestBoard; household: Household; ledger: Ledger; paywall: PaywallOffer; profile: PlayerProfile; keeperSettings: KeeperSettings; status: PlayerStatus; trial: RankTrial; echoes: Echo[]; social: SocialBoard; account: AccountSession;
   verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
   redactions: ProofRedaction[]; inbox: InboxItem[]; notificationSettings: NotificationSettings;
@@ -57,6 +57,9 @@ export const recordings: Recordings = {
       { id: 'p3', kind: 'rank_up', title: 'Rank D reached', narration: 'Three verified clears sealed the trial.', impact: 'RANK UP — D', redactedRef: 'redacted:proof-r4' },
     ],
   },
+  paywall: { planName: 'RIFT Plus', priceDisplay: '£4.99', period: 'month', trialDays: 7,
+    freeFeatures: ['Solo play', 'One household', 'Core quests'],
+    paidFeatures: ['Weekly Ledger webtoon', 'Unlimited households', 'Rank Trials history', 'Advanced stats'] },
   echoes: [
     { id: 'first-seal', name: 'First Seal', hint: 'Clear your first Rift.', earnedAt: '2026-12-01T07:15:00Z',
       moments: [{ id: 'm-1', title: 'Clear the desk', at: '2026-12-01T07:15:00Z' }] },
