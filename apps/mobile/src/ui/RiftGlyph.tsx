@@ -59,7 +59,7 @@ export function RiftGlyph({ surface = 'desk', active = false }: Props) {
 }
 
 const styles = StyleSheet.create({
-  stage: { height: RIFT_GLYPH_HEIGHT, alignSelf: 'stretch', borderWidth: border.thin, borderRadius: radius.md, overflow: 'hidden', padding: space[3] },
+  stage: { height: RIFT_GLYPH_HEIGHT, alignSelf: 'stretch', borderWidth: border.thin, borderRadius: radius.md, overflow: 'hidden', paddingHorizontal: space[6], paddingVertical: space[3] },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   horizon: { position: 'absolute', left: 0, right: 0, top: '55%', height: border.thin, opacity: 0.35 },
   outerDiamond: { position: 'absolute', width: 76, height: 76, borderWidth: border.thin, borderRadius: radius.none },
