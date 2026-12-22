@@ -93,6 +93,8 @@ export type Ledger = { id: string; weekOf: string; status: 'ready' | 'pending'; 
 export type LedgerShare = { shareId: string; url: string; expiresAt: string };
 export type PaywallOffer = { planName: string; priceDisplay: string; period: 'month' | 'year'; trialDays: number;
   freeFeatures: readonly string[]; paidFeatures: readonly string[] };
+export type EchoMoment = { id: string; title: string; at: string };
+export type Echo = { id: string; name: string; hint: string; earnedAt?: string; moments: EchoMoment[] };
 export type BoardScope = 'household' | 'friends';
 export type Friend = { id: string; handle: string; name: string; rank: Rank; weeklyXp: number };
 export type BoardEntry = { id: string; name: string; rank: Rank; xp: number; me?: boolean };
