@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { Household, IdempotencyKey } from '../api/types.ts';
-import { inviteView, joinOutcome, rotateOutcome } from '../house/inviteView.ts';
+import { inviteView, joinOutcome, rotateOutcome, type InviteQr } from '../house/inviteView.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -20,6 +20,31 @@ import { previewState } from './load.ts';
 
 const newKey = createKeyFactory(randomUUID);
 const CELL = 6;
+
+function QrCard({ qr, busy, onRotate, card }: { qr: InviteQr; busy: boolean; onRotate: () => void; card: object[] }) {
+  if (qr.expired) return (
+    <View style={card}>
+      <Text variant="body">This invite has expired.</Text>
+      <Button label="Create new invite" variant="secondary" disabled={busy} onPress={onRotate} />
+    </View>
+  );
+  return (
+    <View style={card}>
+      {qr.matrix ? (
+        <View accessible accessibilityRole="image" accessibilityLabel={`Invite QR code for ${qr.link}`}
+          style={[styles.qrFrame, { backgroundColor: colors.light.surface }]}>
+          {qr.matrix.map((row, r) => (
+            <View key={r} style={styles.qrRow}>
+              {row.map((on, c) => <View key={c} style={[styles.cell, { backgroundColor: on ? colors.light.text : colors.light.surface }]} />)}
+            </View>
+          ))}
+        </View>
+      ) : null}
+      <Text variant="body">{`Invite code ${qr.code}`}</Text>
+      <Text variant="caption" muted>{`${qr.link} · Expires ${qr.expiresAt.slice(0, 10)}`}</Text>
+    </View>
+  );
+}
 
 // S15: scannable QR invite + cross-device deep-link or code join.
 export function InviteScreen({ navigation, route }: NativeStackScreenProps<ParamList, RouteName>) {
@@ -78,27 +103,7 @@ export function InviteScreen({ navigation, route }: NativeStackScreenProps<Param
   return (
     <ScrollView contentContainerStyle={[styles.root, { backgroundColor: color.ground }]}>
       <Text variant="title" accessibilityRole="header">Join the house</Text>
-      {view.qr ? (view.qr.expired ? (
-        <View style={card}>
-          <Text variant="body">This invite has expired.</Text>
-          <Button label="Create new invite" variant="secondary" disabled={busy} onPress={rotate} />
-        </View>
-      ) : (
-        <View style={card}>
-          {view.qr.matrix ? (
-            <View accessible accessibilityRole="image" accessibilityLabel={`Invite QR code for ${view.qr.link}`}
-              style={[styles.qrFrame, { backgroundColor: colors.light.surface }]}>
-              {view.qr.matrix.map((row, r) => (
-                <View key={r} style={styles.qrRow}>
-                  {row.map((on, c) => <View key={c} style={[styles.cell, { backgroundColor: on ? colors.light.text : colors.light.surface }]} />)}
-                </View>
-              ))}
-            </View>
-          ) : null}
-          <Text variant="body">{`Invite code ${view.qr.code}`}</Text>
-          <Text variant="caption" muted>{`${view.qr.link} · Expires ${view.qr.expiresAt.slice(0, 10)}`}</Text>
-        </View>
-      )) : <Text variant="body" muted>Enter an invite code or link from a housemate to join.</Text>}
+      {view.qr ? <QrCard qr={view.qr} busy={busy} onRotate={rotate} card={card} /> : <Text variant="body" muted>Enter an invite code or link from a housemate to join.</Text>}
       <TextInput value={input} onChangeText={(t) => { setInput(t); joinKey.current = null; }} placeholder={view.qr?.code ?? 'FLAT3-7Q2K'}
         placeholderTextColor={color.textMuted} autoCapitalize="characters" accessibilityLabel="Invite code or link"
         style={[styles.input, { color: color.text, backgroundColor: color.surface, borderColor: color.border }]} />

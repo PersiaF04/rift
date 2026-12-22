@@ -40,9 +40,7 @@ const formatBits = () => {
   return ((0b01000 << 10) | v) ^ 0b101010000010010;
 };
 
-export function encodeQr(text: string): boolean[][] {
-  const bytes = [...new TextEncoder().encode(text)];
-  if (bytes.length === 0 || bytes.length > DATA_BYTES - 2) throw new Error('QR payload must be 1..32 UTF-8 bytes');
+const buildStream = (bytes: number[]) => {
   const bits: number[] = [];
   const push = (v: number, n: number) => { for (let i = n - 1; i >= 0; i--) bits.push((v >> i) & 1); };
   push(0b0100, 4); push(bytes.length, 8);
@@ -52,10 +50,10 @@ export function encodeQr(text: string): boolean[][] {
   const codewords: number[] = [];
   for (let i = 0; i < bits.length; i += 8) codewords.push(bits.slice(i, i + 8).reduce((a, b) => (a << 1) | b, 0));
   for (let pad = 0; codewords.length < DATA_BYTES; pad++) codewords.push(pad % 2 ? 0x11 : 0xec);
-  const stream = [...codewords, ...rsEcc(codewords)].flatMap((b) => Array.from({ length: 8 }, (_, i) => (b >> (7 - i)) & 1));
-  const m = Array.from({ length: SIZE }, () => new Array<boolean>(SIZE).fill(false));
-  const res = Array.from({ length: SIZE }, () => new Array<boolean>(SIZE).fill(false));
-  const put = (r: number, c: number, v: boolean) => { if (r >= 0 && r < SIZE && c >= 0 && c < SIZE) { m[r][c] = v; res[r][c] = true; } };
+  return [...codewords, ...rsEcc(codewords)].flatMap((b) => Array.from({ length: 8 }, (_, i) => (b >> (7 - i)) & 1));
+};
+
+const placePatterns = (put: (r: number, c: number, v: boolean) => void) => {
   const finder = (r0: number, c0: number) => {
     for (let r = -1; r <= 7; r++) for (let c = -1; c <= 7; c++)
       put(r0 + r, c0 + c, r >= 0 && r <= 6 && c >= 0 && c <= 6 && (Math.max(Math.abs(r - 3), Math.abs(c - 3)) !== 2));
@@ -68,6 +66,9 @@ export function encodeQr(text: string): boolean[][] {
   const c1: [number, number][] = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
   const c2: [number, number][] = [[24,8],[23,8],[22,8],[21,8],[20,8],[19,8],[18,8],[8,17],[8,18],[8,19],[8,20],[8,21],[8,22],[8,23],[8,24]];
   for (let i = 0; i < 15; i++) { const b = Boolean((fmt >> (14 - i)) & 1); put(c1[i][0], c1[i][1], b); put(c2[i][0], c2[i][1], b); }
+};
+
+const placeData = (m: boolean[][], res: boolean[][], stream: number[]) => {
   let bi = 0;
   for (let col = SIZE - 1; col > 0; col -= 2) {
     if (col === 6) col--;
@@ -77,6 +78,15 @@ export function encodeQr(text: string): boolean[][] {
       for (const c of [col, col - 1]) if (!res[r][c]) m[r][c] = Boolean(stream[bi++] ?? 0) !== ((r + c) % 2 === 0);
     }
   }
+};
+
+export function encodeQr(text: string): boolean[][] {
+  const bytes = [...new TextEncoder().encode(text)];
+  if (bytes.length === 0 || bytes.length > DATA_BYTES - 2) throw new Error('QR payload must be 1..32 UTF-8 bytes');
+  const m = Array.from({ length: SIZE }, () => new Array<boolean>(SIZE).fill(false));
+  const res = Array.from({ length: SIZE }, () => new Array<boolean>(SIZE).fill(false));
+  placePatterns((r, c, v) => { if (r >= 0 && r < SIZE && c >= 0 && c < SIZE) { m[r][c] = v; res[r][c] = true; } });
+  placeData(m, res, buildStream(bytes));
   return m;
 }
 

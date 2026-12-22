@@ -16,12 +16,20 @@ export function createRng(seed: number): () => number {
   };
 }
 
-export function generateSeed(cfg: SeedConfig = {}): PerfSeed {
-  const { players = 1_000_000, seed = 20261221, heavyCount = 25, heavySize = 200, soloShare = 0.25 } = cfg;
-  if (players < 1 || heavyCount < 0 || heavySize < 1 || heavyCount * heavySize > players || soloShare < 0 || soloShare > 1) throw new RangeError('invalid seed config');
-  const rng = createRng(seed);
-  const xp = new Int32Array(players), householdId = new Int32Array(players).fill(-1), weeklyEffort = new Uint8Array(players);
-  for (let i = 0; i < players; i++) { const u = rng(); xp[i] = Math.floor(u ** 4 * 35_000); weeklyEffort[i] = Math.floor(rng() * 18); }
+function assertValidSeedConfig(players: number, heavyCount: number, heavySize: number, soloShare: number): void {
+  if (players < 1 || heavyCount < 0 || heavySize < 1 || heavyCount * heavySize > players || soloShare < 0 || soloShare > 1) {
+    throw new RangeError('invalid seed config');
+  }
+}
+
+function assignHouseholds(
+  householdId: Int32Array,
+  players: number,
+  heavyCount: number,
+  heavySize: number,
+  soloShare: number,
+  rng: () => number,
+) {
   const sizes: number[] = [];
   let cursor = 0;
   const addHousehold = (size: number) => {
@@ -34,9 +42,17 @@ export function generateSeed(cfg: SeedConfig = {}): PerfSeed {
   while (normalEnd - cursor >= 2) addHousehold(normalEnd - cursor <= 6 ? normalEnd - cursor : 2 + Math.floor(rng() * 5));
   const householdOffsets = new Int32Array(sizes.length + 1);
   for (let h = 0; h < sizes.length; h++) householdOffsets[h + 1] = householdOffsets[h] + sizes[h];
-  const householdMembers = Int32Array.from({ length: cursor }, (_, i) => i);
+  return { householdCount: sizes.length, soloCount: players - cursor, householdOffsets, householdMembers: Int32Array.from({ length: cursor }, (_, i) => i) };
+}
+
+export function generateSeed(cfg: SeedConfig = {}): PerfSeed {
+  const { players = 1_000_000, seed = 20261221, heavyCount = 25, heavySize = 200, soloShare = 0.25 } = cfg;
+  assertValidSeedConfig(players, heavyCount, heavySize, soloShare);
+  const rng = createRng(seed);
+  const xp = new Int32Array(players), householdId = new Int32Array(players).fill(-1), weeklyEffort = new Uint8Array(players);
+  for (let i = 0; i < players; i++) { const u = rng(); xp[i] = Math.floor(u ** 4 * 35_000); weeklyEffort[i] = Math.floor(rng() * 18); }
   return {
-    players, seed, xp, householdId, weeklyEffort, householdCount: sizes.length,
-    heavyCount, heavySize, soloCount: players - cursor, householdOffsets, householdMembers,
+    players, seed, xp, householdId, weeklyEffort, heavyCount, heavySize,
+    ...assignHouseholds(householdId, players, heavyCount, heavySize, soloShare, rng),
   };
 }
