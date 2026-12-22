@@ -1,5 +1,6 @@
 # Signed beta builds for TestFlight (iOS) and Play internal track (Android) (issue #105).
 # Repo secrets: EXPO_TOKEN, EAS_PROJECT_ID. Store signing/submit keys live in EAS credentials.
+# Repo variable: ASC_APP_ID, the app's numeric Apple ID in App Store Connect (needed to submit iOS).
 name: Beta release
 on:
   workflow_dispatch:
@@ -30,6 +31,7 @@ jobs:
       RELEASE_SUBMIT: ${{ inputs.submit != false && 'true' || 'false' }}
       EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
       EAS_PROJECT_ID: ${{ secrets.EAS_PROJECT_ID }}
+      ASC_APP_ID: ${{ vars.ASC_APP_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,6 +40,9 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Preflight config and secrets
         run: node scripts/ci/beta-release-preflight.mjs
+      - name: Set the App Store Connect app id for the iOS submit
+        if: env.RELEASE_SUBMIT == 'true' && env.RELEASE_PLATFORM != 'android'
+        run: node scripts/ci/beta-release-submit-profile.mjs
       - uses: expo/expo-github-action@v8
         with:
           eas-version: latest
