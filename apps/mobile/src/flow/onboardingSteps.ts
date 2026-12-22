@@ -2,7 +2,7 @@ import { t } from '../i18n/index.ts';
 import { onboarding, onboardingIndex } from '../navigation/onboarding.ts';
 import type { RouteName } from '../navigation/routes.ts';
 
-export type Target = { name: RouteName; params: { page?: number } | undefined };
+export type Target = { name: string; params: { page?: number } | undefined };
 
 // Skip, from any welcome step, lands straight in the tutorial Rift (E1.R1); so does finishing.
 export const skipTarget: Target = { name: 'Tutorial', params: undefined };

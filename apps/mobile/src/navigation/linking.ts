@@ -1,9 +1,15 @@
+import type { Rank } from '../api/types.ts';
 import { welcomeNext } from '../flow/onboardingSteps.ts';
+import { parseDeepLink } from '../notifications/deepLinks.ts';
 import { devRoutes, route, routes, type DevRouteName, type RouteName } from './routes.ts';
 
 // `state` previews a designed state and `scale` previews Dynamic Type (1..3): rift://welcome?scale=2.5
-export type Params = { page?: number; state?: string; scale?: number; riftId?: string; proofId?: string; code?: string } | undefined;
-export type ParamList = Record<RouteName | DevRouteName, Params>;
+export type Params = {
+  page?: number; state?: string; scale?: number; riftId?: string; proofId?: string; appealId?: string;
+  ledgerId?: string; householdId?: string; duelId?: string; day?: number; rank?: Rank; code?: string;
+} | undefined;
+// Record<string, Params> avoids TS's 25-member tuple-union distribution limit on navigation.navigate(RouteName).
+export type ParamList = Record<string, Params>;
 
 export function parseScale(raw: string | number | undefined): number | undefined {
   const n = typeof raw === 'number' ? raw : raw === undefined ? NaN : Number(raw);
@@ -23,13 +29,22 @@ export const pathFor = (name: RouteName | DevRouteName) => name.replace(/(?<!^)(
 export const linking = {
   prefixes: ['rift://'],
   config: { screens: {
-    ...Object.fromEntries(routes.map((r) => [r.name, { path: pathFor(r.name), parse: { page: Number, scale: parseScale } }])),
+    ...Object.fromEntries(routes.map((r) => [r.name, { path: pathFor(r.name), parse: { page: Number, day: Number, scale: parseScale } }])),
     ...Object.fromEntries(devScreens.map((r) => [r.name, { path: pathFor(r.name) }])),
   } },
 };
 
+// Resolves notification deep links (including shorthand paths like /rift/<id>) into React Navigation state.
+export function resolveLinkPath(path: string) {
+  const raw = `rift://${path.replace(/^\/+/, '')}`;
+  const dest = parseDeepLink(raw);
+  if (!dest) return undefined;
+  const state = new URL(raw).searchParams.get('state') ?? undefined;
+  return { routes: [{ name: dest.name, params: state ? { ...dest.params, state } : dest.params }] };
+}
+
 // The primary action's destination: the welcome flow while onboarding, else the route table.
-export function destination(name: RouteName, params: Params): { name: RouteName; params: Params } | undefined {
+export function destination(name: RouteName, params: Params): { name: string; params: Params } | undefined {
   const step = welcomeNext(name, params?.page);
   if (step) return step;
   const next = route(name).primary?.next;

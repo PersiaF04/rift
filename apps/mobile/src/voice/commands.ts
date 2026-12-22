@@ -36,6 +36,8 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   Privacy: ['export', 'export my data'],
   KeeperSettings: ['save', 'save settings'],
   Ledger: ['share ledger', 'share my ledger'],
+  Inbox: ['open notification', 'open inbox'],
+  NotificationSettings: ['save', 'save notification settings'],
   ReportProblem: ['send report', 'submit report'],
 };
 
@@ -70,7 +72,7 @@ function activePrimary(current: RouteName, ctx?: VoiceContext) {
   const { primary } = route(current);
   if (!primary) return undefined;
   const dest = destination(current, ctx?.page ? { page: ctx.page } : undefined);
-  return { label: primary.label, next: dest?.name, nextParams: dest?.params, nextTutorialStep: undefined };
+  return { label: primary.label, next: dest?.name as RouteName | undefined, nextParams: dest?.params, nextTutorialStep: undefined };
 }
 
 export function voicePhrasesFor(name: RouteName, ctx?: VoiceContext): readonly string[] {
@@ -135,6 +137,8 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Privacy: ['privacy', 'open privacy', 'my data'],
   KeeperSettings: ['save', 'save settings', 'save keeper settings'],
   Ledger: ['share the ledger', 'share my ledger'],
+  Inbox: ['open', 'open notification', 'open inbox'],
+  NotificationSettings: ['save', 'save settings', 'save notification settings'],
   ReportProblem: ['send report', 'submit report'],
 };
 
