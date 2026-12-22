@@ -47,7 +47,7 @@ function VerdictBody({ data, view, color, onAppeal }: { data: Verdict; view: App
       )}
       {view ? (
         <View style={[styles.box, { borderTopColor: color.border }]}>
-          <Text variant="caption" style={{ color: color.action }}>{t('appeal.kicker')}</Text>
+          {view.action ? <Text variant="caption" style={{ color: color.action }}>{t('appeal.kicker')}</Text> : null}
           {view.title ? <Text variant="label">{view.title}</Text> : null}
           {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
           {view.action ? <PrimaryButton label={view.action} disabled={view.busy} onPress={onAppeal} /> : null}
