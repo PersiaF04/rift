@@ -36,6 +36,8 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   Privacy: ['export', 'export my data'],
   KeeperSettings: ['save', 'save settings'],
   Ledger: ['share ledger', 'share my ledger'],
+  Inbox: ['open notification', 'open inbox'],
+  NotificationSettings: ['save', 'save notification settings'],
   SignIn: ['sign in', 'use passkey'],
   AccountClaim: ['save account', 'keep my progress'],
 };
@@ -136,6 +138,8 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Privacy: ['privacy', 'open privacy', 'my data'],
   KeeperSettings: ['save', 'save settings', 'save keeper settings'],
   Ledger: ['share the ledger', 'share my ledger'],
+  Inbox: ['open', 'open notification', 'open inbox'],
+  NotificationSettings: ['save', 'save settings', 'save notification settings'],
   SignIn: ['sign in', 'use passkey', 'continue with passkey'],
   AccountClaim: ['save account', 'keep my progress', 'save with passkey'],
 };

@@ -48,11 +48,12 @@ export function riftOpeningSpec(surface: Surface, reducedMotion: boolean): Momen
 
 // Proof seal: stamp impact, impact lettering hold, then seal settle.
 export function proofSealSpec(xpAwarded: number, reducedMotion: boolean): MomentSpec {
-  if (reducedMotion) return reveal('proof_seal', 'seal.settle', 'success', `Proof sealed, +${xpAwarded} XP`, 'SEALED');
+  const xpText = `+${xpAwarded} XP`;
+  if (reducedMotion) return reveal('proof_seal', 'seal.settle', 'success', `Proof sealed, ${xpText}`, xpText);
   return timeline('proof_seal', false, [
-    { id: 'impact', durationMs: fast, easing: enter, from: { opacity: 0, scale: 1.35, translateY: -12 }, to: rest, sound: 'seal.impact', haptic: 'heavy', impactText: 'SEALED', caption: `Proof sealed, +${xpAwarded} XP` },
-    { id: 'lettering', durationMs: base, easing: enter, from: { opacity: 1, scale: 1.04, translateY: 0 }, to: rest, impactText: `+${xpAwarded} XP`, caption: `+${xpAwarded} XP awarded` },
-    { id: 'settle', durationMs: fast, easing: enter, from: rest, to: rest, sound: 'seal.settle', haptic: 'success', caption: 'Proof verified' },
+    { id: 'impact', durationMs: fast, easing: enter, from: { opacity: 0, scale: 1.35, translateY: -12 }, to: rest, sound: 'seal.impact', haptic: 'heavy', impactText: 'SEALED', caption: `Proof sealed, ${xpText}` },
+    { id: 'lettering', durationMs: base, easing: enter, from: { opacity: 1, scale: 1.04, translateY: 0 }, to: rest, impactText: xpText, caption: `${xpText} awarded` },
+    { id: 'settle', durationMs: fast, easing: enter, from: rest, to: rest, sound: 'seal.settle', haptic: 'success', impactText: xpText, caption: 'Proof verified' },
   ]);
 }
 

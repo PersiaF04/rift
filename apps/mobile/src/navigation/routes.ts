@@ -10,7 +10,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'RankTrial' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'SignIn' | 'AccountClaim';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'SignIn' | 'AccountClaim';
 
 export type Route = {
   id: `S${number}`;
@@ -75,6 +75,11 @@ export const routes: readonly Route[] = [
   { id: 'S20', name: 'Friends', title: t('route.Friends.title'), primary: { label: t('route.Friends.primary') },
     copy: { empty: { title: t('route.Friends.emptyTitle'), body: t('route.Friends.emptyBody') },
       loading: t('route.Friends.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.Friends.offlineBody') } } },
+  { id: 'S21', name: 'Inbox', title: t('route.Inbox.title'), primary: { label: t('route.Inbox.primary'), next: 'Home' },
+    copy: { empty: { title: t('route.Inbox.emptyTitle'), body: t('route.Inbox.emptyBody') }, loading: t('route.Inbox.loading'),
+      offline: { title: t('route.default.offlineTitle'), body: t('route.Inbox.offlineBody') } } },
+  { id: 'S23', name: 'NotificationSettings', title: t('route.NotificationSettings.title'), primary: { label: t('route.NotificationSettings.primary'), next: 'Inbox' },
+    copy: { loading: t('route.NotificationSettings.loading') } },
   { id: 'S29', name: 'SignIn', title: t('route.SignIn.title'), primary: { label: t('route.SignIn.primary'), next: 'Home' },
     copy: { loading: t('route.SignIn.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.SignIn.offlineBody') } } },
   { id: 'S30', name: 'AccountClaim', title: t('route.AccountClaim.title'), primary: { label: t('route.AccountClaim.primary'), next: 'Home' },

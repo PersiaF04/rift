@@ -10,7 +10,7 @@ import { nextTutorialStep, tutorial, tutorialComplete } from '../flow/onboarding
 import { t } from '../i18n/index.ts';
 import { acceptTutorial, scanDesk, sealTutorial } from '../flow/tutorial.ts';
 import type { Frame } from '../lens/redact.ts';
-import type { ParamList } from '../navigation/linking.ts';
+import { opener, type ParamList } from '../navigation/linking.ts';
 import { copyFor } from '../navigation/routes.ts';
 import { lens, provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -46,7 +46,7 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
 
   const step = tutorial[index], next = nextTutorialStep(index), copy = copyFor('Tutorial');
   const advance = async () => {
-    if (next === undefined) return navigation.replace(tutorialComplete.name, tutorialComplete.params);
+    if (next === undefined) return opener(navigation).replace(tutorialComplete.name, tutorialComplete.params);
     if (index !== 0 && index !== 2) { setNote(undefined); return setIndex(next); }
     setBusy(true);
     const res = index === 0

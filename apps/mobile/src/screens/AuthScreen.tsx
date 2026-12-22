@@ -52,6 +52,9 @@ export function AuthScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
     setAuth(afterAuth(await provider.authenticate({ mode, provider: chosen, anonymousPlayerId: mode === 'claim' ? anonId : undefined }, key)));
   };
 
+  const view = authView(auth, mode);
+  useAnnounce(view.title);
+
   if (preview && preview.kind !== 'ready') {
     return (
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
@@ -60,8 +63,6 @@ export function AuthScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
     );
   }
 
-  const view = authView(auth, mode);
-  useAnnounce(view.title);
   const methods = signInMethods(platform, mode);
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
