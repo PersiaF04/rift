@@ -1,25 +1,26 @@
 "use client";
 import { createElement as h, useState } from "react";
-import type { AccountProvider, AccountViewState, SignInMethod } from "../account/types.ts";
+import type { AccountProvider, AccountScenario, AccountViewState, SignInMethod } from "../account/types.ts";
 import { createReplayAccountProvider, newIdempotencyKey } from "../account/replay.ts";
-import { canConfirmDelete, DELETE_CONFIRM_PHRASE, describeAccountState, nextCancelStep, primaryActionFor, type CancelStep } from "../account/state.ts";
+import { canConfirmDelete, DELETE_CONFIRM_PHRASE, describeAccountState, nextCancelStep, primaryActionFor, toFailureState, type CancelStep } from "../account/state.ts";
 
 export type AccountAreaProps = {
   initialState: AccountViewState;
   provider?: AccountProvider;
+  scenario?: AccountScenario;
 };
 
-export function AccountArea({ initialState, provider }: AccountAreaProps) {
+export function AccountArea({ initialState, provider, scenario }: AccountAreaProps) {
   const [state, setState] = useState<AccountViewState>(initialState);
   const [cancelStep, setCancelStep] = useState<CancelStep>("idle");
   const [portalNote, setPortalNote] = useState<string | null>(null);
   const [deleteInput, setDeleteInput] = useState("");
   const [busy, setBusy] = useState(false);
-  const client = provider ?? createReplayAccountProvider("active");
+  const client = provider ?? createReplayAccountProvider(scenario ?? "active");
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
-    try { await fn(); } finally { setBusy(false); }
+    try { await fn(); } catch (err) { setState(toFailureState(err, navigator.onLine)); } finally { setBusy(false); }
   };
 
   const handleSignIn = (method: SignInMethod) => run(async () => setState(await client.signIn(method)));
@@ -43,7 +44,7 @@ export function AccountArea({ initialState, provider }: AccountAreaProps) {
                 h("button", { type: "button", disabled: busy, onClick: () => handleSignIn("apple") }, "Sign in with Apple"),
                 h("button", { type: "button", disabled: busy, onClick: () => handleSignIn("google") }, "Sign in with Google")))
           : banner.action
-            ? h("div", null, h("button", { type: "button", className: "primary", disabled: busy, onClick: handleRetry }, primary))
+            ? h("div", null, h("button", { type: "button", className: "primary", disabled: busy, onClick: state.kind === "error" && !state.retryable ? () => setState({ kind: "signed_out" }) : handleRetry }, primary))
             : null,
       ),
     );
