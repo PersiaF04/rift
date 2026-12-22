@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { createVendorGuard } from "../../services/workers/src/recall/guard.ts";
+import { selectRecallProviders } from "../../services/workers/src/providers/replay.ts";
 import {
   askRecallQuestions, createReplayRecallVendors, fallbackQuestions, judgeRecallAnswer,
 } from "../../services/workers/src/recall/keeper.ts";
@@ -83,4 +84,34 @@ test("breaker opens after repeated failures, then allows one half-open probe", a
   g.clock.t = 3000;
   assert.equal((await g.run(boom)).reason, "vendor_error");
   assert.equal(g.state(), "open");
+});
+
+test("malformed vendor output holds the check as pending/bad_output, never failed or thrown", async () => {
+  const bad = (rec) => judgeRecallAnswer(deps(replay(rec)), ctx, qs, answer);
+  assert.deepEqual(await bad({ transcript: 42 }), { recallId: "r-1", outcome: "pending", reason: "bad_output" });
+  assert.equal((await bad({ transcript: "hi", verdict: { verdict: "maybe", confidence: 0.99 } })).reason, "bad_output");
+  const q = await askRecallQuestions(deps(replay({ questions: "nope" })), ctx);
+  assert.equal(q.source, "fallback");
+});
+
+test("a late closed-state call cannot clear the half-open probe", async () => {
+  const g = guard();
+  let lateRelease;
+  const late = g.run(() => new Promise((r) => { lateRelease = r; }));
+  const boom = async () => { throw new Error("down"); };
+  await g.run(boom); await g.run(boom);
+  g.clock.t = 1000;
+  let release;
+  const probe = g.run(() => new Promise((r) => { release = r; }));
+  lateRelease("x"); await late;
+  assert.deepEqual(await g.run(async () => "y"), { ok: false, reason: "circuit_open" });
+  release("ok"); await probe;
+});
+
+test("selectRecallProviders defaults to replay, serves recordings, rejects unknown names", async () => {
+  const v = selectRecallProviders(undefined, { "r-1": { transcript: "hello", verdict: { verdict: "pass", confidence: 0.9 } } });
+  assert.deepEqual(await judgeRecallAnswer(deps(v), ctx, qs, answer), { recallId: "r-1", outcome: "passed", reason: "judged" });
+  const miss = await judgeRecallAnswer(deps(selectRecallProviders("replay", {})), ctx, qs, answer);
+  assert.deepEqual(miss, { recallId: "r-1", outcome: "pending", reason: "vendor_error" });
+  assert.throws(() => selectRecallProviders("openai", {}), /Unknown RIFT_PROVIDERS "openai"; available: replay/);
 });
