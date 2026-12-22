@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, LinkedService } from '../api/types.ts';
 import type { ParamList } from '../navigation/linking.ts';
@@ -17,13 +18,14 @@ import { Text } from '../ui/Text.tsx';
 import { previewState, toState } from './load.ts';
 
 const newKey = createKeyFactory(randomUUID);
-
 // S28: connect, status and disconnect per linked service, with designed auth-failed and revoked states.
 export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<ParamList, 'LinkedServices'>) {
   const { color } = useTheme();
   const [state, setState] = useState<ScreenState<LinkedService[]>>({ kind: 'loading' });
+  const [notice, setNotice] = useState<string>();
   const keys = useRef(new Map<string, IdempotencyKey>());
   const preview = nav.params?.state;
+  useAnnounce(notice);
   const load = useCallback(() => {
     let live = true;
     const forced = previewState<LinkedService[]>(preview);
@@ -33,17 +35,15 @@ export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<Para
     return () => { live = false; };
   }, [preview]);
   useEffect(load, [load]);
-
   const act = async (service: LinkedService, intent: 'connect' | 'disconnect') => {
     const slot = `${service.id}:${intent}`;
     const key = keys.current.get(slot) ?? (keys.current.set(slot, newKey()), keys.current.get(slot)!);
-    const patch = (next: LinkedService) => setState((s) => (s.kind === 'ready' ? { kind: 'ready', data: s.data.map((x) => (x.id === service.id ? next : x)) } : s));
+    const patch = (next: LinkedService) => { setNotice(`${next.name}: ${serviceView(next).note}`); setState((s) => (s.kind === 'ready' ? { kind: 'ready', data: s.data.map((x) => (x.id === service.id ? next : x)) } : s)); };
     if (intent === 'connect') patch({ ...service, status: 'connecting', note: undefined });
     const r = intent === 'connect' ? await provider.connectService(service.id, key) : await provider.disconnectService(service.id, key);
     if (r.ok) keys.current.delete(slot);
     patch(intent === 'connect' ? afterConnect(service, r) : afterDisconnect(service, r));
   };
-
   const primaryId = state.kind === 'ready' ? primaryServiceId(state.data) : undefined;
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
