@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.ts';
 import { onboarding, onboardingIndex } from '../navigation/onboarding.ts';
 import type { RouteName } from '../navigation/routes.ts';
 
@@ -19,10 +20,10 @@ export const tutorialRiftId = 'rift-desk';
 export type TutorialStep = { kicker: string; title: string; body: string; action: string };
 
 export const tutorial: readonly TutorialStep[] = [
-  { kicker: 'You have been assigned', title: 'A Rift has opened on your desk', body: 'Clear the desk. It takes about two minutes.', action: 'Accept' },
-  { kicker: 'Rift in progress', title: 'Clear the desk', body: 'Put things away, bin the rubbish, wipe the surface. Tap when it is clear.', action: 'It is clear' },
-  { kicker: 'Proof', title: 'Seal your proof', body: 'The Lens hides faces, screens and papers on this phone, then seals your before and after.', action: 'Seal proof' },
-  { kicker: 'Rift cleared', title: 'That is the loop', body: 'Open, clear, prove. XP lands once the server checks a proof.', action: 'Open the quest board' },
+  { kicker: t('tutorial.1.kicker'), title: t('tutorial.1.title'), body: t('tutorial.1.body'), action: t('tutorial.1.action') },
+  { kicker: t('tutorial.2.kicker'), title: t('tutorial.2.title'), body: t('tutorial.2.body'), action: t('tutorial.2.action') },
+  { kicker: t('tutorial.3.kicker'), title: t('tutorial.3.title'), body: t('tutorial.3.body'), action: t('tutorial.3.action') },
+  { kicker: t('tutorial.4.kicker'), title: t('tutorial.4.title'), body: t('tutorial.4.body'), action: t('tutorial.4.action') },
 ];
 
 export const nextTutorialStep = (index: number): number | undefined =>

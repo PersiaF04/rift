@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
 import type { ParamList } from '../navigation/linking.ts';
@@ -11,6 +12,7 @@ import {
   DELETE_CONFIRM_PHRASE, afterDelete, afterExport, canConfirmDelete, dataSummaryLines,
   deleteView, exportView, type DeleteState, type ExportState, type PrivacyActions, type PrivacySummary,
 } from '../privacy/data.ts';
+import { t } from '../i18n/index.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
@@ -46,10 +48,11 @@ export function PrivacyScreen({ summary, actions, newKey = defaultNewKey }: Prop
 
   const ev = exportView(exp);
   const dv = deleteView(del);
+  useAnnounce(ev.note);
+  useAnnounce(dv.note);
   const showInput = del.kind === 'confirming' || del.kind === 'failed';
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Privacy and data</Text>
       <View style={styles.section}>{dataSummaryLines(summary).map((line) => <Text key={line}>{line}</Text>)}</View>
       <View style={styles.section}>
         {ev.title ? <Text variant="label">{ev.title}</Text> : null}
@@ -68,7 +71,7 @@ export function PrivacyScreen({ summary, actions, newKey = defaultNewKey }: Prop
         {del.kind === 'closed' && dv.action ? <Button label={dv.action} variant="secondary" onPress={() => setDel({ kind: 'confirming', typed: '' })} /> : null}
         {showInput && dv.action ? <Button label={dv.action} variant="secondary" disabled={!canConfirmDelete(typed)} onPress={runDelete} /> : null}
         {del.kind === 'deleting' && dv.action ? <Button label={dv.action} variant="secondary" disabled onPress={() => {}} /> : null}
-        {showInput ? <Button label="Cancel" variant="secondary" onPress={() => { deleteKey.current = null; setDel({ kind: 'closed' }); }} /> : null}
+        {showInput ? <Button label={t('common.cancel')} variant="secondary" onPress={() => { deleteKey.current = null; setDel({ kind: 'closed' }); }} /> : null}
       </View>
     </ScrollView>
   );
