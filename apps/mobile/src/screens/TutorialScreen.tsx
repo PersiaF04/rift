@@ -1,8 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
@@ -21,6 +20,7 @@ import { useSfx } from '../sound/useSfx.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, glow, haptics, radius, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { PrimaryButton } from '../ui/Button.tsx';
 import { panelTag } from '../ui/primitives.ts';
 import { RiftGlyph } from '../ui/RiftGlyph.tsx';
@@ -88,8 +88,6 @@ function AssignmentCard({ index, xp, scan, note, offlineLine }: { index: number;
 
 // The tutorial Rift: assignment card with RiftGlyph, clear XP reward, plain proof sentence, and Lens transition.
 export function TutorialScreen({ navigation, route: nav }: Props) {
-  const { color } = useTheme();
-  const insets = useSafeAreaInsets();
   const { play } = useSfx();
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -128,25 +126,25 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
     setIndex(next);
   };
 
-  const pad = { paddingBottom: space[6] + insets.bottom, paddingLeft: space[4] + insets.left, paddingRight: space[4] + insets.right };
   const ready = state.kind === 'ready';
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={[styles.content, pad]}>
+    <ActionScroll>
       {!ready ? <StateView state={state} copy={copyFor('Tutorial')} onAction={retry} /> : (
         <>
           <View style={styles.top}>
             <ProgressBar index={index} kicker={step.kicker} />
             <AssignmentCard index={index} xp={parseTutorialReward(state.data.lines[0])} scan={scan} note={note} offlineLine={state.data.lines[1]} />
           </View>
-          <PrimaryButton label={step.action} sfx={index === 0 ? null : 'button-tap'} disabled={busy} onPress={advance} />
+          <ActionFooter>
+            <PrimaryButton label={step.action} sfx={index === 0 ? null : 'button-tap'} disabled={busy} onPress={advance} />
+          </ActionFooter>
         </>
       )}
-    </ScrollView>
+    </ActionScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'space-between', gap: space[4], paddingTop: space[4] },
   top: { gap: space[3] },
   progressWrap: { gap: space[2] },
   progressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: space[2] },

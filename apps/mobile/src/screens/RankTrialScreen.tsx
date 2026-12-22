@@ -16,6 +16,7 @@ import type { ScreenState } from '../states/screenState.ts';
 import { SystemWindow } from '../system-window/SystemWindow.tsx';
 import { border, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { Button } from '../ui/Button.tsx';
 import { RankBadge } from '../ui/RankBadge.tsx';
 import { Text } from '../ui/Text.tsx';
@@ -71,23 +72,25 @@ export function RankTrialScreen({ navigation, route: nav }: NativeStackScreenPro
   };
 
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <SystemWindow visible kicker={view.kicker} title={view.title}>
-        <View style={styles.ranks} accessible accessibilityLabel={`From Rank ${trial.fromRank} to Rank ${trial.targetRank}. ${view.progress}`}>
-          <RankBadge rank={trial.fromRank} /><Text variant="label">{t('common.to')}</Text><RankBadge rank={trial.targetRank} />
-        </View>
-        <Text variant="label">{view.progress}</Text>
-        <View style={styles.list}>
-          {view.tasks.map((task) => (
-            <View key={task.id} accessible accessibilityLabel={task.accessibilityLabel} style={[styles.task, { borderColor: color.border }]}>
-              <Text variant="body">{task.title}</Text><Text variant="caption" muted>{task.statusText}</Text>
-            </View>
-          ))}
-        </View>
-        <Button label={view.action.label} disabled={view.action.busy} onPress={onPrimary} />
-        <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text>
-      </SystemWindow>
-    </ScrollView>
+    <ActionScroll>
+      <ActionFooter>
+        <SystemWindow visible kicker={view.kicker} title={view.title}>
+          <View style={styles.ranks} accessible accessibilityLabel={`From Rank ${trial.fromRank} to Rank ${trial.targetRank}. ${view.progress}`}>
+            <RankBadge rank={trial.fromRank} /><Text variant="label">{t('common.to')}</Text><RankBadge rank={trial.targetRank} />
+          </View>
+          <Text variant="label">{view.progress}</Text>
+          <View style={styles.list}>
+            {view.tasks.map((task) => (
+              <View key={task.id} accessible accessibilityLabel={task.accessibilityLabel} style={[styles.task, { borderColor: color.border }]}>
+                <Text variant="body">{task.title}</Text><Text variant="caption" muted>{task.statusText}</Text>
+              </View>
+            ))}
+          </View>
+          <Button label={view.action.label} disabled={view.action.busy} onPress={onPrimary} />
+          <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text>
+        </SystemWindow>
+      </ActionFooter>
+    </ActionScroll>
   );
 }
 
