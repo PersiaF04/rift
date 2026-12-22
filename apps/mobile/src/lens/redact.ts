@@ -5,7 +5,7 @@ import type { DeviceReading } from './gates.ts';
 export type Box = { x: number; y: number; w: number; h: number };
 export type Region = { kind: 'face' | 'screen' | 'document'; box: Box };
 export type Frame = { id: string; width: number; height: number; rgba: Uint8ClampedArray; capturedAt: string };
-export type Detector = (frame: Frame) => Promise<{ surface?: Surface; regions: Region[] }>;
+export type Detector = (frame: Frame) => Promise<{ surface?: Surface; confidence?: number; regions: Region[] }>;
 export type LensDevice = { readDevice(): Promise<DeviceReading>; capture(): Promise<Frame>; detect: Detector };
 
 const FILL: readonly [number, number, number, number] = [0, 0, 0, 255];
@@ -44,7 +44,7 @@ function solidFill(rgba: Uint8ClampedArray, width: number, b: Box): boolean {
   for (const p of at) for (let ch = 0; ch < 4; ch++) rgba[p + ch] = FILL[ch];
   return at.every((p) => FILL.every((v, ch) => rgba[p + ch] === v));
 }
-export async function redact(frame: Frame, detect: Detector): Promise<{ frame: Frame; surface?: Surface; redacted: Region[] } | null> {
+export async function redact(frame: Frame, detect: Detector): Promise<{ frame: Frame; surface?: Surface; confidence?: number; redacted: Region[] } | null> {
   try {
     if (frame.rgba.length !== frame.width * frame.height * 4) return null;
     const scene = await detect(frame), pairs = scene.regions.map((r) => ({ kind: r.kind, box: clamp(r.box, frame) }));
@@ -54,6 +54,6 @@ export async function redact(frame: Frame, detect: Detector): Promise<{ frame: F
     if (!screens.every((p) => cells(p.box as Box).every((c) => pixelate(rgba, frame.width, c)))) return null;
     if (!solids.every((p) => solidFill(rgba, frame.width, p.box as Box))) return null;
     const out = { ...frame, rgba }; verified.add(out);
-    return { frame: out, surface: scene.surface, redacted: scene.regions };
+    return { frame: out, surface: scene.surface, confidence: scene.confidence, redacted: scene.regions };
   } catch { return null; }
 }

@@ -20,3 +20,7 @@ export async function withIdempotency<T>(
     return { response, replayed: false };
   });
 }
+
+/** The router's idempotency port on Postgres: key row and effect commit together. */
+export const dbIdempotency = (db: Db) =>
+  <T>(scope: string, key: string, effect: () => Promise<T>) => withIdempotency(db, scope, key, () => effect());
