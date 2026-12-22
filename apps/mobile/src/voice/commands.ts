@@ -37,6 +37,7 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   KeeperSettings: ['save', 'save settings'],
   Ledger: ['share ledger', 'share my ledger'],
   QuestLibrary: ['add to board', 'add this quest'],
+  CustomQuest: ['save custom quest', 'save my quest'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
@@ -136,6 +137,7 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   KeeperSettings: ['save', 'save settings', 'save keeper settings'],
   Ledger: ['share the ledger', 'share my ledger'],
   QuestLibrary: ['add quest', 'add this quest'],
+  CustomQuest: ['save quest', 'save custom quest'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {
