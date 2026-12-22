@@ -30,17 +30,14 @@ export function ProofSeal({ status, xpAwarded = 0, feedback, announce = true }: 
       accessible accessibilityRole="alert" accessibilityLabel={frame.caption} accessibilityLiveRegion="polite"
       style={[styles.seal, { backgroundColor: color.surface, borderColor: color.action }, pose]}
     >
-      <View style={styles.row}>
-        <Text variant="caption" style={{ color: color.action }}>{t('moment.proofSealed')}</Text>
-        <Text variant="label" style={{ color: color.text }}>{`+${xpAwarded} XP`}</Text>
-      </View>
-      <Text variant="display" style={{ color: color.action }}>{frame.impactText ?? 'SEALED'}</Text>
-      <Text variant="caption" muted>{frame.caption}</Text>
+      <Text variant="caption" style={{ color: color.action }}>{t('moment.proofSealed')}</Text>
+      <Text variant="display" style={[styles.impact, { color: color.action }]}>{frame.impactText ?? 'SEALED'}</Text>
+      <Text variant="caption" muted>{t('result.sealedNote')}</Text>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  seal: { borderWidth: border.thick, borderRadius: radius.sm, paddingVertical: space[3], paddingHorizontal: space[4], gap: space[1] },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space[2] },
+  seal: { borderWidth: border.thick, borderRadius: radius.sm, paddingVertical: space[4], paddingHorizontal: space[4], gap: space[2] },
+  impact: { fontVariant: ['tabular-nums'] },
 });

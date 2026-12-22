@@ -89,7 +89,7 @@ export function StubScreen({ navigation, route: nav, children }: Props) {
   const screen = route(nav.name);
   const step = onboardingStep(nav.name, nav.params?.page);
   const next = destination(nav.name, nav.params);
-  const { state, retry } = useScreen(nav.name, nav.params);
+  const { state, retry } = useScreen(nav.name, nav.params?.state, nav.params);
   const nextParams = state.kind === 'ready' && state.data.riftId
     ? { ...next?.params, riftId: state.data.riftId } : next?.params;
   const pushNext = next ? () => navigation.push(next.name, nextParams) : undefined;

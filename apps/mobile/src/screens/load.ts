@@ -106,6 +106,11 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     s.friends.length || s.householdBoard.length ? { lines: [...boardLines(s.friends.length ? s.friendsBoard : s.householdBoard, s.friends.length ? 'friends' : 'household', s.resetsAt), ...s.duels.map(duelLine)] } : null),
   ProfileSetup: async (p) => map(await p.getProfile(), (u) => (u ? { lines: [`@${u.handle}`, u.timezone, u.energyPattern] } : null)),
   Privacy: async (p) => map(await p.getPrivacySummary(), (s) => ({ lines: dataSummaryLines(s) })),
+  Ledger: async (_p, _l, params) => ({ ok: true, value: params?.ledgerId ? { lines: [`Ledger ${params.ledgerId}`, 'Your week drawn panel by panel.'] } : null }),
+  Inbox: async (p) => map(await p.getInbox(), (items) => (items.length ? { lines: items.map((n) => `${n.title}: ${n.body}`) } : null)),
+  NotificationSettings: async (p) => map(await p.getNotificationSettings(), (s) => ({
+    lines: [s.quietHours.enabled ? `Quiet hours ${s.quietHours.startHour}:00–${s.quietHours.endHour}:00` : 'Quiet hours off', `Weekly cap ${s.weeklyCap}`],
+  })),
 };
 
 export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {
