@@ -4,10 +4,10 @@ import type { Params } from '../navigation/linking.ts';
 import type { RouteName } from '../navigation/routes.ts';
 import { lens, provider } from '../providers/index.ts';
 import type { ScreenState } from '../states/screenState.ts';
-import { loadScreen, previewState } from './load.ts';
+import { loadScreen, previewState, type Loaded } from './load.ts';
 
 export function useScreen(name: RouteName, preview?: string, params?: Params) {
-  const [state, setState] = useState<ScreenState<{ lines: string[] }>>({ kind: 'loading' });
+  const [state, setState] = useState<ScreenState<Loaded>>({ kind: 'loading' });
   const load = useCallback(() => {
     let live = true;
     const forced = previewState(preview ?? params?.state);

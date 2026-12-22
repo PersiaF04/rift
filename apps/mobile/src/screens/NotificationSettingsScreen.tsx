@@ -40,7 +40,6 @@ export function NotificationSettingsScreen({ route: nav }: NativeStackScreenProp
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Notifications</Text>
       {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('NotificationSettings')} onAction={retry} /> : !draft ? <StateView state={{ kind: 'loading' }} copy={copyFor('NotificationSettings')} /> : (
         <View style={styles.list}>
           <SwitchRow

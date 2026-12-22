@@ -25,7 +25,6 @@ export function InboxScreen({ navigation, route: nav }: NativeStackScreenProps<P
   const lead = items.find((i) => !i.read) ?? items[0];
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Inbox</Text>
       {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('Inbox')} onAction={retry} /> : (
         <View style={styles.list}>
           {items.map((item) => (
