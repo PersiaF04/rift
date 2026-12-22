@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { destination, linking, parseScale, pathFor, resolveLinkPath } from "../../apps/mobile/src/navigation/linking.ts";
+import { destination, linking, opener, parseScale, pathFor, resolveLinkPath } from "../../apps/mobile/src/navigation/linking.ts";
 import { routes } from "../../apps/mobile/src/navigation/routes.ts";
 
 test("every screen has a unique kebab-case deep link", () => {
@@ -54,4 +54,14 @@ test("parseScale clamps Dynamic Type preview scale to 1..3 and rejects bad input
   assert.equal(parseScale("0"), undefined);
   assert.equal(parseScale("bad"), undefined);
   assert.equal(parseScale(undefined), undefined);
+});
+
+test("opener opens every route by name on the same navigation object", () => {
+  const opened = [];
+  const nav = { push: (name, params) => opened.push([name, params]), replace: (name) => opened.push([name]) };
+  for (const r of routes) opener(nav).push(r.name, { page: 1 });
+  opener(nav).replace("Home");
+  assert.equal(opener(nav), nav);
+  assert.deepEqual(opened.map(([n]) => n), [...routes.map((r) => r.name), "Home"]);
+  assert.deepEqual(opened[0][1], { page: 1 });
 });

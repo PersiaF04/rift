@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import type { Cadence, Energy } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
-import type { ParamList } from '../navigation/linking.ts';
+import { opener, type ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { questBoard } from '../quests/board.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -76,7 +76,7 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
             key={item.route}
             accessibilityRole="button"
             accessibilityLabel={t(item.key)}
-            onPress={() => navigation.push(item.route)}
+            onPress={() => opener(navigation).push(item.route)}
             style={({ pressed }) => [styles.navBtn, { borderColor: color.border, backgroundColor: color.surface, opacity: pressed ? 0.8 : 1 }]}
           >
             <Text variant="label">{t(item.key)}</Text>
