@@ -1,12 +1,12 @@
 import type { Rank, Surface } from '../api/types.ts';
-import { motion } from '../theme/tokens.ts';
+import { motion, type HapticPattern } from '../theme/tokens.ts';
 
 export type MomentKind = 'rift_opening' | 'proof_seal' | 'rank_up';
 export type SoundCue =
   | 'rift.anchor' | 'rift.crack' | 'rift.window'
   | 'seal.impact' | 'seal.settle'
   | 'rank.beat' | 'rank.reveal' | 'rank.rollup' | 'rank.sting';
-export type HapticPattern = 'light' | 'medium' | 'heavy' | 'success';
+export type { HapticPattern };
 export type FramePose = { opacity: number; scale: number; translateY: number };
 
 export type Keyframe = {

@@ -1,7 +1,8 @@
-import { useEffect, useReducer, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
+import { useSfx } from '../sound/useSfx.ts';
 import { border, glow, radius, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { panelTag } from '../ui/primitives.ts';
@@ -21,12 +22,19 @@ type Props = {
   modal?: boolean;
 };
 
-const defaultFeedback = createFeedback();
 const keys = ['opacity', 'translateY', 'scale'] as const;
 
-export function SystemWindow({ visible, title, kicker, children, feedback = defaultFeedback, onDismissed, modal = true }: Props) {
+export function SystemWindow({ visible, title, kicker, children, feedback, onDismissed, modal = true }: Props) {
   const reducedMotion = useReducedMotion();
   const { scheme, color } = useTheme();
+  const { play, muted } = useSfx();
+  const resolvedFeedback = useMemo(
+    () => feedback ?? createFeedback({
+      sound: { play: (cue) => { if (cue === 'window.enter') play('system-open'); } },
+      muted,
+    }),
+    [feedback, play, muted],
+  );
   const [state, dispatch] = useReducer(nextWindowState, 'hidden');
   const pose = useRef({ opacity: new Animated.Value(0), translateY: new Animated.Value(0), scale: new Animated.Value(1) }).current;
 
@@ -35,7 +43,7 @@ export function SystemWindow({ visible, title, kicker, children, feedback = defa
   useEffect(() => {
     if (state === 'hidden') return;
     const spec = windowMotion(state, reducedMotion);
-    feedback.onPhase(state);
+    resolvedFeedback.onPhase(state);
     if (state === 'enter') AccessibilityInfo.announceForAccessibility(kicker ? `${kicker}. ${title}` : title);
     const to = (target: Pose) =>
       Animated.parallel(keys.map((k) => Animated.timing(pose[k], {

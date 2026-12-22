@@ -38,8 +38,10 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   let household = recordings.household;
+  let trial = recordings.trial;
   let profile: PlayerProfile | null = scenario === 'empty' ? null : recordings.profile;
   let social = recordings.social;
+  let keeperSettings = recordings.keeperSettings;
   let notificationSettings = recordings.notificationSettings;
   let account = recordings.account;
   const authApplied = new Map<IdempotencyKey, AuthResult>();
@@ -65,10 +67,23 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
       appeals.set(proofId, appealId);
       return { appealId, proofId };
     }),
-    getStatus: () => reply(() => recordings.status),
+    getStatus: () => reply(() => ({ ...recordings.status, trialEligible: trial.status === 'eligible', openTrial: trial.status === 'open' })),
+    getRankTrial: () => reply(() => (scenario === 'empty' ? null : trial)),
+    startRankTrial: (key) => once(key, () => (trial = { ...trial, status: 'open', expiresAt: trial.expiresAt ?? new Date(now().getTime() + 7 * DAY_MS).toISOString() })),
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    linkHouseChat: (input, key) => once(key, () => {
+      const chatId = input.chatId.trim();
+      const same = household.chatLink?.channel === input.channel && household.chatLink?.chatId === chatId;
+      return (household = { ...household, chatOptIn: same ? household.chatOptIn : false, chatLink: { channel: input.channel, chatId, isTestChat: input.isTestChat ?? true } });
+    }),
+    unlinkHouseChat: (key) => once(key, () => (household = { ...household, chatOptIn: false, chatLink: null })),
+    getLedger: () => reply(() => (scenario === 'empty' ? null : recordings.ledger)),
+    shareLedger: (ledgerId, key) => once(key, () => {
+      const shareId = `share-${++sequence}`;
+      return { shareId, url: `https://rift.app/ledger/${ledgerId}/${shareId}`, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString() };
+    }),
     getEchoes: () => reply(() => (scenario === 'empty' ? [] : recordings.echoes)),
     getProfile: () => reply(() => profile),
     saveProfile: (input, key) => once(key, () => (profile = { rank: profile?.rank ?? recordings.profile.rank, ...input })),
@@ -83,6 +98,8 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
         return (social = { ...social, duels: [...social.duels, duel] }), duel;
       });
     },
+    getKeeperSettings: () => reply(() => keeperSettings),
+    saveKeeperSettings: (next, key) => once(key, () => (keeperSettings = { ...next, updatedAt: new Date().toISOString() })),
     getInbox: () => reply(() => (scenario === 'empty' ? [] : recordings.inbox)),
     getNotificationSettings: () => reply(() => notificationSettings),
     saveNotificationSettings: (settings, key) => once(key, () => (notificationSettings = settings)),

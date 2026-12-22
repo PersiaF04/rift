@@ -55,7 +55,9 @@ export function createPgHouseChatStore(db: HouseChatQueryable): PgHouseChatStore
       if (!CHANNELS.has(channel) || chat.length === 0 || chat.length > 128) return { ok: false, reason: 'invalid_chat' };
       try {
         const { rows } = await db.query(LINK_SQL, [householdId, channel, chat, isTestChat, linkedBy]);
-        return { ok: true, link: toLink(rows[0]) };
+        const row = rows[0];
+        if (!row) throw new Error('house_chat_links upsert returned no row');
+        return { ok: true, link: toLink(row) };
       } catch (err) {
         if ((err as { code?: string }).code === UNIQUE_VIOLATION) return { ok: false, reason: 'chat_linked_elsewhere' };
         throw err;
