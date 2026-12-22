@@ -130,6 +130,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
       const shareId = `share-${++sequence}`;
       return { shareId, url: `https://rift.app/ledger/${ledgerId}/${shareId}`, expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString() };
     }),
+    getPaywallOffer: () => reply(() => recordings.paywall),
     getProfile: () => reply(() => profile),
     saveProfile: (input, key) => once(key, () => (profile = { rank: profile?.rank ?? recordings.profile.rank, ...input })),
     getSocial: () => reply(() => (scenario === 'empty' ? { ...social, friends: [], householdBoard: [], friendsBoard: [], duels: [] } : social)),

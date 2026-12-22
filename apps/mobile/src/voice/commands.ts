@@ -39,6 +39,9 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   LinkedServices: ['connect service', 'link service'],
   Inbox: ['open notification', 'open inbox'],
   NotificationSettings: ['save', 'save notification settings'],
+  Paywall: ['trial', 'start my trial'],
+  SignIn: ['sign in', 'use passkey'],
+  AccountClaim: ['save account', 'keep my progress'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
@@ -111,7 +114,7 @@ const normalize = (s: string) => s.toLowerCase().replace(/['’]/g, '').replace(
 const PAUSE_TRIGGERS = ['stop listening', 'pause voice', 'stop voice', 'mute voice'];
 const READ_RESULT_TRIGGERS = ['read result', 'whats the verdict', 'hear result', 'read verdict'];
 const APPEAL_TRIGGERS = ['appeal', 'appeal this result', 'appeal rejection'];
-const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck']);
+const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck', 'Paywall']);
 
 const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Welcome: ['start', 'begin'],
@@ -140,6 +143,9 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   LinkedServices: ['connect service', 'link service'],
   Inbox: ['open', 'open notification', 'open inbox'],
   NotificationSettings: ['save', 'save settings', 'save notification settings'],
+  Paywall: ['start trial', 'subscribe'],
+  SignIn: ['sign in', 'use passkey', 'continue with passkey'],
+  AccountClaim: ['save account', 'keep my progress', 'save with passkey'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {

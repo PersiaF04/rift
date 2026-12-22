@@ -5,9 +5,10 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
-import type { IdempotencyKey, Verdict } from '../api/types.ts';
+import type { AccountSession, IdempotencyKey, Verdict } from '../api/types.ts';
+import { shouldPromptClaim } from '../auth/flow.ts';
 import { t } from '../i18n/index.ts';
-import type { ParamList } from '../navigation/linking.ts';
+import { opener, type ParamList } from '../navigation/linking.ts';
 import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
@@ -27,8 +28,9 @@ import { previewState } from './load.ts';
 
 const newKey = createKeyFactory(randomUUID);
 const awardedXp = (v: Verdict) => (v.status === 'approved' ? v.xpAwarded : 0);
+const claimFor = (v: Verdict, a: AccountSession | null, open: () => void) => (a && shouldPromptClaim(v, a) ? open : undefined);
 
-function VerdictBody({ data, view, color, onAppeal }: { data: Verdict; view: AppealView | null; color: Record<ColorRole, string>; onAppeal: () => void }) {
+function VerdictBody({ data, view, color, onAppeal, onClaim }: { data: Verdict; view: AppealView | null; color: Record<ColorRole, string>; onAppeal: () => void; onClaim?: () => void }) {
   const verdict = verdictView(data);
   const toneColor = { action: color.action, danger: color.danger, muted: color.textMuted }[verdict.tone];
   return (
@@ -45,6 +47,13 @@ function VerdictBody({ data, view, color, onAppeal }: { data: Verdict; view: App
           <Text variant="body" muted={verdict.tone !== 'danger'}>{verdict.detail}</Text>
         </View>
       )}
+      {onClaim ? (
+        <View style={[styles.box, { borderTopColor: color.border }]}>
+          <Text variant="label">{t('route.AccountClaim.title')}</Text>
+          <Text variant="caption" muted>{t('result.claimNote')}</Text>
+          <GhostButton label={t('result.claimAction')} onPress={onClaim} />
+        </View>
+      ) : null}
       {view ? (
         <View style={[styles.box, { borderTopColor: color.border }]}>
           {view.action ? <Text variant="caption" style={{ color: color.action }}>{t('appeal.kicker')}</Text> : null}
@@ -57,13 +66,14 @@ function VerdictBody({ data, view, color, onAppeal }: { data: Verdict; view: App
   );
 }
 
-// S8: the verdict, Seal signature moment on approval, one-tap appeal on rejection.
+// S8: the verdict, Seal signature moment on approval, post-first-clear claim prompt (E1.R4), one-tap appeal on rejection.
 export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
   const { color } = useTheme();
   const { play } = useSfx();
   const screen = route(nav.name);
   const proofId = resolveProofId(nav.params?.proofId);
   const [state, setState] = useState<ScreenState<Verdict>>({ kind: 'loading' });
+  const [account, setAccount] = useState<AccountSession | null>(null);
   const [appeal, setAppeal] = useState<Appeal | null>(null);
   const key = useRef<IdempotencyKey | null>(null);
 
@@ -79,6 +89,7 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
       const retryable = r.error.kind === 'unavailable' || r.error.kind === 'rate_limited';
       setState(r.error.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable });
     });
+    provider.getAccount().then((a) => { if (live && a.ok) setAccount(a.value); });
     return () => { live = false; };
   }, [proofId, nav.params?.state]);
   useEffect(load, [load]);
@@ -97,12 +108,13 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
   useAnnounce(view?.note);
 
   const appealPrimary = Boolean(view?.action);
-  const onContinue = () => state.kind === 'ready' && navigation.push(nextAfterVerdict(state.data));
+  const onContinue = () => state.kind === 'ready' && opener(navigation).push(nextAfterVerdict(state.data));
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       <SystemPanel kicker={t('result.kicker')} accent={state.kind === 'ready'}>
         {state.kind === 'ready'
-          ? <VerdictBody data={state.data} view={view} color={color} onAppeal={sendAppeal} />
+          ? <VerdictBody data={state.data} view={view} color={color} onAppeal={sendAppeal}
+              onClaim={claimFor(state.data, account, () => navigation.push('AccountClaim'))} />
           : <StateView state={state} copy={copyFor(nav.name)} onAction={load} />}
       </SystemPanel>
       {state.kind === 'ready' && screen.primary ? (

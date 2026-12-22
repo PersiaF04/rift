@@ -1,7 +1,9 @@
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+
 import type { Rank } from '../api/types.ts';
 import { welcomeNext } from '../flow/onboardingSteps.ts';
 import { parseDeepLink } from '../notifications/deepLinks.ts';
-import { devRoutes, route, routes, type DevRouteName, type NextRoute, type RouteName } from './routes.ts';
+import { devRoutes, route, routes, type DevRouteName, type RouteName } from './routes.ts';
 
 // `state` previews a designed state and `scale` previews Dynamic Type (1..3): rift://welcome?scale=2.5
 export type Params = {
@@ -9,6 +11,11 @@ export type Params = {
   ledgerId?: string; householdId?: string; duelId?: string; day?: number; rank?: Rank; code?: string;
 } | undefined;
 export type ParamList = Record<RouteName | DevRouteName, Params>;
+
+// TypeScript can't check a RouteName union with more than 25 members against React Navigation's per-route
+// push/replace signatures. Every route takes the same Params, so `opener` lets screens open a route by name.
+type RouteOpener = { push(name: RouteName, params?: Params): void; replace(name: RouteName, params?: Params): void };
+export const opener = (navigation: NativeStackNavigationProp<ParamList>) => navigation as unknown as RouteOpener;
 
 export function parseScale(raw: string | number | undefined): number | undefined {
   const n = typeof raw === 'number' ? raw : raw === undefined ? NaN : Number(raw);
@@ -43,7 +50,7 @@ export function resolveLinkPath(path: string) {
 }
 
 // The primary action's destination: the welcome flow while onboarding, else the route table.
-export function destination(name: RouteName, params: Params): { name: NextRoute; params: Params } | undefined {
+export function destination(name: RouteName, params: Params): { name: Exclude<RouteName, 'Paywall'>; params: Params } | undefined {
   const step = welcomeNext(name, params?.page);
   if (step) return step;
   const next = route(name).primary?.next;
