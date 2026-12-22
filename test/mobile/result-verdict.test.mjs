@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, verdictLines, verdictView } from "../../apps/mobile/src/result/verdict.ts";
+import { proofSealSpec } from "../../apps/mobile/src/moments/specs.ts";
 import { sealMotion, triggerSealFeedback } from "../../apps/mobile/src/result/seal.ts";
 
 const rejected = { proofId: "p1", status: "rejected", reason: "Wrong desk.", appealable: true };
@@ -71,4 +73,18 @@ test("the Seal signature moment stamps only approved proofs, with a reduced-moti
   triggerSealFeedback({ sound: { play: (c) => cues.push(`s:${c}`) }, haptics: { impact: (c) => cues.push(`h:${c}`) } });
   triggerSealFeedback({ sound: { play: (c) => cues.push(`s:${c}`) }, haptics: { impact: (c) => cues.push(`h:${c}`) }, muted: true });
   assert.deepEqual(cues, ["s:seal.stamp", "h:seal.stamp", "h:seal.stamp"]);
+});
+
+test("proofSealSpec keeps +N XP on the resting frame for both full and reduced motion", () => {
+  const full = proofSealSpec(40, false);
+  const reduced = proofSealSpec(40, true);
+  assert.equal(full.frames.at(-1).impactText, "+40 XP");
+  assert.equal(reduced.frames.at(-1).impactText, "+40 XP");
+});
+
+test("ResultScreen uses an in-world kicker and elevates Appeal to primary when actionable", () => {
+  const result = readFileSync("apps/mobile/src/screens/ResultScreen.tsx", "utf8");
+  assert.match(result, /kicker=\{t\('result\.kicker'\)\}/);
+  assert.doesNotMatch(result, /\/\/ SYSTEM/);
+  assert.match(result, /appealPrimary\s*\?\s*<GhostButton/);
 });

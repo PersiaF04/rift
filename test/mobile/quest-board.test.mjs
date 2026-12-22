@@ -35,7 +35,7 @@ test("every empty board shows labelled samples that fit, and says why", () => {
 });
 
 test("the Rift window opens the Rift it was given; samples open on an empty board and offline", async () => {
-  const open = (scenario, id) => loadScreen("RiftWindow", replay(scenario), undefined, id);
+  const open = (scenario, id) => loadScreen("RiftWindow", replay(scenario), undefined, { riftId: id });
   const floor = await open("normal", "rift-floor");
   assert.deepEqual([floor.data.lines[0], floor.data.surface], ["Clear the floor", "floor"]);
   assert.deepEqual(await open("normal", "gone"), { kind: "error", retryable: false });
