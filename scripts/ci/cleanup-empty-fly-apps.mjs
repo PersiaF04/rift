@@ -7,7 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const LEGACY_STAGING_APPS = ['rift-staging-notifier', 'rift-staging-realtime'];
+export const LEGACY_STAGING_APPS = ['rift-staging-notifier', 'rift-staging-realtime', 'rift-staging-workers'];
 
 const defaultRun = (args) => execFileSync('flyctl', args, { encoding: 'utf8' });
 
