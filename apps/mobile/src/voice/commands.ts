@@ -45,6 +45,7 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   AccountClaim: ['save account', 'keep my progress'],
   ReportProblem: ['send report', 'submit report'],
   QuestLibrary: ['add to board', 'add this quest'],
+  QuestEditor: ['save', 'save my quest'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
@@ -152,6 +153,7 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   AccountClaim: ['save account', 'keep my progress', 'save with passkey'],
   ReportProblem: ['send report', 'submit report'],
   QuestLibrary: ['add quest', 'add this quest'],
+  QuestEditor: ['save quest', 'save my quest'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {

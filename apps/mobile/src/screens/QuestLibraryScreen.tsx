@@ -58,6 +58,7 @@ export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreen
           ))}
           {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
           <Button label={t('route.QuestLibrary.primary')} disabled={busy} onPress={add} />
+          <Button variant="link" label={t('questEditor.writeOwn')} onPress={() => navigation.push('QuestEditor')} />
         </>
       )}
     </ScrollView>
