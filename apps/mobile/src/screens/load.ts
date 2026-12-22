@@ -12,6 +12,7 @@ import { redact, type LensDevice } from '../lens/redact.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
 import { riftLine, sampleRifts } from '../quests/board.ts';
 import { judgingLoading, resultProofId, verdictLines } from '../result/verdict.ts';
+import { serviceLine } from '../services/linked.ts';
 import { boardLines, duelLine } from '../social/social.ts';
 import type { ScreenState } from '../states/screenState.ts';
 
@@ -96,6 +97,7 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
     s.friends.length || s.householdBoard.length ? { lines: [...boardLines(s.friends.length ? s.friendsBoard : s.householdBoard, s.friends.length ? 'friends' : 'household', s.resetsAt), ...s.duels.map(duelLine)] } : null),
   ProfileSetup: async (p) => map(await p.getProfile(), (u) => (u ? { lines: [`@${u.handle}`, u.timezone, u.energyPattern] } : null)),
   Privacy: async (p) => map(await p.getPrivacySummary(), (s) => ({ lines: dataSummaryLines(s) })),
+  LinkedServices: async (p) => map(await p.getLinkedServices(), (list) => (list.length ? { lines: list.map(serviceLine) } : null)),
   Ledger: async (_p, _l, params) => ({ ok: true, value: params?.ledgerId ? { lines: [`Ledger ${params.ledgerId}`, 'Your week drawn panel by panel.'] } : null }),
   Inbox: async (p) => map(await p.getInbox(), (items) => (items.length ? { lines: items.map((n) => `${n.title}: ${n.body}`) } : null)),
   NotificationSettings: async (p) => map(await p.getNotificationSettings(), (s) => ({
@@ -104,12 +106,12 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
   Paywall: async (p) => map(await p.getPaywallOffer(), (offer) => ({ lines: paywallLines(offer) })),
 };
 
-export function toState(result: ApiResult<Loaded | null>): ScreenState<Loaded> {
+export function toState<T>(result: ApiResult<T | null>): ScreenState<T> {
   if (result.ok) return result.value ? { kind: 'ready', data: result.value } : { kind: 'empty' };
   return errorState(result.error);
 }
 
-const errorState = (e: ApiError): ScreenState<Loaded> =>
+const errorState = (e: ApiError): ScreenState<never> =>
   e.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: e.kind === 'unavailable' || e.kind === 'rate_limited' };
 
 export async function loadScreen(name: RouteName, provider: RiftProvider, lens: LensDevice, params?: Params): Promise<ScreenState<Loaded>> {
@@ -117,8 +119,8 @@ export async function loadScreen(name: RouteName, provider: RiftProvider, lens: 
   return loader ? toState(await loader(provider, lens, params)) : { kind: 'ready', data: { lines: [] } };
 }
 
-const previews: Record<string, ScreenState<Loaded>> = {
+const previews: Record<string, ScreenState<never>> = {
   empty: { kind: 'empty' }, loading: { kind: 'loading' }, error: { kind: 'error', retryable: true }, offline: { kind: 'offline' },
 };
 
-export const previewState = (kind: string | undefined): ScreenState<Loaded> | undefined => (kind && Object.hasOwn(previews, kind) ? previews[kind] : undefined);
+export const previewState = <T = Loaded>(kind: string | undefined): ScreenState<T> | undefined => (kind && Object.hasOwn(previews, kind) ? previews[kind] : undefined);

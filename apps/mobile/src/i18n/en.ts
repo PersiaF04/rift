@@ -121,6 +121,8 @@ export const en = {
   'route.KeeperSettings.offlineBody': 'Changes stay on this phone and sync when you are back.',
   'route.Privacy.title': 'Privacy and data', 'route.Privacy.primary': 'Export my data', 'route.Privacy.loading': 'Loading what RIFT holds', 'route.Privacy.errorTitle': "Your data summary didn't load",
   'route.Privacy.errorBody': 'Nothing was changed.', 'route.Privacy.errorAction': 'Try again', 'route.Privacy.offlineBody': 'Export and deletion need a connection. Nothing was changed.',
+  'route.LinkedServices.title': 'Linked services', 'route.LinkedServices.primary': 'Connect', 'route.LinkedServices.emptyTitle': 'None linked', 'route.LinkedServices.emptyBody': 'Connect a service so the Keeper can verify your quests.',
+  'route.LinkedServices.loading': 'Connecting', 'route.LinkedServices.errorTitle': 'Auth failed', 'route.LinkedServices.errorBody': "Couldn't reach your linked services. Nothing was lost.", 'route.LinkedServices.offlineBody': 'Linked services need a connection to connect or disconnect. Past XP is safe.',
   'route.Gallery.title': 'Component gallery',
   'welcome.offlinePlay': 'Play the tutorial Rift',
   'tutorial.progress': 'Tutorial {n} of {m}: {line}',
