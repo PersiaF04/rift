@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
-import { parseScale, type ParamList } from '../navigation/linking.ts';
+import { opener, type ParamList, parseScale } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { entrance } from '../onboarding/entrance.ts';
 import { LensScene } from '../onboarding/LensScene.tsx';
@@ -98,7 +98,7 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
     });
     return () => { live = false; };
   }, [state.kind, n, play, preload, unlock]);
-  const skip = () => navigation.push(target.name, target.params);
+  const skip = () => opener(navigation).push(target.name, target.params);
   const padding = { paddingTop: space[3], paddingBottom: space[3] + insets.bottom, paddingLeft: space[3] + insets.left, paddingRight: space[3] + insets.right };
   return (
     <ThemeOverride value={{ textScale: scale ?? textScale }}>
@@ -111,7 +111,7 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
               <Animated.View style={[styles.visual, { opacity: progress.visual }]}><StepVisual n={n} progress={progress.visual} /></Animated.View>
               <Animated.View style={[styles.actions, { opacity: progress.actions }]}>
                 <PrimaryButton label={primary} disabled={!next}
-                  onPress={() => next && navigation.push(next.name, scale ? { ...next.params, scale } : next.params)} />
+                  onPress={() => next && opener(navigation).push(next.name, scale ? { ...next.params, scale } : next.params)} />
                 <Button variant="link" label={secondary} onPress={skip} />
               </Animated.View>
             </>

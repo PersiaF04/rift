@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import type { PlayerStatus } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
-import { destination, type ParamList } from '../navigation/linking.ts';
+import { destination, opener, type ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { statGuide, statusView } from '../progression/status.ts';
 import { provider } from '../providers/index.ts';
@@ -83,7 +83,7 @@ export function StatusScreen({ navigation, route: nav }: NativeStackScreenProps<
         )) : <Text variant="caption" muted>{t('status.noHistory')}</Text>}
       </View>
       <View style={styles.section}>
-        <Button label={view.trialAction.label} disabled={!view.trialAction.enabled || !next} onPress={() => next && navigation.push(next.name, next.params)} />
+        <Button label={view.trialAction.label} disabled={!view.trialAction.enabled || !next} onPress={() => next && opener(navigation).push(next.name, next.params)} />
         <Text variant="caption" muted>{view.trialAction.note}</Text>
       </View>
     </ScrollView>
