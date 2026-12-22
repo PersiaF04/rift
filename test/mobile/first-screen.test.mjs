@@ -59,6 +59,6 @@ test("WelcomeScreen renders the Manhwa System game frame with RankMark, StatRow 
   assert.match(src, /const back = n && n > 1 && navigation\.canGoBack\(\) \? \(\) => navigation\.goBack\(\) : undefined;[\s\S]*onBack=\{back\}/);
   assert.match(readFileSync("apps/mobile/src/i18n/en.ts", "utf8"), /'welcome\.rankHint': 'Clear Rifts to climb\.'/);
   const frame = readFileSync("apps/mobile/src/onboarding/OnboardingWindow.tsx", "utf8");
-  assert.match(frame, /onBack \? \(\s*<Pressable accessibilityRole="button" accessibilityLabel=\{t\('common\.back'\)\} onPress=\{onBack\}/);
+  assert.match(frame, /onBack \? \(\s*<Pressable accessibilityRole="button" accessibilityLabel=\{t\('header\.back'\)\} onPress=\{onBack\}/);
   assert.match(frame, /accessibilityRole="progressbar" accessibilityLabel=\{step\.label\}\s*accessibilityValue=\{\{ min: 1, max: step\.m, now: step\.n \}\}/);
 });
