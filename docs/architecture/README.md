@@ -81,6 +81,7 @@ flowchart TB
   e_voice_ai["<b>Voice and image generation</b><br/><i>[External system]</i><br/>The Keeper's voices, Ledger<br/>narration and Echo portraits."]
   e_payments["<b>Payments</b><br/><i>[External system]</i><br/>Stripe on the web and App Store /<br/>Google Play billing on mobile,<br/>through one subscription layer."]
   e_identity["<b>Sign-in and device integrity</b><br/><i>[External system]</i><br/>Passkeys, Sign in with Apple and<br/>Google, and App Attest / Play<br/>Integrity for proof captures."]
+  e_chat_providers["<b>House group chats</b><br/><i>[External system]</i><br/>Telegram Bot API and WhatsApp<br/>Cloud API#59; opt-in per household,<br/>test chats only until launch,<br/>text-only (never proof images)."]
   e_player -->|"plays with<br/><i>[iOS and Android]</i>"| e_rift
   e_housemate -->|"confirms and appeals chores<br/>in<br/><i>[iOS and Android]</i>"| e_rift
   e_rift -->|"talks to the Keeper live<br/>with a short-lived token<br/><i>[wss]</i>"| e_realtime_ai
@@ -88,13 +89,14 @@ flowchart TB
   e_rift -->|"starts checkouts and<br/>verifies purchases<br/><i>[HTTPS]</i>"| e_payments
   e_payments -.->|"sends subscription webhooks<br/><i>[HTTPS]</i>"| e_rift
   e_rift -->|"judges redacted frames on<br/>doubt or appeal<br/><i>[HTTPS]</i>"| e_vision_ai
+  e_rift -->|"posts text-only rota, turns<br/>and results to opted-in test<br/>chats via<br/><i>[HTTPS]</i>"| e_chat_providers
   e_rift -->|"generates narration and<br/>portraits<br/><i>[HTTPS]</i>"| e_voice_ai
   classDef person fill:#08427B,stroke:#052E56,color:#FFFFFF
   classDef system fill:#1168BD,stroke:#0B4884,color:#FFFFFF
   classDef external fill:#6B6477,stroke:#4D4757,color:#FFFFFF
   class e_player,e_housemate person
   class e_rift system
-  class e_vision_ai,e_realtime_ai,e_voice_ai,e_payments,e_identity external
+  class e_vision_ai,e_realtime_ai,e_voice_ai,e_payments,e_identity,e_chat_providers external
 ```
 
 <a id="containers"></a>
@@ -114,6 +116,7 @@ flowchart TB
     e_proof_workers["<b>Proof workers</b><br/><i>[Container: TypeScript, model<br/>router with circuit breakers]</i><br/>Judge proofs outside transactions,<br/>cheapest confident model first#59;<br/>hold a proof as pending when a<br/>vendor fails."]
     e_realtime["<b>Realtime gateway</b><br/><i>[Container: TypeScript, WebSocket<br/>(wss)]</i><br/>Household and raid presence, live<br/>system windows and leaderboard<br/>updates."]
     e_media_workers["<b>Media workers</b><br/><i>[Container: ffmpeg, TypeScript]</i><br/>Weekly Ledger webtoons and<br/>highlight reels#59; first work to<br/>shed under load."]
+    e_notifier["<b>Notifier worker</b><br/><i>[Container: TypeScript, outbox<br/>consumer]</i><br/>Push inbox (APNs/FCM) and opt-in<br/>house-chat Keeper posts (rota,<br/>turns, results#59; text-only, deduped<br/>by outbox pos)."]
     e_db[("<b>Game database</b><br/><i>[Data store: Postgres (managed)]</i><br/>Players, households, quests,<br/>proofs, XP ledger and the outbox#59;<br/>idempotency keys enforced by<br/>unique constraints.")]
     e_cache[("<b>Cache</b><br/><i>[Data store: Redis]</i><br/>Leaderboards fed from the outbox,<br/>rate limits and session presence#59;<br/>rebuildable from Postgres.")]
     e_media_store[("<b>Media store</b><br/><i>[Data store: Encrypted object<br/>storage]</i><br/>Only media a player chose to keep,<br/>purged on schedule#59; live frames<br/>are never stored.")]
@@ -125,6 +128,7 @@ flowchart TB
   e_voice_ai["<b>Voice and image generation</b><br/><i>[External system]</i><br/>The Keeper's voices, Ledger<br/>narration and Echo portraits."]
   e_payments["<b>Payments</b><br/><i>[External system]</i><br/>Stripe on the web and App Store /<br/>Google Play billing on mobile,<br/>through one subscription layer."]
   e_identity["<b>Sign-in and device integrity</b><br/><i>[External system]</i><br/>Passkeys, Sign in with Apple and<br/>Google, and App Attest / Play<br/>Integrity for proof captures."]
+  e_chat_providers["<b>House group chats</b><br/><i>[External system]</i><br/>Telegram Bot API and WhatsApp<br/>Cloud API#59; opt-in per household,<br/>test chats only until launch,<br/>text-only (never proof images)."]
   e_player -->|"plays with<br/><i>[iOS and Android]</i>"| e_mobile
   e_player -->|"views the Domain and the<br/>Ledger on<br/><i>[browser]</i>"| e_web
   e_housemate -->|"confirms and appeals chores<br/>in<br/><i>[iOS and Android]</i>"| e_mobile
@@ -140,9 +144,12 @@ flowchart TB
   e_api -->|"issues short-lived session<br/>tokens for<br/><i>[HTTPS]</i>"| e_realtime_ai
   e_api -.->|"enqueues proof jobs after<br/>commit<br/><i>[Postgres queue]</i>"| e_proof_workers
   e_proof_workers -->|"judges redacted frames on<br/>doubt or appeal<br/><i>[HTTPS]</i>"| e_vision_ai
-  e_proof_workers -->|"records verdicts<br/>idempotently<br/><i>[SQL]</i>"| e_db
+  e_proof_workers -->|"records verdicts and settles<br/>AI cost<br/><i>[SQL]</i>"| e_db
   e_db -.->|"feeds leaderboards from the<br/>outbox relay<br/><i>[outbox relay]</i>"| e_cache
   e_db -.->|"streams committed events to<br/><i>[outbox relay]</i>"| e_realtime
+  e_db -.->|"streams rota and verdict<br/>events to<br/><i>[outbox relay]</i>"| e_notifier
+  e_notifier -->|"reads chat links and records<br/>delivery dedupe in<br/><i>[SQL]</i>"| e_db
+  e_notifier -->|"posts text-only rota, turns<br/>and results to opted-in test<br/>chats via<br/><i>[HTTPS]</i>"| e_chat_providers
   e_api -.->|"enqueues Ledger and reel<br/>jobs<br/><i>[Postgres queue]</i>"| e_media_workers
   e_media_workers -->|"generates narration and<br/>portraits<br/><i>[HTTPS]</i>"| e_voice_ai
   e_media_workers -->|"writes kept media<br/><i>[HTTPS]</i>"| e_media_store
@@ -151,8 +158,8 @@ flowchart TB
   classDef container fill:#438DD5,stroke:#2E6295,color:#FFFFFF
   classDef database fill:#2E7D6F,stroke:#1F574D,color:#FFFFFF
   class e_player,e_housemate person
-  class e_vision_ai,e_realtime_ai,e_voice_ai,e_payments,e_identity external
-  class e_mobile,e_web,e_api,e_proof_workers,e_realtime,e_media_workers container
+  class e_vision_ai,e_realtime_ai,e_voice_ai,e_payments,e_identity,e_chat_providers external
+  class e_mobile,e_web,e_api,e_proof_workers,e_realtime,e_media_workers,e_notifier container
   class e_db,e_cache,e_media_store database
   style g_rift fill:#FFFFFF,stroke:#444444,stroke-dasharray:6 4,color:#222222
 ```
@@ -165,6 +172,7 @@ flowchart TB
 - **Proof workers** [Container: TypeScript, model router with circuit breakers]: Judge proofs outside transactions, cheapest confident model first; hold a proof as pending when a vendor fails.
 - **Realtime gateway** [Container: TypeScript, WebSocket (wss)]: Household and raid presence, live system windows and leaderboard updates.
 - **Media workers** [Container: ffmpeg, TypeScript]: Weekly Ledger webtoons and highlight reels; first work to shed under load.
+- **Notifier worker** [Container: TypeScript, outbox consumer]: Push inbox (APNs/FCM) and opt-in house-chat Keeper posts (rota, turns, results; text-only, deduped by outbox pos).
 - **Game database** [Data store: Postgres (managed)]: Players, households, quests, proofs, XP ledger and the outbox; idempotency keys enforced by unique constraints.
 - **Cache** [Data store: Redis]: Leaderboards fed from the outbox, rate limits and session presence; rebuildable from Postgres.
 - **Media store** [Data store: Encrypted object storage]: Only media a player chose to keep, purged on schedule; live frames are never stored.
@@ -182,14 +190,16 @@ flowchart TB
     e_limits["<b>AI limits</b><br/><i>[Component: TypeScript]</i><br/>Per-player and per-device token<br/>buckets, monthly AI cost ceiling,<br/>and media shedding."]
   end
   e_mobile["<b>Mobile app</b><br/><i>[Container: React Native, Expo,<br/>TypeScript, native modules]</i><br/>The Lens (camera), on-device scene<br/>check and redaction, Rifts,<br/>proofs, the rota, ranks and the<br/>system windows."]
+  e_db[("<b>Game database</b><br/><i>[Data store: Postgres (managed)]</i><br/>Players, households, quests,<br/>proofs, XP ledger and the outbox#59;<br/>idempotency keys enforced by<br/>unique constraints.")]
   e_cache[("<b>Cache</b><br/><i>[Data store: Redis]</i><br/>Leaderboards fed from the outbox,<br/>rate limits and session presence#59;<br/>rebuildable from Postgres.")]
+  e_limits -->|"reserves and settles AI cost<br/><i>[SQL]</i>"| e_db
   e_mobile -->|"previews rewards with<br/><i>[TypeScript import]</i>"| e_rules
   e_limits -->|"consumes token buckets<br/><i>[RESP]</i>"| e_cache
   classDef container fill:#438DD5,stroke:#2E6295,color:#FFFFFF
   classDef database fill:#2E7D6F,stroke:#1F574D,color:#FFFFFF
   classDef component fill:#85BBF0,stroke:#5D82A8,color:#0B2540
   class e_mobile container
-  class e_cache database
+  class e_db,e_cache database
   class e_rules,e_limits component
   style g_api fill:#FFFFFF,stroke:#444444,stroke-dasharray:6 4,color:#222222
 ```
