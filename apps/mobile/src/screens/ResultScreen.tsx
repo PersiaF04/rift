@@ -7,7 +7,7 @@ import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, Verdict } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
-import type { ParamList } from '../navigation/linking.ts';
+import { opener, type ParamList } from '../navigation/linking.ts';
 import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
@@ -97,7 +97,7 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
   useAnnounce(view?.note);
 
   const appealPrimary = Boolean(view?.action);
-  const onContinue = () => state.kind === 'ready' && navigation.push(nextAfterVerdict(state.data));
+  const onContinue = () => state.kind === 'ready' && opener(navigation).push(nextAfterVerdict(state.data));
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       <SystemPanel kicker={t('result.kicker')} accent={state.kind === 'ready'}>
