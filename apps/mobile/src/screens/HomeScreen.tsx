@@ -33,7 +33,7 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
   const openTop = () => navigation.push('RiftWindow', { riftId: rifts[0].id, ...(nav.params?.noCamera ? { noCamera: true } : {}) });
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <SystemPanel kicker="S10 // SYSTEM" accent={loaded}>
+      <SystemPanel kicker={t('home.kicker')} accent={loaded}>
         {loaded ? (
           <>
             <Choice label={t('board.cadence')} options={cadences} value={cadence} onChange={setCadence} />
@@ -46,7 +46,7 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
           </>
         ) : <StateView state={state} copy={copyFor('Home')} onAction={retry} />}
       </SystemPanel>
-      {loaded ? <PrimaryButton label="Open the top Rift" onPress={openTop} /> : null}
+      {loaded ? <PrimaryButton label={t('route.Home.primary')} onPress={openTop} /> : null}
       {loaded ? <VoiceBar route="Home" onPrimary={openTop} /> : null}
     </ScrollView>
   );
