@@ -113,6 +113,10 @@ export const en = {
   'route.Inbox.title': 'Inbox', 'route.Inbox.primary': 'Open', 'route.Inbox.emptyTitle': 'All clear', 'route.Inbox.emptyBody': 'New nudges and results show here.',
   'route.Inbox.loading': 'Loading your inbox', 'route.Inbox.offlineBody': 'Showing saved notifications.',
   'route.NotificationSettings.title': 'Notifications', 'route.NotificationSettings.primary': 'Save', 'route.NotificationSettings.loading': 'Loading notification settings',
+  'route.SignIn.title': 'Sign in', 'route.SignIn.primary': 'Continue with a passkey', 'route.SignIn.loading': 'Waiting for sign-in',
+  'route.SignIn.offlineBody': 'Sign in when you are back online. Your progress stays on this phone.',
+  'route.AccountClaim.title': 'Keep your progress', 'route.AccountClaim.primary': 'Save with a passkey', 'route.AccountClaim.loading': 'Saving your account',
+  'route.AccountClaim.offlineBody': 'Your progress is safe on this phone. Save your account when you are back online.',
   'route.Settings.title': 'Settings', 'route.Settings.primary': 'System sounds',
   'route.KeeperSettings.title': 'Keeper settings', 'route.KeeperSettings.primary': 'Save', 'route.KeeperSettings.loading': 'Loading Keeper settings',
   'route.KeeperSettings.offlineBody': 'Changes stay on this phone and sync when you are back.',
@@ -157,6 +161,9 @@ export const en = {
   'common.retry': 'Retry', 'friends.kicker': 'S20 // SOCIAL', 'friends.boardsTitle': 'Weekly boards & duels',
   'moment.rankUpKicker': 'RANK UP', 'moment.rankCleared': 'Rank {rank} cleared', 'moment.riftOpenedKicker': 'RIFT OPENED', 'moment.systemStatus': 'SYSTEM // STATUS',
   'proof.kicker': 'S6 // PROOF CAPTURE', 'proof.captureBefore': 'Capture before', 'proof.retakeBefore': 'Retake before', 'proof.captureAfter': 'Capture after', 'proof.retakeAfter': 'Retake after',
+  'auth.claimIntro': 'You cleared your first Rift. Save your account so your XP and rank stay with you on any phone.',
+  'auth.signInIntro': 'Use a passkey first, or sign in with Apple or Google.', 'auth.continue': 'Continue', 'auth.notNow': 'Not now',
+  'result.claimNote': 'First Rift cleared. Save your account with a passkey, Apple or Google without losing XP.', 'result.claimAction': 'Save your account',
   'profile.avatarNote': 'Avatar is generated from your rank. No photo needed.', 'profile.handle': 'Handle', 'profile.handlePlaceholder': 'your-handle',
   'profile.timezone': 'Timezone', 'profile.timezonePlaceholder': 'Europe/London', 'profile.energy': 'Energy pattern', 'profile.energyNote': 'Tunes when the Keeper suggests Rifts.',
   'status.statHelp': 'What each stat means', 'status.stats': 'Stats', 'status.history': 'History', 'status.noHistory': 'No cleared Rifts yet.',
@@ -189,6 +196,7 @@ export const en = {
   'gallery.signatureMoments': 'Signature moments (follows the OS reduced-motion setting)',
   'invite.heading': 'Share or enter a code', 'invite.expired': 'This invite has expired.', 'invite.createNew': 'Create new invite',
   'invite.enterHint': 'Enter an invite code or link from a housemate to join.', 'invite.inputLabel': 'Invite code or link', 'invite.join': 'Join house',
+  'paywall.stayFree': 'Stay on Free',
 } as const satisfies Record<string, string | PluralForms>;
 
 export type MessageKey = keyof typeof en;
