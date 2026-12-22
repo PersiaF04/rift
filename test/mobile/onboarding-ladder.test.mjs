@@ -21,5 +21,14 @@ test("XP floors come from the shared rules package, not a copy", () => {
 });
 
 test("step 2 of onboarding shows the ladder with a new player's rank E lit", () => {
-  assert.match(readFileSync("apps/mobile/src/screens/WelcomeScreen.tsx", "utf8"), /<RankLadder current="E" \/>/);
+  assert.match(readFileSync("apps/mobile/src/screens/WelcomeScreen.tsx", "utf8"), /<RankLadder current="E" progress=/);
+});
+
+test("rungs light from E up to S and all are lit by the end of the entrance", () => {
+  const up = rungs("E").reverse().map((r) => r.lights);
+  for (const [i, [from, to]] of up.entries()) {
+    assert.ok(from < to && from >= 0 && to <= 1);
+    if (i) assert.ok(from > up[i - 1][0]);
+  }
+  assert.equal(up.at(-1)[1], 1);
 });
