@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { BoardScope, IdempotencyKey, SocialBoard } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -39,7 +40,7 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
   useEffect(() => { load(); }, [load]);
   const view = challengeView(challenge);
   useAnnounce(view.note);
-  if (state.kind !== 'ready') return <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}><SystemPanel kicker="S20 // SOCIAL"><StateView state={state} copy={copyFor('Friends')} onAction={load} />{state.kind === 'empty' && inviteHandle ? <Text variant="label">Your handle: {inviteHandle}</Text> : null}</SystemPanel></ScrollView>;
+  if (state.kind !== 'ready') return <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}><SystemPanel kicker={t('friends.kicker')}><StateView state={state} copy={copyFor('Friends')} onAction={load} />{state.kind === 'empty' && inviteHandle ? <Text variant="label">{t('friends.yourHandle', { handle: inviteHandle })}</Text> : null}</SystemPanel></ScrollView>;
   const board = state.data, available = challengeable(board.friends, board.duels);
   const send = async (opponentId: string, opponentName: string) => {
     key.current ??= newKey(); // made on first tap; retries of this challenge reuse it
@@ -50,26 +51,27 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
   };
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <SystemPanel kicker="S20 // SOCIAL" title="Weekly boards & duels" accent>
+      <SystemPanel kicker={t('friends.kicker')} title={t('friends.boardsTitle')} accent>
       <View style={styles.row}>
-        <Button label={scope === 'friends' ? 'Friends (shown)' : 'Friends'} variant="secondary" onPress={() => setScope('friends')} />
-        <Button label={scope === 'household' ? 'Household (shown)' : 'Household'} variant="secondary" onPress={() => setScope('household')} />
+        <Button label={t(scope === 'friends' ? 'friends.scopeFriendsShown' : 'friends.scopeFriends')} variant="secondary" onPress={() => setScope('friends')} />
+        <Button label={t(scope === 'household' ? 'friends.scopeHouseholdShown' : 'friends.scopeHousehold')} variant="secondary" onPress={() => setScope('household')} />
       </View>
-      <View style={styles.section}>{scope === 'friends' && !board.friends.length ? <Text muted>No friends yet. Share {board.inviteHandle} to invite friends.</Text>
+      <View style={styles.section}>{scope === 'friends' && !board.friends.length ? <Text muted>{t('friends.noFriends', { handle: board.inviteHandle })}</Text>
         : boardLines(scope === 'household' ? board.householdBoard : board.friendsBoard, scope, board.resetsAt).map((l) => <Text key={l}>{l}</Text>)}</View>
       <View style={styles.section}>
-        <Text variant="label">Weekly duels</Text>
-        {board.duels.length ? board.duels.map((d) => <Text key={d.duelId}>{duelLine(d)}</Text>) : <Text muted>No active duels this week.</Text>}
+        <Text variant="label">{t('friends.weeklyDuels')}</Text>
+        {board.duels.length ? board.duels.map((d) => <Text key={d.duelId}>{duelLine(d)}</Text>) : <Text muted>{t('friends.noDuels')}</Text>}
       </View>
       {view.title ? <Text variant="label">{view.title}</Text> : null}
       {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
       {challenge.kind === 'picking' ? <View style={styles.section}>
-        {available.map((f) => <Button key={f.id} variant="secondary" label={`${f.name} (${f.handle})${challenge.selectedId === f.id ? ' — selected' : ''}`}
+        {available.map((f) => <Button key={f.id} variant="secondary" label={`${f.name} (${f.handle})${challenge.selectedId === f.id ? t('friends.selectedSuffix') : ''}`}
           onPress={() => { key.current = null; setChallenge({ kind: 'picking', selectedId: f.id }); }} />)}
         <Button label={view.action!} onPress={() => { const f = available.find((x) => x.id === challenge.selectedId); if (f) send(f.id, f.name); }} />
-        <Button label="Cancel" variant="secondary" onPress={() => { key.current = null; setChallenge({ kind: 'idle' }); }} />
-      </View> : challenge.kind === 'failed' ? <Button label={view.action!} onPress={() => send(challenge.opponentId, challenge.opponentName)} /> : (
-        <Button label={challenge.kind === 'sending' ? view.action! : 'Challenge to a duel'} disabled={view.busy || !available.length}
+        <Button label={t('common.cancel')} variant="secondary" onPress={() => { key.current = null; setChallenge({ kind: 'idle' }); }} />
+      </View>
+        : challenge.kind === 'failed' ? <Button label={view.action!} onPress={() => send(challenge.opponentId, challenge.opponentName)} /> : (
+        <Button label={challenge.kind === 'sending' ? view.action! : t('route.Friends.primary')} disabled={view.busy || !available.length}
           onPress={() => { key.current = null; if (available[0]) setChallenge({ kind: 'picking', selectedId: available[0].id }); }} />
       )}
       </SystemPanel>
