@@ -86,6 +86,24 @@ test("a retried appeal with the same key returns the first receipt", async () =>
   assert.equal(verdict.appealId, first.value.appealId, "reopening Result shows the open appeal");
   assert.equal((await provider.appeal("proof-replay", randomUUID())).value.appealId, first.value.appealId);
 });
+test("claimSlot and swaps: conflicts, pending requests, recipient acceptance and idempotency", async () => {
+  const provider = replay(), cKey = randomUUID(), sKey = randomUUID(), rKey = randomUUID();
+  const conflict = await provider.claimSlot(2, randomUUID());
+  assert.ok(conflict.ok && conflict.value.status === "conflict" && conflict.value.first.name === "Sam");
+  const claimed = await provider.claimSlot(0, cKey);
+  assert.ok(claimed.ok && claimed.value.status === "claimed");
+  assert.deepEqual(await provider.claimSlot(0, cKey), claimed);
+  assert.deepEqual([(await replay("offline").claimSlot(0, randomUUID())).error.kind, (await replay("empty").claimSlot(0, randomUUID())).error.kind, (await provider.claimSlot(9, randomUUID())).error.kind], ["offline", "not_found", "invalid"]);
+  const req = await provider.requestSwap(4, "m-ali", sKey);
+  assert.ok(req.ok && !req.value.claims.some((c) => c.day === 4) && req.value.swaps.some((s) => s.day === 4 && s.toMemberId === "m-ali" && s.status === "pending"));
+  assert.deepEqual(await provider.requestSwap(4, "m-ali", sKey), req);
+  assert.deepEqual([(await provider.requestSwap(0, "m-persia", randomUUID())).error.kind, (await provider.requestSwap(2, "m-ali", randomUUID())).error.kind], ["invalid", "invalid"]);
+  assert.ok((await replay().respondSwap("swap-tue", false, randomUUID())).value.claims.every((c) => c.day !== 1));
+  const accepted = await provider.respondSwap("swap-tue", true, rKey);
+  assert.ok(accepted.ok && accepted.value.claims.some((c) => c.day === 1 && c.memberId === "m-persia"));
+  assert.deepEqual(await provider.respondSwap("swap-tue", true, rKey), accepted);
+  assert.equal((await provider.respondSwap("swap-tue", true, randomUUID())).error.kind, "invalid");
+});
 
 test("linked services connect and disconnect persist, replay by key, and reject unknown ids", async () => {
   const provider = replay();
