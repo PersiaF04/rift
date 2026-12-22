@@ -8,6 +8,7 @@ import { useTheme } from '../theme/useTheme.ts';
 import { Text } from '../ui/Text.tsx';
 import type { MomentFeedback } from './playback.ts';
 import { proofSealSpec } from './specs.ts';
+import { useMomentFeedback } from './useMomentFeedback.ts';
 import { useMomentTimeline } from './useMomentTimeline.ts';
 
 type Props = { status: Verdict['status']; xpAwarded?: number; feedback?: MomentFeedback; announce?: boolean };
@@ -15,10 +16,11 @@ type Props = { status: Verdict['status']; xpAwarded?: number; feedback?: MomentF
 // Proof seal signature moment: only approved proofs stamp a seal; rejected/pending stay quiet.
 export function ProofSeal({ status, xpAwarded = 0, feedback, announce = true }: Props) {
   const reducedMotion = useReducedMotion();
+  const native = useMomentFeedback();
   const { color } = useTheme();
   const approved = status === 'approved';
   const spec = useMemo(() => proofSealSpec(xpAwarded, reducedMotion), [xpAwarded, reducedMotion]);
-  const { frame, pose } = useMomentTimeline(spec, { active: approved, feedback });
+  const { frame, pose } = useMomentTimeline(spec, { active: approved, feedback: feedback ?? native });
 
   useEffect(() => {
     if (approved && announce) AccessibilityInfo.announceForAccessibility(spec.frames[0].caption);

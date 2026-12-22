@@ -4,7 +4,6 @@ import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
-import { useSfx } from '../sound/useSfx.ts';
 import { rankColors, space } from '../theme/tokens.ts';
 import { PrimaryButton } from '../ui/Button.tsx';
 import { RankMark } from '../ui/RankMark.tsx';
@@ -13,6 +12,7 @@ import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { rollupStats, type MomentFeedback } from './playback.ts';
 import { rankUpSpec } from './specs.ts';
+import { useMomentFeedback } from './useMomentFeedback.ts';
 import { useMomentTimeline } from './useMomentTimeline.ts';
 
 type Stats = Record<string, number>;
@@ -20,16 +20,15 @@ type Props = { fromRank: Rank; toRank: Rank; before: Stats; after: Stats; onCont
 
 export function RankUpCeremony({ fromRank, toRank, before, after, onContinue, feedback }: Props) {
   const reducedMotion = useReducedMotion();
-  const { play } = useSfx();
+  const native = useMomentFeedback();
   useAnnounce(`Rank up. Promoted from Rank ${fromRank} to Rank ${toRank}`, { onMount: true });
   const [progress, setProgress] = useState(reducedMotion ? 1 : 0);
   const spec = useMemo(() => rankUpSpec(fromRank, toRank, reducedMotion), [fromRank, toRank, reducedMotion]);
-  const { frame, pose } = useMomentTimeline(spec, { feedback, onComplete: () => { setProgress(1); play('stat-up'); } });
+  const { frame, pose } = useMomentTimeline(spec, { feedback: feedback ?? native, onComplete: () => setProgress(1) });
 
   useEffect(() => {
     setProgress(reducedMotion ? 1 : 0);
-    play('rank-up');
-  }, [fromRank, toRank, reducedMotion, play]);
+  }, [fromRank, toRank, reducedMotion]);
 
   const rows = rollupStats(before, after, progress, reducedMotion);
   return (
