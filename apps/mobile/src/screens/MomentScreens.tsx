@@ -16,7 +16,7 @@ type Props = NativeStackScreenProps<ParamList, RouteName>;
 export function RiftWindowScreen({ navigation, route: nav }: Props) {
   const { color } = useTheme();
   const next = destination(nav.name, nav.params);
-  const { state, retry } = useScreen(nav.name, nav.params?.state, nav.params?.riftId);
+  const { state, retry } = useScreen(nav.name, nav.params?.state, nav.params);
   const [title, ...details] = state.kind === 'ready' && state.data.lines.length ? state.data.lines : ['Clear the desk'];
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
