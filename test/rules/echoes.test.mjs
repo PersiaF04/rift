@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ECHOES, evaluateEcho, evaluateEchoes } from '../../packages/rules/src/index.ts';
+import { ECHOES, evaluateEcho, evaluateEchoes, utcHourOf } from '../../packages/rules/src/index.ts';
 
 const day = (n) => `2026-12-${String(n).padStart(2, '0')}`;
 const ev = (i, o = {}) => ({ id: `m${i}`, kind: 'rift_clear', at: `${day((i % 28) + 1)}T12:00:00Z`, ...o });
@@ -72,4 +72,10 @@ test('evaluateEchoes is data-driven and credits only the earning moments', () =>
   assert.deepEqual(earned.map((e) => e.id), ['first-seal', 'dawn-runner', 'surge-day']);
   assert.deepEqual(earned[0].momentIds, ['m1']);
   assert.deepEqual(earned[2].momentIds, ['m1', 'm2', 'm3', 'm4', 'm5']);
+});
+
+test('utcHourOf matches Date across zones and rejects junk without a clock', () => {
+  const samples = ['2026-12-01T06:30:00Z', '2026-12-01T23:59:59.999Z', '2026-12-01T01:15:00+02:00', '2026-12-01T22:45-05:30', '2026-12-01'];
+  for (const at of samples) assert.equal(utcHourOf(at), new Date(at).getUTCHours(), at);
+  for (const bad of ['bad', '', '2026-12-01T6:30Z', '2026-12-01T06:30:00+0200']) assert.ok(Number.isNaN(utcHourOf(bad)), bad);
 });

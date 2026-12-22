@@ -36,6 +36,16 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   Privacy: ['export', 'export my data'],
   KeeperSettings: ['save', 'save settings'],
   Ledger: ['share ledger', 'share my ledger'],
+  LinkedServices: ['connect service', 'link service'],
+  Inbox: ['open notification', 'open inbox', 'open appeal', 'open result'],
+  NotificationSettings: ['save', 'save notification settings'],
+  Paywall: ['trial', 'start my trial'],
+  EchoGallery: ['echo', 'show an echo'],
+  SignIn: ['sign in', 'use passkey'],
+  AccountClaim: ['save account', 'keep my progress'],
+  ReportProblem: ['send report', 'submit report'],
+  QuestLibrary: ['add to board', 'add this quest'],
+  QuestEditor: ['save', 'save my quest'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
@@ -56,7 +66,7 @@ const globalRules: readonly [RegExp, () => VoiceCommand][] = [
 ];
 
 export function normalizeUtterance(text: string): string {
-  return text.toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').trim().replace(/\s+/g, ' ');
+  return text.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9\s]+/g, ' ').trim().replace(/\s+/g, ' ');
 }
 
 function activePrimary(current: RouteName, ctx?: VoiceContext) {
@@ -103,12 +113,12 @@ export type CommandMatch =
   | { kind: 'ambiguous'; transcript: string }
   | { kind: 'unmatched'; transcript: string };
 
-const normalize = (s: string) => s.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+const normalize = normalizeUtterance;
 
 const PAUSE_TRIGGERS = ['stop listening', 'pause voice', 'stop voice', 'mute voice'];
 const READ_RESULT_TRIGGERS = ['read result', 'whats the verdict', 'hear result', 'read verdict'];
 const APPEAL_TRIGGERS = ['appeal', 'appeal this result', 'appeal rejection'];
-const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck']);
+export const CONFIRM_PRIMARY = new Set<RouteName>(['ProofCapture', 'Household', 'RotaWeek', 'SpotCheck', 'Paywall', 'ReportProblem']);
 
 const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Welcome: ['start', 'begin'],
@@ -128,12 +138,22 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   RotaWeek: ['swap or claim', 'swap turn', 'claim slot'],
   Invite: ['join house', 'join the house'],
   SpotCheck: ['confirm', 'looks done'],
+  EchoGallery: ['open an echo', 'open echo'],
   Friends: ['challenge to a duel', 'start duel', 'challenge friend'],
   ProfileSetup: ['save profile', 'save my profile'],
   Settings: ['system sounds', 'toggle sound', 'mute'],
   Privacy: ['privacy', 'open privacy', 'my data'],
   KeeperSettings: ['save', 'save settings', 'save keeper settings'],
   Ledger: ['share the ledger', 'share my ledger'],
+  LinkedServices: ['connect service', 'link service'],
+  Inbox: ['open', 'open notification', 'open inbox', 'open appeal', 'open result'],
+  NotificationSettings: ['save', 'save settings', 'save notification settings'],
+  Paywall: ['start trial', 'subscribe'],
+  SignIn: ['sign in', 'use passkey', 'continue with passkey'],
+  AccountClaim: ['save account', 'keep my progress', 'save with passkey'],
+  ReportProblem: ['send report', 'submit report'],
+  QuestLibrary: ['add quest', 'add this quest'],
+  QuestEditor: ['save quest', 'save my quest'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {

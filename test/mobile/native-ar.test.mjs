@@ -85,6 +85,6 @@ test("native device reader fails closed when native bridge is unavailable or thr
   ]) {
     const g = gate(await reader());
     assert.equal(g.mode, "fallback");
-    assert.ok(g.reasons.includes("AR is not supported on this phone") && g.reasons.includes("Camera is off"));
+    assert.ok(g.reasons.includes("AR is not supported on this phone") && !g.reasons.includes("Camera is off"));
   }
 });

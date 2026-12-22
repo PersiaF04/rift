@@ -1,6 +1,6 @@
 # First playable: the M0 gate
 
-The gate for milestone M0 (#16). An item is ticked only when it was seen working, with the evidence named. An item that is not ticked names what blocks it. Checked against `main` at `78bd08b`.
+The gate for milestone M0 (#16). An item is ticked only when it was seen working, with the evidence named. An item that is not ticked names what blocks it. Re-checked 2026-12-22 against `main` at `94498b7`: test counts, the `progression` port and the `server.ts` routes were re-measured; other evidence and the screenshot stay at the commit named where cited.
 
 Status: **not passed.** Manhwa System UI (#421, #422, #430), signature moments (Rift opening, Proof seal, Rank-up, Reality Diff: #258, #301, #348), S6 ProofCapture (#282), S11 Status (#330), S18 Ledger (#297), S20 Friends (#355), S24 Privacy (#448), five of six API modules, Postgres proof intake & appeal `SERIALIZABLE` race suites (#446, #447, #458), Stripe & store billing idempotency (#181, #210, #440, #442, #466), worker model router (#238) and 1M-player skewed seed/in-process p95 baseline (#223, #305, #409) are in. Blocked by: fresh human reviewer run, `progression` API module & HTTP business routes, server `claimSlot` race test, live Postgres+Redis p95s, remaining stub screens (S3, S5, S7, S10, S14–S16), and device-only camera/a11y checks.
 
@@ -27,13 +27,13 @@ Run it on every change to the first screen, and before showing the first playabl
 
    Record the date, the commit, the reviewer and their answers verbatim under "Runs".
 
-The first screen today is S1 Welcome (`WelcomeScreen`, #143, restyled to Manhwa System in #421/#430), step 1 of 3: "Real chores. Real proof." / "A real-life game: the Keeper opens Rifts where work is waiting in your rooms.", `Order`/`Focus` stat bars, glowing hero `RankMark` `E` ("Rank E. Clear Rifts to climb."), **Start**, and a secondary "Skip to the tutorial Rift". "E to S" is named one tap later on step 2.
+The first screen today is S1 Welcome (`WelcomeScreen`, #143, restyled to Manhwa System in #421/#430), step 1 of 3: "Real chores. Real proof." / "A real-life game: the Keeper opens Rifts where work is waiting in your rooms.", `Order`/`Focus` stat bars, glowing hero `RankMark` `E` ("Clear Rifts to climb."), **Start**, and a quiet "Skip to the tutorial Rift" link. "E to S" is named one tap later on step 2.
 
 ### Runs
 
 | Date | Commit | Reviewer | What | Who | Tap | Result |
 | --- | --- | --- | --- | --- | --- | --- |
-| none yet | `78bd08b` | | | | | Automated half passes & 390×844 @2× cold screenshot captured; no fresh reviewer has run it |
+| none yet | `94498b7` | | | | | Automated half passes (12/12 in `first-screen` + `persona-flows`). No Chrome in the sandbox, so no new screenshot was captured; the 390×844 @2× capture is stale at `78bd08b`. No fresh human reviewer has run it |
 
 ## Issue #16: done when
 
@@ -44,14 +44,14 @@ The first screen today is S1 Welcome (`WelcomeScreen`, #143, restyled to Manhwa 
 ## BRIEF.md acceptance checks
 
 - [ ] **`npm test` green, rules pure, modules unit-tested with injected I/O.** Partly done:
-  - `npm test` is green at `78bd08b` (768 passed, 22 skipped without Postgres/Redis, 0 failed; `@rift/rules` 40/40 at 100% lines/branches).
+  - `npm test` is green at `94498b7` (1015 tests: 985 passed, 30 skipped without Postgres/Redis, 0 failed; the `@rift/rules` suite reports 60/60 at 100% lines/branches, up from 40 at `78bd08b`).
   - Rules are pure functions: `rank.ts`, `xp.ts`, `proof.ts` (#201/#275), `echoes.ts` (#198), `suggestions.ts` (#186), `stats.ts` (#253), `household.ts` (#194), `rest.ts`.
   - Five of six API modules (`households`, `learning`, `proof`, `quests-rota`, `social`), workers, notifier and realtime have injected-I/O unit tests.
-  - Blocked: `services/api/src/modules/progression/index.ts` is still an empty port (#5).
+  - Blocked: `services/api/src/modules/progression/index.ts` is still an empty port (#5). Re-checked at `94498b7`: still `Record<string, never>`.
 - [ ] **Proof loop end to end in replay mode with seeded data.** Partly done:
   - Client loop runs end to end in replay mode with real S4/S6/S8/S9 screens (`test/mobile/lens.test.mjs` #146, `proof-capture.test.mjs` #282, `result-verdict.test.mjs` #163/#348, `persona-flows.test.mjs`).
   - Cross-layer replay bridge (`test/e2e/proof-integrity.test.mjs` #287) runs capture → redaction → nonce/attestation intake → replay judge (`test/proof-eval/score.test.mjs` #180) → `@rift/rules` XP award; worker router/anti-abuse are tested (#238, #311).
-  - Blocked: `services/api/src/server.ts` only exposes `/healthz`, `/readyz` and `/flags` — no HTTP proof/verdict routes wired to seeded Postgres yet (#5, #7).
+  - Blocked: `services/api/src/server.ts` only exposes `/healthz`, `/readyz` and `/flags` — no HTTP proof/verdict routes wired to seeded Postgres yet (#5, #7). Re-checked at `94498b7`: `ROUTES` is still those three.
 - [x] **A retried proof or purchase webhook never double-awards.** Seen in:
   - Proof retries: client idempotency (`#127`, `persona-flows.test.mjs`), server intake `PRIMARY KEY (scope, key)` + `SERIALIZABLE` (`test/api/proof-submit.test.mjs` #227, `test/api/proof-xp-races.test.mjs` #447/#458), single-use nonces (`#166`, `#444`) and duplicate frame SHA-256 rejection (`#463`).
   - Purchase webhook retries: Stripe checkout/webhook idempotency & ordering (`test/api/stripe-billing.test.mjs` #210, `test/api/billing-webhook-ordering.test.mjs` #440), subscription `(provider, event_id)` dedupe (`test/api/billing-subscriptions.test.mjs` #442), single-owner `restorePurchases` (`#466`) and e2e billing journey (`test/e2e/billing-journey.test.mjs` #181).
@@ -75,7 +75,7 @@ The first screen today is S1 Welcome (`WelcomeScreen`, #143, restyled to Manhwa 
 ## First-run checklist (BRIEF.md)
 
 - [x] **One entry point:** S1 Welcome. Seen in `the shell has S1–S11 in order with unique names; the tutorial Rift belongs to S1` (#128, #143) and `first-screen.test.mjs`.
-- [x] **One primary button per screen:** `every primary action leads to a screen that exists` (#128). `StubScreen` renders one `Button`; `WelcomeScreen` adds one secondary skip.
+- [x] **One primary button per screen:** `every primary action leads to a screen that exists` (#128). `StubScreen` renders one `Button`; `WelcomeScreen` adds one quiet skip link.
 - [x] **Sample data instead of blank states:** `the quest board shows the recorded Rifts as sample previews` (#130).
 - [x] **Designed error, offline and expired-link states:** error and offline on every screen (`#125`, `#128`); expired invite state on S15 Invite (`apps/mobile/src/screens/load.ts`, `#144`, verified in `persona-flows.test.mjs`).
 - [x] **Progress for anything over about 1 s:** `loading always has words, plus a clamped percentage when progress is known` (#125).
