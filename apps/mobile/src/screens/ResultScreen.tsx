@@ -95,8 +95,8 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
   useEffect(load, [load]);
   useEffect(() => {
     if (state.kind !== 'ready') return;
-    if (state.data.status === 'approved') play('proof-accepted');
-    else if (state.data.status === 'rejected') play('proof-rejected');
+    // The approved cue plays from the proof seal's impact frame, so only rejection plays here.
+    if (state.data.status === 'rejected') play('proof-rejected');
   }, [state, play]);
 
   const sendAppeal = async () => {
