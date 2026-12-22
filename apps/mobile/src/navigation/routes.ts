@@ -10,7 +10,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'RankTrial' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'Paywall' | 'SignIn' | 'AccountClaim' | 'LinkedServices';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'Paywall' | 'SignIn' | 'AccountClaim' | 'LinkedServices' | 'ReportProblem';
 
 export type Route = {
   id: `S${number}`;
@@ -101,6 +101,10 @@ export const routes: readonly Route[] = [
     copy: { empty: { title: t('route.LinkedServices.emptyTitle'), body: t('route.LinkedServices.emptyBody') }, loading: t('route.LinkedServices.loading'),
       error: { title: t('route.LinkedServices.errorTitle'), body: t('route.LinkedServices.errorBody'), action: t('common.retry') },
       offline: { title: t('route.default.offlineTitle'), body: t('route.LinkedServices.offlineBody') } } },
+  { id: 'S22', name: 'ReportProblem', title: t('route.ReportProblem.title'), primary: { label: t('route.ReportProblem.primary') },
+    copy: { empty: { title: t('route.ReportProblem.emptyTitle'), body: t('route.ReportProblem.emptyBody') },
+      loading: t('route.ReportProblem.loading'), error: { title: t('route.ReportProblem.errorTitle'), body: t('route.default.errorBody') },
+      offline: { title: t('route.default.offlineTitle'), body: t('route.ReportProblem.offlineBody') } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
