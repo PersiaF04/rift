@@ -92,6 +92,7 @@ test("all text goes through the Text scale and is free to grow with Dynamic Type
   assert.match(text, /fontSize: type\.fontSize \* textScale/);
   assert.doesNotMatch(src("ui/RankMark.tsx"), /\b(width|height):\s*box\b/, "RankMark fixed box clips Dynamic Type");
   assert.doesNotMatch(src("ui/RankAvatar.tsx"), /outer:\s*\{[^}]*\b(width|height):/, "RankAvatar fixed outer box clips Dynamic Type");
+  assert.match(src("screens/FriendsScreen.tsx"), /row:\s*\{[^}]*flexWrap:\s*'wrap'/);
 });
 
 test("every file with accessibilityLiveRegion also announces on iOS VoiceOver", () => {
