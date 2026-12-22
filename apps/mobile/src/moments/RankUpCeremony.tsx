@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
@@ -20,6 +21,7 @@ type Props = { fromRank: Rank; toRank: Rank; before: Stats; after: Stats; onCont
 export function RankUpCeremony({ fromRank, toRank, before, after, onContinue, feedback }: Props) {
   const reducedMotion = useReducedMotion();
   const { play } = useSfx();
+  useAnnounce(`Rank up. Promoted from Rank ${fromRank} to Rank ${toRank}`, { onMount: true });
   const [progress, setProgress] = useState(reducedMotion ? 1 : 0);
   const spec = useMemo(() => rankUpSpec(fromRank, toRank, reducedMotion), [fromRank, toRank, reducedMotion]);
   const { frame, pose } = useMomentTimeline(spec, { feedback, onComplete: () => { setProgress(1); play('stat-up'); } });

@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
 import { nextTutorialStep, tutorial, tutorialComplete } from '../flow/onboardingSteps.ts';
@@ -34,6 +35,7 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
   const before = useRef<Frame | null>(null);
   const keys = useRef<{ accept?: IdempotencyKey; seal?: IdempotencyKey }>({});
   const { state, retry } = useScreen('Tutorial', nav.params?.state);
+  useAnnounce(note);
 
   useEffect(() => {
     if (state.kind !== 'ready') return;

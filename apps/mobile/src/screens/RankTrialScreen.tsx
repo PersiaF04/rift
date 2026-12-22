@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, RankTrial } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
@@ -44,6 +45,9 @@ export function RankTrialScreen({ navigation, route: nav }: NativeStackScreenPro
   }, [nav.params?.state]);
   useEffect(load, [load]);
 
+  const readyView = state.kind === 'ready' ? trialView(state.data, phase) : null;
+  useAnnounce(readyView?.note);
+
   if (state.kind !== 'ready') {
     return (
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
@@ -53,7 +57,7 @@ export function RankTrialScreen({ navigation, route: nav }: NativeStackScreenPro
   }
 
   const trial = state.data;
-  const view = trialView(trial, phase);
+  const view = readyView ?? trialView(trial, phase);
   const onPrimary = async () => {
     if (view.action.kind === 'rankUp') return navigation.push('RankUp');
     if (view.action.kind === 'home') return navigation.push('Home');

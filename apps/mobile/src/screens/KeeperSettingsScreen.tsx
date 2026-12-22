@@ -4,6 +4,7 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { KeeperSettingsInput, KeeperTone } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
@@ -43,6 +44,7 @@ export function KeeperSettingsScreen({ route: nav }: NativeStackScreenProps<Para
   }, []);
   useEffect(() => { if (!preview) void load(); }, [load, preview]);
   const active = preview ?? state, invalid = draft ? validateQuietHours(draft.quietHours) : null;
+  useAnnounce(invalid ?? (note || undefined));
   const setQuiet = (p: Partial<KeeperSettingsInput['quietHours']>) => { if (draft) setDraft({ ...draft, quietHours: { ...draft.quietHours, ...p } }); };
   const save = async () => {
     if (!draft || invalid) return;

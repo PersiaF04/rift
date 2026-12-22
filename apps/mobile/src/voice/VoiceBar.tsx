@@ -2,6 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -72,6 +73,7 @@ export function VoiceBar({ route, onPrimary, speechIn, speechOut }: Props) {
 
   const cue = voicePhrasesFor(route)[0];
   const caption = snap.captions.at(-1) ?? (cue ? `Voice ready. Say "${cue}" or start hands-busy Recall.` : 'Voice ready.');
+  useAnnounce(snap.captions.at(-1));
   const getIn = () => (inRef.current ??= speechIn ?? browserSpeechIn());
   const toggleHandsBusy = () => {
     if (snap.handsBusy) { sessionRef.current?.stop(); return; }

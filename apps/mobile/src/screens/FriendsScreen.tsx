@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { BoardScope, IdempotencyKey, SocialBoard } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
@@ -37,8 +38,10 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
     setState(r.value.friends.length || r.value.householdBoard.length ? { kind: 'ready', data: r.value } : { kind: 'empty' });
   }, [preview]);
   useEffect(() => { load(); }, [load]);
+  const view = challengeView(challenge);
+  useAnnounce(view.note);
   if (state.kind !== 'ready') return <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}><SystemPanel kicker={t('friends.kicker')}><StateView state={state} copy={copyFor('Friends')} onAction={load} />{state.kind === 'empty' && inviteHandle ? <Text variant="label">{t('friends.yourHandle', { handle: inviteHandle })}</Text> : null}</SystemPanel></ScrollView>;
-  const board = state.data, available = challengeable(board.friends, board.duels), view = challengeView(challenge);
+  const board = state.data, available = challengeable(board.friends, board.duels);
   const send = async (opponentId: string, opponentName: string) => {
     key.current ??= newKey(); // made on first tap; retries of this challenge reuse it
     setChallenge({ kind: 'sending', opponentName });

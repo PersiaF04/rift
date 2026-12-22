@@ -2,6 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
@@ -36,6 +37,9 @@ export function SubscriptionScreen({ layer }: { layer: SubscriptionLayer }) {
   }, [layer]);
 
   useEffect(() => { void load(); }, [load]);
+  const cv = cancelView(cancelStep);
+  useAnnounce(notice ?? undefined);
+  useAnnounce(cv.note);
 
   if (screen.kind !== 'ready') {
     return <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}><StateView state={screen} copy={copy} onAction={load} /></ScrollView>;
@@ -43,7 +47,6 @@ export function SubscriptionScreen({ layer }: { layer: SubscriptionLayer }) {
 
   const { products, entitlement } = screen.data;
   const plan = products[0];
-  const cv = cancelView(cancelStep);
 
   const buy = async () => {
     if (!plan) return;

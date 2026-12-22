@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { EnergyPattern, IdempotencyKey, Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
@@ -42,6 +43,7 @@ export function ProfileSetupScreen({ navigation, route: nav }: NativeStackScreen
   }, [state.kind]);
 
   const handleCheck = validateHandle(handle), tzCheck = validateTimezone(timezone);
+  useAnnounce(note || undefined);
   const edit = <T,>(set: (v: T) => void) => (v: T) => { key.current = null; set(v); };
   const save = async () => {
     if (!handleCheck.ok || !tzCheck.ok || saving) return;
@@ -90,6 +92,7 @@ export function ProfileSetupScreen({ navigation, route: nav }: NativeStackScreen
 
 function Field({ label, value, placeholder, check, onChange }: { label: string; value: string; placeholder: string; check: FieldCheck; onChange: (v: string) => void }) {
   const { color } = useTheme();
+  useAnnounce(!check.ok ? check.message : undefined);
   return (
     <View style={styles.field}>
       <Text variant="label">{label}</Text>
