@@ -2,6 +2,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import type { Echo } from '../api/types.ts';
 import { echoCard, echoDetail, gallerySummary } from '../echoes/gallery.ts';
 import type { ParamList } from '../navigation/linking.ts';
@@ -14,6 +15,9 @@ import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
+
+const detailAnnouncement = (open: ReturnType<typeof echoDetail> | null) =>
+  open ? `${open.title}. ${open.status}. ${open.note ?? open.hint}` : undefined;
 
 // S19: Echo gallery — locked silhouettes with hints; opening an Echo shows the real moments behind it.
 export function EchoGalleryScreen({ route: nav }: NativeStackScreenProps<ParamList, 'EchoGallery'>) {
@@ -41,6 +45,7 @@ export function EchoGalleryScreen({ route: nav }: NativeStackScreenProps<ParamLi
   const selected = list.find((e) => e.id === selectedId) ?? list[0];
   const detail = openedId ? list.find((e) => e.id === openedId) : undefined;
   const open = detail ? echoDetail(detail) : null;
+  useAnnounce(detailAnnouncement(open));
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
