@@ -22,7 +22,9 @@ import { houseChatNote } from './houseChatNote.ts';
 import { previewState } from './load.ts';
 
 const newKey = createKeyFactory(randomUUID);
-const toHouseState = (r: Awaited<ReturnType<typeof provider.getHousehold>>): ScreenState<Household> =>
+type HouseState = ScreenState<Household>;
+type Nav = NativeStackScreenProps<ParamList, RouteName>['navigation'];
+const toHouseState = (r: Awaited<ReturnType<typeof provider.getHousehold>>): HouseState =>
   !r.ok ? (r.error.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: true })
     : r.value && r.value.members.length >= 2 ? { kind: 'ready', data: r.value } : { kind: 'empty' };
 const matesOf = (h: Household | null) => h ? h.members.filter((m) => m.id !== h.me).map((m) => m.name).join(', ') : 'Sam, Ali, Jo';
@@ -44,7 +46,7 @@ export function HouseholdScreen({ navigation, route }: NativeStackScreenProps<Pa
   return <HouseholdBody house={state.kind === 'ready' ? state.data : null} onHouse={(h) => setState({ kind: 'ready', data: h })} navigation={navigation} />;
 }
 
-function HouseholdBody({ house, onHouse, navigation }: { house: Household | null; onHouse: (h: Household) => void; navigation: NativeStackScreenProps<ParamList, RouteName>['navigation'] }) {
+function HouseholdBody({ house, onHouse, navigation }: { house: Household | null; onHouse: (h: Household) => void; navigation: Nav }) {
   const { color } = useTheme();
   const [editing, setEditing] = useState(false), [busy, setBusy] = useState(false), [status, setStatus] = useState<string>();
   const [houseName, setHouseName] = useState(house?.name ?? 'Flat 3'), [mateText, setMateText] = useState(() => matesOf(house));
@@ -68,7 +70,7 @@ function HouseholdBody({ house, onHouse, navigation }: { house: Household | null
       {house && <HouseChatToggle house={house} onHouse={onHouse} />}
       {status && <Text variant="body" accessibilityLiveRegion="polite">{status}</Text>}
       {showForm ? <Button label={`Save ${draft.length}-person rota`} disabled={busy} onPress={save} />
-        : <Button label="Claim my turn" onPress={() => navigation.navigate('RotaWeek')} />}
+        : <Button label={t('route.Household.primary')} onPress={() => navigation.navigate('RotaWeek')} />}
     </ScrollView>
   );
 }
@@ -81,13 +83,13 @@ function HouseChatToggle({ house, onHouse }: { house: Household; onHouse: (h: Ho
     setFailed(!r.ok);
     onHouse(r.ok ? r.value : { ...house, chatOptIn: !next });
   };
-  return <SwitchRow label="The Keeper posts in the house chat" value={house.chatOptIn} onValueChange={change} note={houseChatNote({ on: house.chatOptIn, failed, chatLink: house.chatLink ?? null })} />;
+  return <SwitchRow label={t('household.chatLabel')} value={house.chatOptIn} onValueChange={change} note={houseChatNote({ on: house.chatOptIn, failed, chatLink: house.chatLink ?? null })} />;
 }
 function RotaForm({ card, houseName, mateText, onName, onMates, preview }: { card: object[]; houseName: string; mateText: string; onName: (s: string) => void; onMates: (s: string) => void; preview?: string }) {
   const { color } = useTheme(), input = [styles.input, { color: color.text, borderColor: color.border }];
   return (<View style={card}>
-    <TextInput value={houseName} onChangeText={onName} placeholder="House name" placeholderTextColor={color.textMuted} accessibilityLabel="House name" style={input} />
-    <TextInput value={mateText} onChangeText={onMates} placeholder="Sam, Ali, Jo" placeholderTextColor={color.textMuted} accessibilityLabel="Housemates, comma separated" style={input} />
+    <TextInput value={houseName} onChangeText={onName} placeholder={t('household.houseName')} placeholderTextColor={color.textMuted} accessibilityLabel={t('household.houseName')} style={input} />
+    <TextInput value={mateText} onChangeText={onMates} placeholder={t('household.matesPlaceholder')} placeholderTextColor={color.textMuted} accessibilityLabel={t('household.matesLabel')} style={input} />
     {preview && <Text variant="caption" muted>{preview}</Text>}
   </View>);
 }
@@ -98,7 +100,7 @@ function HouseCard({ house, planLine, editing, card, onEdit, onInvite }: { house
     <Text variant="body">{house.members.map((m) => (m.id === house.me ? `${m.name} (you)` : m.name)).join(', ')}</Text>
     <Text variant="caption" muted>{planLine}</Text>
     {conflict && <Text variant="caption">{t('load.conflict', { name: conflict.first.name, day: formatWeekday(conflict.day), chore: conflict.chore })}</Text>}
-    <View style={styles.row}><Button label={editing ? 'Cancel setup' : 'Set up rota'} variant="secondary" onPress={onEdit} /><Button label="Invite" variant="secondary" onPress={onInvite} /></View>
+    <View style={styles.row}><Button label={editing ? 'Cancel setup' : 'Set up rota'} variant="secondary" onPress={onEdit} /><Button label={t('household.invite')} variant="secondary" onPress={onInvite} /></View>
   </View>);
 }
 const styles = StyleSheet.create({

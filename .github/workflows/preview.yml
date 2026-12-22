@@ -5,10 +5,57 @@
 name: Preview
 on:
   pull_request:
-    types: [opened, ready_for_review, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
+  pull-requests: write
+concurrency:
+  group: preview-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
+  eas-preview:
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: preflight
+        name: Validate EAS preview config and check secrets
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROJECT_ID: ${{ secrets.EAS_PROJECT_ID }}
+        run: node scripts/ci/eas-preview-comment.mjs
+      - if: steps.preflight.outputs.ready == 'true'
+        run: npm install --no-audit --no-fund
+      - if: steps.preflight.outputs.ready == 'true'
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - id: eas-build
+        if: steps.preflight.outputs.ready == 'true'
+        name: Build Android preview APK via EAS
+        env:
+          EAS_PROJECT_ID: ${{ secrets.EAS_PROJECT_ID }}
+        run: |
+          (cd apps/mobile && eas build --platform android --profile preview --non-interactive --json > /tmp/eas-build.json)
+          node scripts/ci/eas-preview-comment.mjs --extract /tmp/eas-build.json
+      - if: steps.preflight.outputs.ready == 'true'
+        name: Post EAS preview link on PR
+        uses: actions/github-script@v7
+        env:
+          EAS_BUILD_URL: ${{ steps.eas-build.outputs.build_url }}
+          EAS_DETAILS_URL: ${{ steps.eas-build.outputs.details_url }}
+        with:
+          script: |
+            const { upsertEasPreviewComment } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/eas-preview-comment.mjs`);
+            await upsertEasPreviewComment({ github, context, buildUrl: process.env.EAS_BUILD_URL, detailsUrl: process.env.EAS_DETAILS_URL });
   maestro-e2e:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
