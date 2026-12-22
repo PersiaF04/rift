@@ -11,12 +11,16 @@ export type EnergyPattern = 'morning' | 'afternoon' | 'evening' | 'night';
 export type PlayerProfile = { handle: string; rank: Rank; timezone: string; energyPattern: EnergyPattern };
 export type ProfileInput = Omit<PlayerProfile, 'rank'>;
 
+export type Energy = 'low' | 'medium' | 'high'; // same levels as packages/rules
+export type Cadence = 'daily' | 'weekly';
+
 export type IdempotencyKey = string & { readonly __brand: 'IdempotencyKey' };
 
 export type Rift = {
   id: string;
   title: string;
   surface?: Surface;
+  cadence?: Cadence; // the server doesn't send it yet; missing means daily
   effort: 1 | 2 | 3;
   xpPreview: number; // the server decides the award; this is only a preview
   proofKind: ProofKind;
@@ -64,9 +68,14 @@ export type Member = { id: string; name: string };
 export type Claim = { day: number; memberId: string; name: string; at: string };
 export type SpotCheck = { proofId: string; chore: string; by: string; confirmedBy?: string; questionedBy?: string };
 
+export type HouseChatChannel = 'telegram' | 'whatsapp';
+export type HouseChatLinkInfo = { channel: HouseChatChannel; chatId: string; isTestChat: boolean };
+export type HouseChatLinkInput = { channel: HouseChatChannel; chatId: string; isTestChat?: boolean };
+
 // `null` from getHousehold means no house yet. `chatOptIn`: the Keeper posts to the house chat (E6.R6).
 export type Household = { name: string; me: string; members: Member[]; chores: string[]; claims: Claim[];
-  invite: { code: string; expiresAt: string; expired: boolean }; spotChecks: SpotCheck[]; chatOptIn: boolean };
+  invite: { code: string; expiresAt: string; expired: boolean }; spotChecks: SpotCheck[]; chatOptIn: boolean;
+  chatLink?: HouseChatLinkInfo | null };
 
 export type AppealReceipt = { appealId: string; proofId: string };
 

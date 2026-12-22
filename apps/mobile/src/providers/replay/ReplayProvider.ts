@@ -83,6 +83,12 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    linkHouseChat: (input, key) => once(key, () => {
+      const chatId = input.chatId.trim();
+      const same = household.chatLink?.channel === input.channel && household.chatLink?.chatId === chatId;
+      return (household = { ...household, chatOptIn: same ? household.chatOptIn : false, chatLink: { channel: input.channel, chatId, isTestChat: input.isTestChat ?? true } });
+    }),
+    unlinkHouseChat: (key) => once(key, () => (household = { ...household, chatOptIn: false, chatLink: null })),
     async reviewSpotCheck(proofId, decision, key) {
       const seen = applied.get(key);
       if (seen) return seen as ApiResult<typeof household>;

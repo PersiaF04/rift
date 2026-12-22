@@ -36,6 +36,7 @@ test("every interactive element has a screen-reader label (and a role when it's 
     if (!/\bon(Press|LongPress|ValueChange|ChangeText)=/.test(props)) return;
     const at = `${file}:${line} <${name}>`;
     if (name === "Button" || name === "PrimaryButton" || name === "GhostButton" || name === "SwitchRow") return assert.match(props, /\blabel=(\{[^}\s]|"[^"]+")/, `${at} has no label`);
+    if (name === "ListRow") return assert.match(props, /\btitle=(\{[^}\s]|"[^"]+")/, `${at} has no title`);
     assert.notEqual(name, "Switch", `${at} uses a bare Switch (31pt on iOS); use kit SwitchRow`);
     assert.match(props, /\baccessibilityLabel=/, `${at} has no accessibilityLabel`);
     if (name !== "TextInput") assert.match(props, /\baccessibilityRole=/, `${at} has no role`);
@@ -44,6 +45,9 @@ test("every interactive element has a screen-reader label (and a role when it's 
   assert.match(button, /accessibilityRole="button"/);
   assert.match(button, /accessibilityLabel=\{label\}/);
   assert.match(button, /accessibilityState=\{\{ disabled \}\}/);
+  const rowPressable = tags(src("ui/ListRow.tsx")).find((t) => t.name === "Pressable").props;
+  assert.match(rowPressable, /accessibilityRole="button"/);
+  assert.match(rowPressable, /accessibilityLabel=\{view\.label\}/);
   const switchRow = tags(src("ui/SwitchRow.tsx")).find((t) => t.name === "Pressable").props;
   assert.match(switchRow, /accessibilityRole="switch"/);
   assert.match(switchRow, /accessibilityLabel=\{label\}/);
@@ -111,10 +115,12 @@ test("every file that animates follows the OS reduced-motion setting", () => {
   assert.match(src("system-window/SystemWindow.tsx"), /windowMotion\(state, reducedMotion\)/);
 });
 
-test("a system window is modal to VoiceOver except as a gallery specimen", () => {
+test("a system window or sheet is modal to VoiceOver except as a gallery specimen", () => {
   assert.match(src("system-window/SystemWindow.tsx"), /accessibilityViewIsModal=\{modal\}/);
-  each(({ name, props, line }, file) => name === "SystemWindow" && file === "ui/gallery.tsx"
+  assert.match(src("ui/Sheet.tsx"), /accessibilityViewIsModal=\{modal\}/);
+  each(({ name, props, line }, file) => (name === "SystemWindow" || name === "Sheet") && file === "ui/gallery.tsx"
     && assert.match(props, /modal=\{false\}/, `${file}:${line} traps VoiceOver in the specimen`));
+  assert.match(src("ui/Toast.tsx"), /accessibilityLiveRegion=\{view\.liveRegion\}/);
 });
 
 const luminance = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)

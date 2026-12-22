@@ -64,7 +64,7 @@ export function SpotCheckScreen({ navigation, route }: NativeStackScreenProps<Pa
 
   return (
     <ScrollView contentContainerStyle={[styles.root, { backgroundColor: color.ground }]}>
-      <Text variant="title" accessibilityRole="header">Spot-check</Text>
+      <Text variant="title" accessibilityRole="header">Housemate proofs</Text>
       {state.data.spotChecks.map((item) => (
         <View key={item.proofId} style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}>
           <Text variant="body">{`${item.chore} by ${item.by}`}</Text>

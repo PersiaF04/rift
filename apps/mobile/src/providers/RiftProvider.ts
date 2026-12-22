@@ -1,5 +1,5 @@
 import type {
-  AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, Duel, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare,
+  AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, Duel, HouseChatLinkInput, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare,
   NotificationSettings, PlayerProfile, PlayerStatus, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
   QuestBoard, RankTrial, Rift, SocialBoard, Verdict, Household,
 } from '../api/types.ts';
@@ -25,6 +25,8 @@ export interface RiftProvider {
   auditQueue(): Promise<ApiResult<AuditQueue>>;
   getHousehold(): Promise<ApiResult<Household | null>>;
   setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  linkHouseChat(input: HouseChatLinkInput, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  unlinkHouseChat(key: IdempotencyKey): Promise<ApiResult<Household>>;
   reviewSpotCheck(proofId: string, decision: 'confirm' | 'question', key: IdempotencyKey): Promise<ApiResult<Household>>;
   getLedger(): Promise<ApiResult<Ledger | null>>;
   shareLedger(ledgerId: string, key: IdempotencyKey): Promise<ApiResult<LedgerShare>>;

@@ -27,6 +27,8 @@ async function replay() { // a replay provider that records every upload, and a 
 test("face and document regions are solid-filled with zero variance and a shifted mean; rest and input untouched", async () => {
   const raw = await lens.capture(), scan = await redact(raw, lens.detect), face = scan.redacted[0].box;
   assert.ok(isRedacted(scan.frame) && !isRedacted(raw));
+  assert.equal(scan.surface, "desk");
+  assert.equal(scan.confidence, 0.92);
   const [before, after] = [regionStats(raw, face), regionStats(scan.frame, face)];
   assert.ok(before.every((c) => c.variance > 0));
   assert.deepEqual(after.map((c) => c.variance), [0, 0, 0, 0], "redacted face region has zero variance");

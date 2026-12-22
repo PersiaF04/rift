@@ -3,9 +3,11 @@ import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-
 import type { ComponentType } from 'react';
 
 import { FriendsScreen } from '../screens/FriendsScreen.tsx';
+import { HomeScreen } from '../screens/HomeScreen.tsx';
 import { HouseholdScreen } from '../screens/HouseholdScreen.tsx';
 import { KeeperSettingsScreen } from '../screens/KeeperSettingsScreen.tsx';
 import { LedgerScreen } from '../screens/LedgerScreen.tsx';
+import { LensScreen } from '../screens/LensScreen.tsx';
 import { RankUpScreen, RiftWindowScreen } from '../screens/MomentScreens.tsx';
 import { PrivacyRoute } from '../screens/PrivacyScreen.tsx';
 import { ProfileSetupScreen } from '../screens/ProfileSetupScreen.tsx';
@@ -25,7 +27,7 @@ import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
 type ScreenComponent = ComponentType<NativeStackScreenProps<ParamList, RouteName>>;
-const screens: Partial<Record<RouteName, ScreenComponent>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen as ScreenComponent, RiftWindow: RiftWindowScreen, RankUp: RankUpScreen, Household: HouseholdScreen, SpotCheck: SpotCheckScreen, ProofCapture: ProofCaptureScreen as ScreenComponent, Result: ResultScreen, Friends: FriendsScreen as ScreenComponent, ProfileSetup: ProfileSetupScreen as ScreenComponent, Status: StatusScreen, RankTrial: RankTrialScreen, Settings: SettingsScreen, Privacy: PrivacyRoute, KeeperSettings: KeeperSettingsScreen as ScreenComponent, Ledger: LedgerScreen as ScreenComponent };
+const screens: Partial<Record<RouteName, ScreenComponent>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen as ScreenComponent, Lens: LensScreen as ScreenComponent, Home: HomeScreen, RiftWindow: RiftWindowScreen, RankUp: RankUpScreen, Household: HouseholdScreen, SpotCheck: SpotCheckScreen, ProofCapture: ProofCaptureScreen as ScreenComponent, Result: ResultScreen, Friends: FriendsScreen as ScreenComponent, ProfileSetup: ProfileSetupScreen as ScreenComponent, Status: StatusScreen, RankTrial: RankTrialScreen, Settings: SettingsScreen, Privacy: PrivacyRoute, KeeperSettings: KeeperSettingsScreen as ScreenComponent, Ledger: LedgerScreen as ScreenComponent };
 
 export function RootNavigator() {
   const { scheme, color } = useTheme();
