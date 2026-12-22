@@ -37,8 +37,8 @@ export function OnboardingWindow({ progress, step, onBack, children }: Props) {
       <Frame progress={progress} />
       <View style={styles.bar}>
         {onBack ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={onBack} style={styles.back}>
-            <Text variant="label">{t('common.back')}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={t('header.back')} onPress={onBack} style={styles.back}>
+            <Text variant="label">{t('header.back')}</Text>
           </Pressable>
         ) : <Text variant="label" style={{ color: color.action }}>{t('welcome.system')}</Text>}
         {step ? <Text variant="label" muted>{step.label}</Text> : null}
