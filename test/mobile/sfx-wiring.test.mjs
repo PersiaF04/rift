@@ -11,6 +11,7 @@ const cases = [
   ["apps/mobile/src/moments/RankUpCeremony.tsx", ["rank-up", "stat-up"]],
   ["apps/mobile/src/screens/ProofCaptureScreen.tsx", ["proof-accepted", "proof-rejected"]],
   ["apps/mobile/src/screens/ResultScreen.tsx", ["proof-accepted", "proof-rejected"]],
+  ["apps/mobile/src/screens/TutorialScreen.tsx", ["quest-accepted"]],
 ];
 
 test("all required Manhwa System screens and PrimaryButton wire their SFX cues via useSfx", () => {
