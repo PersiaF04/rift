@@ -28,8 +28,11 @@ export interface RiftProvider {
   getLinkedServices(): Promise<ApiResult<LinkedService[]>>;
   connectService(serviceId: string, key: IdempotencyKey): Promise<ApiResult<LinkedService>>;
   disconnectService(serviceId: string, key: IdempotencyKey): Promise<ApiResult<LinkedService>>;
+  joinHousehold(code: string, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  rotateInvite(key: IdempotencyKey): Promise<ApiResult<Household>>;
   linkHouseChat(input: HouseChatLinkInput, key: IdempotencyKey): Promise<ApiResult<Household>>;
   unlinkHouseChat(key: IdempotencyKey): Promise<ApiResult<Household>>;
+  reviewSpotCheck(proofId: string, decision: 'confirm' | 'question', key: IdempotencyKey): Promise<ApiResult<Household>>;
   getLedger(): Promise<ApiResult<Ledger | null>>;
   shareLedger(ledgerId: string, key: IdempotencyKey): Promise<ApiResult<LedgerShare>>;
   getProfile(): Promise<ApiResult<PlayerProfile | null>>;
