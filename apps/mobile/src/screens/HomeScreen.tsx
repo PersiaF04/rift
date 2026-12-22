@@ -20,7 +20,7 @@ import { useScreen } from './useScreen.ts';
 
 const cadences: readonly Cadence[] = ['daily', 'weekly'];
 const energies: readonly Energy[] = ['low', 'medium', 'high'];
-const quickLinks: readonly { route: RouteName; key: 'home.navStatus' | 'home.navHouse' | 'home.navLedger' | 'home.navSettings' }[] = [
+const quickLinks: readonly { route: 'Status' | 'Household' | 'Ledger' | 'Settings'; key: 'home.navStatus' | 'home.navHouse' | 'home.navLedger' | 'home.navSettings' }[] = [
   { route: 'Status', key: 'home.navStatus' },
   { route: 'Household', key: 'home.navHouse' },
   { route: 'Ledger', key: 'home.navLedger' },

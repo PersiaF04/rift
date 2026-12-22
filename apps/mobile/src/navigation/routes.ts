@@ -10,13 +10,13 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'RankTrial' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'SignIn' | 'AccountClaim';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'Paywall' | 'SignIn' | 'AccountClaim';
 
 export type Route = {
   id: `S${number}`;
   name: RouteName;
   title: string;
-  primary?: { label: string; next?: RouteName };
+  primary?: { label: string; next?: Exclude<RouteName, 'Paywall'> };
   copy: Partial<StateCopy>;
 };
 
@@ -93,6 +93,10 @@ export const routes: readonly Route[] = [
       offline: { title: t('route.default.offlineTitle'), body: t('route.Privacy.offlineBody') } } },
   { id: 'S23', name: 'KeeperSettings', title: t('route.KeeperSettings.title'), primary: { label: t('route.KeeperSettings.primary') },
     copy: { loading: t('route.KeeperSettings.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.KeeperSettings.offlineBody') } } },
+  { id: 'S25', name: 'Paywall', title: 'RIFT Plus', primary: { label: 'Start trial' },
+    copy: { loading: 'Price loading',
+      error: { title: 'Store unavailable', body: 'Try again later. Free play keeps working.', action: 'Try again' },
+      offline: { title: "You're offline", body: 'Store prices load when you are back online. Free play keeps working.' } } },
 ];
 
 export const initialRoute: RouteName = 'Welcome';
