@@ -67,6 +67,7 @@ export type PlayerStatus = {
 export type Member = { id: string; name: string };
 export type Claim = { day: number; memberId: string; name: string; at: string };
 export type SpotCheck = { proofId: string; chore: string; by: string; confirmedBy?: string; questionedBy?: string };
+export type SwapRequest = { id: string; day: number; fromMemberId: string; toMemberId: string; status: 'pending' | 'accepted' | 'declined' };
 
 export type HouseChatChannel = 'telegram' | 'whatsapp';
 export type HouseChatLinkInfo = { channel: HouseChatChannel; chatId: string; isTestChat: boolean };
@@ -74,8 +75,9 @@ export type HouseChatLinkInput = { channel: HouseChatChannel; chatId: string; is
 
 // `null` from getHousehold means no house yet. `chatOptIn`: the Keeper posts to the house chat (E6.R6).
 export type Household = { name: string; me: string; members: Member[]; chores: string[]; claims: Claim[];
-  invite: { code: string; expiresAt: string; expired: boolean }; spotChecks: SpotCheck[]; chatOptIn: boolean;
+  swaps?: SwapRequest[]; invite: { code: string; expiresAt: string; expired: boolean }; spotChecks: SpotCheck[]; chatOptIn: boolean;
   chatLink?: HouseChatLinkInfo | null };
+export type ClaimResult = { status: 'claimed'; household: Household } | { status: 'conflict'; first: Claim; household: Household };
 
 export type AppealReceipt = { appealId: string; proofId: string };
 

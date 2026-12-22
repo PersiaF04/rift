@@ -1,5 +1,6 @@
-import type { ApiError, ApiResult, AuthErrorKind, AuthResult, IdempotencyKey, LinkedService, PlayerProfile, ProofSubmission, Rift } from '../../api/types.ts';
+import type { ApiError, ApiResult, AuthErrorKind, AuthResult, ClaimResult, Household, IdempotencyKey, LinkedService, PlayerProfile, ProofSubmission, Rift } from '../../api/types.ts';
 import { buildAuditQueue } from '../../audit/sample.ts';
+import { firstClaim } from '../../house/rota.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
 import { recordings as defaults, type Recordings } from './recordings.ts';
 
@@ -70,6 +71,17 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     return res.ok && !res.value ? { ok: false, error: { kind: 'not_found' } } : (res as ApiResult<LinkedService>);
   };
 
+  const ownerOf = (h: Household, day: number) => firstClaim(h.claims.filter((c) => c.day === day))?.memberId ?? h.members[day % h.members.length]?.id;
+  async function withHouse<T>(key: IdempotencyKey, run: (h: Household) => ApiResult<T>): Promise<ApiResult<T>> {
+    const seen = applied.get(key);
+    if (seen) return seen as ApiResult<T>;
+    const base = await reply(() => (scenario === 'empty' ? null : household));
+    if (!base.ok || !base.value) return base.ok ? { ok: false, error: { kind: 'not_found' } } : base;
+    const res = run(base.value);
+    if (res.ok) applied.set(key, res);
+    return res;
+  }
+
   return {
     getQuestBoard: () => reply(() => (scenario === 'empty' ? { ...recordings.board, rifts: [] } : recordings.board)),
     async getRift(riftId) {
@@ -101,6 +113,31 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     auditQueue: () => reply(() => buildAuditQueue(recordings.redactions, auditRate)),
     getHousehold: () => reply(() => (scenario === 'empty' ? null : household)),
     setChatOptIn: (on, key) => once(key, () => (household = { ...household, chatOptIn: on })),
+    claimSlot: (day, key) => withHouse<ClaimResult>(key, (h) => {
+      const me = h.members.find((m) => m.id === h.me);
+      if (!Number.isInteger(day) || day < 0 || day > 6 || !me) return { ok: false, error: { kind: 'invalid', message: 'Invalid claim' } };
+      const existing = firstClaim(h.claims.filter((c) => c.day === day));
+      if (existing && existing.memberId !== me.id) return { ok: true, value: { status: 'conflict', first: existing, household: h } };
+      if (!h.claims.some((c) => c.day === day && c.memberId === me.id))
+        household = { ...h, claims: [...h.claims, { day, memberId: me.id, name: me.name, at: new Date().toISOString() }] };
+      return { ok: true, value: { status: 'claimed', household } };
+    }),
+    requestSwap: (day, withMemberId, key) => withHouse(key, (h) => {
+      const peer = h.members.find((m) => m.id === withMemberId);
+      if (!Number.isInteger(day) || day < 0 || day > 6 || !peer || peer.id === h.me || ownerOf(h, day) !== h.me) return { ok: false, error: { kind: 'invalid', message: 'Invalid swap' } };
+      const swaps = h.swaps ?? [];
+      if (!swaps.some((s) => s.status === 'pending' && s.day === day && s.fromMemberId === h.me && s.toMemberId === peer.id))
+        household = { ...h, swaps: [...swaps, { id: `swap-${++sequence}`, day, fromMemberId: h.me, toMemberId: peer.id, status: 'pending' }] };
+      return { ok: true, value: household };
+    }),
+    respondSwap: (swapId, accept, key) => withHouse(key, (h) => {
+      const swaps = h.swaps ?? [], req = swaps.find((s) => s.id === swapId && s.status === 'pending' && s.toMemberId === h.me);
+      const to = req && h.members.find((m) => m.id === req.toMemberId);
+      if (!req || !to || (accept && ownerOf(h, req.day) !== req.fromMemberId)) return { ok: false, error: { kind: 'invalid', message: 'Invalid swap response' } };
+      household = { ...h, swaps: swaps.map((s) => (s.id === req.id ? { ...s, status: accept ? 'accepted' as const : 'declined' as const } : s)),
+        claims: accept ? [...h.claims.filter((c) => c.day !== req.day), { day: req.day, memberId: to.id, name: to.name, at: new Date().toISOString() }] : h.claims };
+      return { ok: true, value: household };
+    }),
     getLinkedServices: () => reply(() => (scenario === 'empty' ? [] : services.map((s) => ({ ...s })))),
     connectService: (id, key) => updateService(id, key, (s) => ({ ...s, status: 'connected', handle: s.handle ?? 'persia', note: undefined })),
     disconnectService: (id, key) => updateService(id, key, (s) => ({ id: s.id, name: s.name, status: 'disconnected' })),

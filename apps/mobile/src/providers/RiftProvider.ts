@@ -1,5 +1,5 @@
 import type {
-  AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, Duel, Echo, HouseChatLinkInput, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare, LinkedService,
+  AccountSession, ActiveRift, ApiResult, AppealReceipt, AuthRequest, AuthResult, ClaimResult, Duel, Echo, HouseChatLinkInput, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare, LinkedService,
   NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, ProblemReportReceipt, ProblemReportSubmission, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
   QuestBoard, RankTrial, Rift, SocialBoard, Verdict, Household,
 } from '../api/types.ts';
@@ -25,6 +25,9 @@ export interface RiftProvider {
   auditQueue(): Promise<ApiResult<AuditQueue>>;
   getHousehold(): Promise<ApiResult<Household | null>>;
   setChatOptIn(on: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  claimSlot(day: number, key: IdempotencyKey): Promise<ApiResult<ClaimResult>>;
+  requestSwap(day: number, withMemberId: string, key: IdempotencyKey): Promise<ApiResult<Household>>;
+  respondSwap(swapId: string, accept: boolean, key: IdempotencyKey): Promise<ApiResult<Household>>;
   getLinkedServices(): Promise<ApiResult<LinkedService[]>>;
   connectService(serviceId: string, key: IdempotencyKey): Promise<ApiResult<LinkedService>>;
   disconnectService(serviceId: string, key: IdempotencyKey): Promise<ApiResult<LinkedService>>;
