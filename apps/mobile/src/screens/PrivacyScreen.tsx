@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
 import type { ParamList } from '../navigation/linking.ts';
@@ -11,10 +12,11 @@ import {
   DELETE_CONFIRM_PHRASE, afterDelete, afterExport, canConfirmDelete, dataSummaryLines,
   deleteView, exportView, type DeleteState, type ExportState, type PrivacyActions, type PrivacySummary,
 } from '../privacy/data.ts';
+import { t } from '../i18n/index.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
-import { border, radius, space, touchTarget } from '../theme/tokens.ts';
+import { border, radius, space, touchTarget, typeStyle } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
@@ -25,7 +27,7 @@ type Props = { summary: PrivacySummary; actions: PrivacyActions; newKey?: () => 
 
 // S24: see what RIFT holds, export everything (one primary action), and delete with typed confirmation.
 export function PrivacyScreen({ summary, actions, newKey = defaultNewKey }: Props) {
-  const { color } = useTheme();
+  const { color, textScale } = useTheme();
   const [exp, setExp] = useState<ExportState>({ kind: 'idle' });
   const [del, setDel] = useState<DeleteState>({ kind: 'closed' });
   const exportKey = useRef<IdempotencyKey | null>(null);
@@ -46,10 +48,11 @@ export function PrivacyScreen({ summary, actions, newKey = defaultNewKey }: Prop
 
   const ev = exportView(exp);
   const dv = deleteView(del);
+  useAnnounce(ev.note);
+  useAnnounce(dv.note);
   const showInput = del.kind === 'confirming' || del.kind === 'failed';
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Privacy and data</Text>
       <View style={styles.section}>{dataSummaryLines(summary).map((line) => <Text key={line}>{line}</Text>)}</View>
       <View style={styles.section}>
         {ev.title ? <Text variant="label">{ev.title}</Text> : null}
@@ -63,12 +66,12 @@ export function PrivacyScreen({ summary, actions, newKey = defaultNewKey }: Prop
           <TextInput value={typed} onChangeText={(t) => setDel({ kind: 'confirming', typed: t })}
             placeholder={DELETE_CONFIRM_PHRASE} placeholderTextColor={color.textMuted} autoCapitalize="characters"
             accessibilityLabel={`Type ${DELETE_CONFIRM_PHRASE} to confirm account deletion`}
-            style={[styles.input, { color: color.text, borderColor: color.border, backgroundColor: color.surface }]} />
+            style={[styles.input, typeStyle('body', textScale), { color: color.text, borderColor: color.border, backgroundColor: color.surface }]} />
         ) : null}
         {del.kind === 'closed' && dv.action ? <Button label={dv.action} variant="secondary" onPress={() => setDel({ kind: 'confirming', typed: '' })} /> : null}
         {showInput && dv.action ? <Button label={dv.action} variant="secondary" disabled={!canConfirmDelete(typed)} onPress={runDelete} /> : null}
         {del.kind === 'deleting' && dv.action ? <Button label={dv.action} variant="secondary" disabled onPress={() => {}} /> : null}
-        {showInput ? <Button label="Cancel" variant="secondary" onPress={() => { deleteKey.current = null; setDel({ kind: 'closed' }); }} /> : null}
+        {showInput ? <Button label={t('common.cancel')} variant="secondary" onPress={() => { deleteKey.current = null; setDel({ kind: 'closed' }); }} /> : null}
       </View>
     </ScrollView>
   );
