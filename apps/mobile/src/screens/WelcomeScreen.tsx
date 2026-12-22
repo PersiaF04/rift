@@ -8,6 +8,7 @@ import type { Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import { parseScale, type ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
+import { LensScene } from '../onboarding/LensScene.tsx';
 import { OnboardingWindow } from '../onboarding/OnboardingWindow.tsx';
 import { RankLadder } from '../onboarding/RankLadder.tsx';
 import { useSfx } from '../sound/useSfx.ts';
@@ -71,7 +72,7 @@ function StepVisual({ n }: { n?: number }) {
     </>
   );
   if (n === 2) return <RankLadder current="E" />;
-  return null;
+  return <LensScene />;
 }
 
 // S1/S2: onboarding as one full-height System window per step, actions in thumb reach.
