@@ -20,16 +20,18 @@ export type SfxDeps = {
 export function createSfxController(deps: SfxDeps) {
   const players = new Map<SfxCue, SfxPlayer>();
   const listeners = new Set<() => void>();
-  let preloaded = false, muted = false, userActivated = false;
+  let preloading: Promise<void> | undefined;
+  let muted = false, userActivated = false;
   const emit = () => { for (const fn of listeners) fn(); };
 
   const loadCue = (cue: SfxCue) => {
     try { const p = deps.loadPlayer(cue); if (p) players.set(cue, p); } catch { /* missing asset must never crash */ }
   };
 
-  async function preload(): Promise<void> {
-    if (preloaded) return;
-    preloaded = true;
+  // Every caller shares one load, so awaiting it means the cues and the mute setting are in.
+  const preload = (): Promise<void> => (preloading ??= load());
+
+  async function load(): Promise<void> {
     try { await deps.configureAudio?.(); } catch { /* ignore */ }
     try {
       const saved = await deps.storage?.getItem(SFX_MUTE_KEY);
@@ -38,10 +40,11 @@ export function createSfxController(deps: SfxDeps) {
     for (const cue of SFX_CUES) loadCue(cue);
   }
 
-  function play(cue: SfxCue, opts?: { userGesture?: boolean }): boolean {
+  // `haptic: false` lets a caller that drives its own haptic pattern (signature moments) skip the tap haptic.
+  function play(cue: SfxCue, opts?: { userGesture?: boolean; haptic?: boolean }): boolean {
     if (opts?.userGesture) userActivated = true;
     if (!userActivated || muted) return false;
-    try { void deps.haptic?.(); } catch { /* haptics optional */ }
+    if (opts?.haptic !== false) { try { void deps.haptic?.(); } catch { /* haptics optional */ } }
     const p = players.get(cue);
     if (!p) return false;
     try { void p.seekTo?.(0); p.play(); return true; } catch { return false; }

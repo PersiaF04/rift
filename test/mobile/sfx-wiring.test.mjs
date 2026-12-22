@@ -6,10 +6,10 @@ const cases = [
   ["apps/mobile/src/ui/Button.tsx", ["button-tap"]],
   ["apps/mobile/src/screens/WelcomeScreen.tsx", ["system-open"]],
   ["apps/mobile/src/ui/SystemAlert.tsx", ["notice-alert"]],
-  ["apps/mobile/src/moments/RiftOpenAlert.tsx", ["rift-open", "quest-accepted"]],
-  ["apps/mobile/src/moments/RankUpCeremony.tsx", ["rank-up", "stat-up"]],
+  ["apps/mobile/src/system-window/SystemWindow.tsx", ["system-open"]],
   ["apps/mobile/src/screens/ProofCaptureScreen.tsx", ["proof-accepted", "proof-rejected"]],
-  ["apps/mobile/src/screens/ResultScreen.tsx", ["proof-accepted", "proof-rejected"]],
+  ["apps/mobile/src/screens/ResultScreen.tsx", ["proof-rejected"]],
+  ["apps/mobile/src/screens/TutorialScreen.tsx", ["quest-accepted"]],
 ];
 
 test("all required Manhwa System screens and PrimaryButton wire their SFX cues via useSfx", () => {

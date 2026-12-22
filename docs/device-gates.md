@@ -21,3 +21,25 @@ The `50 ms` frame latency and `0.20` battery thresholds are starting limits, not
 - **Non-AR phones** (`arSupported: false` or degraded frame/battery/heat): render the Rift opening as a centred 2D overlay (`x: 0.5, y: 0.45`) over the redacted camera preview and proceed to `RiftWindow`.
 - **Camera denied** (`cameraGranted: false`): skip AR tracking completely, render the 2D overlay from the quest catalogue, and proceed to `RiftWindow` with the same primary action.
 - **Reduced motion**: AR anchors keep their surface coordinates without continuous tracking motion (`followTracking: false`).
+
+## Where each gate is read
+
+`apps/mobile/src/lens/arRuntime.ts` builds the production tracker and reader. Camera permission comes from the camera permission port. The AR fields come from the `RiftAr` native module (`nativeAr.ts`), so a missing module never reads as "camera denied".
+
+| Build state | Tracker | `arSupported` | Mode |
+| --- | --- | --- | --- |
+| `RiftAr` bridge present | Native ARKit / ARCore | From bridge telemetry | AR if all gates pass |
+| Bridge absent, not replay | Finds nothing | `false` | 2D overlay (`AR is not supported on this phone`) |
+| Bridge absent, replay mode | Replay tracker | `true` | AR (fake plane, for demos only) |
+| Bridge throws | Finds nothing | `false` | 2D overlay, never an error screen |
+
+## Device matrix (expected mode)
+
+| Device | Expected mode |
+| --- | --- |
+| iPhone with ARKit, camera granted | AR |
+| ARCore-certified Android, camera granted | AR |
+| Android without ARCore | 2D overlay |
+| Any phone, camera denied | 2D overlay from the quest catalogue |
+
+The usability script (Lens ready, `Open a Rift here`, `RiftWindow`) is the same on all rows; `test/mobile/ar-runtime.test.mjs` runs it on five profiles. Not verified on a device: the `RiftAr` native module is not in the repo yet (#13), and the 50 ms frame and 20% battery limits stay provisional until then.
