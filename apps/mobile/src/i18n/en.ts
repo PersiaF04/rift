@@ -207,6 +207,11 @@ export const en = {
   'echo.open': 'Open an Echo',
   'route.QuestLibrary.title': 'Quest library', 'route.QuestLibrary.primary': 'Add quest',
   'route.QuestLibrary.loading': 'Loading quests', 'route.QuestLibrary.offlineBody': 'Showing the quest library saved on this phone.',
+  'route.QuestEditor.title': 'Write your own quest', 'route.QuestEditor.primary': 'Save quest',
+  'route.QuestEditor.loading': 'Saving quest', 'route.QuestEditor.offlineBody': 'Your quest saves when you are back online.',
+  'questEditor.titleLabel': 'Quest title', 'questEditor.title_required': 'Give your quest a title.',
+  'questEditor.title_too_long': 'Keep the title to 80 characters or fewer.', 'questEditor.proof_kind_not_allowed': 'Pick a proof that fits this quest.',
+  'questEditor.saveFailed': "Couldn't save that quest. Try again.", 'questEditor.writeOwn': 'Write your own',
   'questLibrary.addFailed': "Couldn't add that quest. Try again.",
 } as const satisfies Record<string, string | PluralForms>;
 
