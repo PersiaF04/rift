@@ -1,4 +1,5 @@
 import type { RouterVendor } from '../router/modelRouter.ts';
+import { createReplayRecallVendors } from '../recall/keeper.ts';
 import type { VendorConfig, VendorVerdict } from '../router/vendors.ts';
 
 export type ReplayRecording = Record<string, VendorVerdict>;
@@ -28,4 +29,11 @@ export function selectProofProviders(name: string | undefined, recordings: Repla
   const provider = name || 'replay';
   if (provider !== 'replay') throw new Error(`Unknown RIFT_PROVIDERS "${provider}"; available: replay`);
   return createReplayVendors(recordings);
+}
+
+/** Selects Recall vendors (questions, speech to text, judge) from RIFT_PROVIDERS; defaults to replay. */
+export function selectRecallProviders(name: string | undefined, recordings: Parameters<typeof createReplayRecallVendors>[0]) {
+  const provider = name || 'replay';
+  if (provider !== 'replay') throw new Error(`Unknown RIFT_PROVIDERS "${provider}"; available: replay`);
+  return createReplayRecallVendors(recordings);
 }

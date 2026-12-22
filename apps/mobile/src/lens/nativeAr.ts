@@ -20,9 +20,10 @@ const THERMAL_BY_NAME: Record<string, Thermal> = {
   critical: 'critical', emergency: 'critical', shutdown: 'critical',
 };
 const THERMAL_BY_CODE: readonly Thermal[] = ['nominal', 'fair', 'serious', 'critical'];
+// Fails closed for AR only; camera permission comes from the permission port, not the bridge.
 const FAIL_CLOSED_DEVICE: DeviceReading = {
   frameMs: Number.NaN, battery: Number.NaN, charging: false,
-  thermal: 'critical', arSupported: false, cameraGranted: false,
+  thermal: 'critical', arSupported: false,
 };
 
 export const surfaceAlignment = (_surface: Surface): PlaneAlignment => 'horizontal';

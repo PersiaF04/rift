@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { Rank } from '../api/types.ts';
-import { destination, type ParamList } from '../navigation/linking.ts';
+import { t } from '../i18n/index.ts';
+import { destination, opener, type ParamList } from '../navigation/linking.ts';
 import { onboardingStep } from '../navigation/onboarding.ts';
 import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -18,8 +19,9 @@ import type { Loaded } from './load.ts';
 import { useScreen } from './useScreen.ts';
 
 type Props = NativeStackScreenProps<ParamList, RouteName> & { children?: ReactNode };
+type ColorMap = Record<ColorRole, string>;
 
-function HomeContent({ items, color }: { items: NonNullable<Loaded['home']>; color: Record<ColorRole, string> }) {
+function HomeContent({ items, color }: { items: NonNullable<Loaded['home']>; color: ColorMap }) {
   return (
     <View style={styles.stack}>
       {items.map((item) => item.isTop ? (
@@ -36,24 +38,24 @@ function HomeContent({ items, color }: { items: NonNullable<Loaded['home']>; col
   );
 }
 
-function HouseholdContent({ h, color }: { h: NonNullable<Loaded['household']>; color: Record<ColorRole, string> }) {
+function HouseholdContent({ h, color }: { h: NonNullable<Loaded['household']>; color: ColorMap }) {
   return (
     <View style={styles.stack}>
       <View style={styles.section}>
-        <Text variant="caption" muted>HOUSEHOLD</Text>
+        <Text variant="caption" muted>{t('stub.household')}</Text>
         <View style={styles.row}><Text variant="title" style={styles.flex}>{h.name}</Text><Text variant="caption" muted style={styles.num}>{`${h.memberCount} members`}</Text></View>
       </View>
-      <View style={[styles.section, styles.divider, { borderTopColor: color.border }]}><Text variant="caption" muted>ROSTER</Text><Text variant="body">{h.roster}</Text></View>
+      <View style={[styles.section, styles.divider, { borderTopColor: color.border }]}><Text variant="caption" muted>{t('stub.roster')}</Text><Text variant="body">{h.roster}</Text></View>
       {h.conflict ? (
         <View accessible accessibilityRole="alert" style={[styles.accentBlock, { borderLeftColor: color.danger }]}>
-          <Text variant="caption" style={{ color: color.danger }}>ROTA CONFLICT</Text><Text variant="label">{h.conflict}</Text>
+          <Text variant="caption" style={{ color: color.danger }}>{t('stub.rotaConflict')}</Text><Text variant="label">{h.conflict}</Text>
         </View>
       ) : null}
     </View>
   );
 }
 
-function renderContent(name: RouteName, data: Loaded, color: Record<ColorRole, string>) {
+function renderContent(name: RouteName, data: Loaded, color: ColorMap) {
   if (name === 'Home' && data.home?.length) return <HomeContent items={data.home} color={color} />;
   if (name === 'Household' && data.household) return <HouseholdContent h={data.household} color={color} />;
   const { lines } = data;
@@ -87,8 +89,10 @@ export function StubScreen({ navigation, route: nav, children }: Props) {
   const screen = route(nav.name);
   const step = onboardingStep(nav.name, nav.params?.page);
   const next = destination(nav.name, nav.params);
-  const { state, retry } = useScreen(nav.name, nav.params?.state);
-  const pushNext = next ? () => navigation.push(next.name, next.params) : undefined;
+  const { state, retry } = useScreen(nav.name, nav.params?.state, nav.params);
+  const nextParams = state.kind === 'ready' && state.data.riftId
+    ? { ...next?.params, riftId: state.data.riftId } : next?.params;
+  const pushNext = next ? () => opener(navigation).push(next.name, nextParams) : undefined;
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       <View style={styles.stack}>

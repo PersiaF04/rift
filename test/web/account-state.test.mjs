@@ -46,3 +46,13 @@ test("two-tap cancel, typed DELETE confirmation and provider selection", () => {
   assert.ok(selectAccountProvider({}));
   assert.throws(() => selectAccountProvider({ RIFT_PROVIDERS: "bogus" }), /Unsupported/);
 });
+
+test("toFailureState maps rejections to offline or a retryable error", async () => {
+  const { toFailureState, describeAccountState, primaryActionFor } = await import("../../apps/web/src/account/state.ts");
+  assert.deepEqual(toFailureState(new Error("x"), false), { kind: "offline" });
+  assert.deepEqual(toFailureState(new Error("boom"), true), { kind: "error", retryable: true, message: "boom" });
+  assert.equal(toFailureState("nope", true).retryable, true);
+  const fatal = { kind: "error", retryable: false, message: "m" };
+  assert.equal(describeAccountState(fatal).action, "Back to sign in");
+  assert.equal(describeAccountState(fatal).action, primaryActionFor(fatal));
+});
