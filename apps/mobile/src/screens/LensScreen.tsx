@@ -60,7 +60,7 @@ export function LensScreen({ navigation, route: nav }: Props) {
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {view.kind !== 'ready' || !placement ? (
-        <SystemPanel kicker="S3 // THE LENS" title="The Lens">
+        <SystemPanel kicker="S3 // THE LENS">
           <StateView state={view.kind === 'ready' ? { kind: 'empty' } : view} copy={copyFor('Lens')} onAction={() => setAttempt((n) => n + 1)} />
         </SystemPanel>
       ) : (
