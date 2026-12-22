@@ -7,6 +7,7 @@ import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, Ledger, LedgerPanel } from '../api/types.ts';
 import { afterShare, biggestMomentIndex, initialRevealCount, ledgerScreenState, nextRevealCount, panelMotion, shareView, type ShareState } from '../ledger/reader.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -61,9 +62,9 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
   const sendUrl = async (url: string) => {
     try { await Share.share(sharePayload(url)); setShareHint(undefined); } catch (err) {
       if ((err as { name?: string })?.name === 'AbortError') return;
-      const clip = (globalThis as { navigator?: { clipboard?: { writeText?: (t: string) => Promise<void> } } }).navigator?.clipboard;
-      if (clip?.writeText) await clip.writeText(url).then(() => setShareHint('Link copied.'), () => setShareHint('Select the link above to copy.'));
-      else setShareHint('Select the link above to copy.');
+      const clip = (globalThis as { navigator?: { clipboard?: { writeText?(text: string): Promise<void> } } }).navigator?.clipboard;
+      if (clip?.writeText) await clip.writeText(url).then(() => setShareHint(t('ledger.copied')), () => setShareHint(t('ledger.selectLink')));
+      else setShareHint(t('ledger.selectLink'));
     }
   };
   const onShare = async () => {
@@ -115,7 +116,7 @@ function PanelCard({ panel, index, total, revealed, isBiggest, reducedMotion }: 
       {isBiggest ? <View style={[styles.impact, { borderColor: color.border }]}><Text variant="display">{panel.impact ?? panel.title.toUpperCase()}</Text></View> : null}
       <Text variant="title">{panel.title}</Text>
       <Text>{panel.narration}</Text>
-      {panel.redactedRef ? <Text variant="caption" muted>Redacted proof frame attached</Text> : null}
+      {panel.redactedRef ? <Text variant="caption" muted>{t('ledger.redacted')}</Text> : null}
     </Animated.View>
   );
 }

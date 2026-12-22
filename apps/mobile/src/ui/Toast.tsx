@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
+import { t } from '../i18n/index.ts';
 import { border, radius, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from './Button.tsx';
@@ -69,7 +70,7 @@ export function Toast({ visible, message, tone = 'info', actionLabel, onAction, 
       </View>
       <View style={styles.actions}>
         {actionLabel && onAction ? <Button variant="secondary" label={actionLabel} onPress={onAction} /> : null}
-        {onDismiss ? <Button variant="secondary" label="Dismiss" onPress={onDismiss} /> : null}
+        {onDismiss ? <Button variant="secondary" label={t('common.dismiss')} onPress={onDismiss} /> : null}
       </View>
     </Animated.View>
   );

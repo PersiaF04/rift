@@ -44,13 +44,13 @@ export function GalleryScreen() {
           <Button variant="secondary" label={t(scheme === 'dark' ? 'gallery.lightTheme' : 'gallery.darkTheme')} onPress={() => setScheme(scheme === 'dark' ? 'light' : 'dark')} />
           <Button variant="secondary" label={t(large ? 'gallery.defaultType' : 'gallery.largeType')} onPress={() => setLarge(!large)} />
         </View>
-        <Section title="Manhwa System primitives">
-          <SystemPanel kicker="system" title="Quest panel" accent>
+        <Section title={t('gallery.primitives')}>
+          <SystemPanel kicker={t('gallery.systemKicker')} title={t('gallery.questPanel')} accent>
             <View style={styles.row}>{ranks.map((r) => <RankMark key={r} rank={r} size="sm" />)}</View>
-            <StatRow name="Order" value={14} max={20} /><StatRow name="Focus" value={9} max={20} />
-            <PrimaryButton label="Accept Rift" onPress={none} /><GhostButton label="Later" onPress={none} />
+            <StatRow name={t('stat.order')} value={14} max={20} /><StatRow name={t('stat.focus')} value={9} max={20} />
+            <PrimaryButton label={t('gallery.acceptRift')} onPress={none} /><GhostButton label={t('gallery.later')} onPress={none} />
           </SystemPanel>
-          <SystemAlert kicker="RIFT OPENED" title="Clear the desk" body="Proof seals +40 XP." actionLabel="Accept" onAction={none} />
+          <SystemAlert kicker={t('moment.riftOpenedKicker')} title={t('tutorial.2.title')} body={t('gallery.alertBody')} actionLabel={t('route.RiftWindow.primary')} onAction={none} />
         </Section>
         <Section title={t('gallery.text')}>{(['display', 'title', 'body', 'label', 'caption'] as const).map((v) => <Text key={v} variant={v}>{v}</Text>)}</Section>
         <Section title={t('gallery.button')}>
@@ -66,31 +66,31 @@ export function GalleryScreen() {
           <StatBar name={t('stat.order')} value={12} max={20} /><StatBar name={t('stat.focus')} max={20} />
           <StatBar name={t('stat.vitality')} max={20} status="loading" /><StatBar name={t('stat.knowledge')} max={20} status="error" />
         </Section>
-        <Section title="List row">
-          <ListRow title="Clear the desk" subtitle="Due tonight" trailing={<RankBadge rank="C" />} trailingLabel="Rank C" onPress={none} />
-          <ListRow title="Kitchen sink" status="loading" />
-          <ListRow title="Hallway floor" status="error" onRetry={none} />
+        <Section title={t('gallery.listRow')}>
+          <ListRow title={t('tutorial.2.title')} subtitle="Due tonight" trailing={<RankBadge rank="C" />} trailingLabel="Rank C" onPress={none} />
+          <ListRow title={t('gallery.kitchenSink')} status="loading" />
+          <ListRow title={t('gallery.hallwayFloor')} status="error" onRetry={none} />
         </Section>
-        <Section title="Sheet (follows the OS reduced-motion setting)">
-          <Sheet visible modal={false} title="Rift details" kicker="Assigned" onClose={none}>
-            <Text>Proof stays on device until redacted.</Text>
+        <Section title={t('gallery.sheet')}>
+          <Sheet visible modal={false} title={t('gallery.riftDetails')} kicker={t('gallery.assigned')} onClose={none}>
+            <Text>{t('gallery.sheetBody')}</Text>
           </Sheet>
           <View style={styles.row}>
             {sheetStates.map((s, i) => (
               <Button key={s.kind} variant={sheetIdx === i ? 'primary' : 'secondary'} label={`Sheet ${s.kind}`} onPress={() => setSheetIdx(i)} />
             ))}
           </View>
-          <Sheet visible modal={false} title="Rift details" state={sheetStates[sheetIdx]} onStateAction={none} />
+          <Sheet visible modal={false} title={t('gallery.riftDetails')} state={sheetStates[sheetIdx]} onStateAction={none} />
         </Section>
-        <Section title="Toast (announced live region)">
+        <Section title={t('gallery.toast')}>
           <Toast visible message="Rift sealed. +25 XP." actionLabel="View" onAction={none} />
           <Toast visible tone="error" message="Upload paused. Waiting for signal." onDismiss={none} />
         </Section>
         <Section title={t('gallery.systemWindow')}>
           <SystemWindow visible modal={false} title={t('route.RiftWindow.title')} kicker={t('tutorial.1.kicker')}><Text>{t('gallery.specimenBody')}</Text></SystemWindow>
         </Section>
-        <Section title="Signature moments (follows the OS reduced-motion setting)">
-          <RiftOpening surface="desk" rank="E" title="Clear the desk" details={['Estimated 5 min · +40 XP']} actionLabel="Accept Rift" onAccept={none} />
+        <Section title={t('gallery.signatureMoments')}>
+          <RiftOpening surface="desk" rank="E" title={t('tutorial.2.title')} details={['Estimated 5 min · +40 XP']} actionLabel={t('gallery.acceptRift')} onAccept={none} />
           <ProofSeal status="approved" xpAwarded={40} announce={false} />
           <RankUpCeremony fromRank="E" toRank="D" before={{ discipline: 3, focus: 2, order: 4 }} after={{ discipline: 5, focus: 4, order: 7 }} onContinue={none} />
         </Section>

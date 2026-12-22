@@ -11,6 +11,7 @@ import {
   DELETE_CONFIRM_PHRASE, afterDelete, afterExport, canConfirmDelete, dataSummaryLines,
   deleteView, exportView, type DeleteState, type ExportState, type PrivacyActions, type PrivacySummary,
 } from '../privacy/data.ts';
+import { t } from '../i18n/index.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
@@ -67,7 +68,7 @@ export function PrivacyScreen({ summary, actions, newKey = defaultNewKey }: Prop
         {del.kind === 'closed' && dv.action ? <Button label={dv.action} variant="secondary" onPress={() => setDel({ kind: 'confirming', typed: '' })} /> : null}
         {showInput && dv.action ? <Button label={dv.action} variant="secondary" disabled={!canConfirmDelete(typed)} onPress={runDelete} /> : null}
         {del.kind === 'deleting' && dv.action ? <Button label={dv.action} variant="secondary" disabled onPress={() => {}} /> : null}
-        {showInput ? <Button label="Cancel" variant="secondary" onPress={() => { deleteKey.current = null; setDel({ kind: 'closed' }); }} /> : null}
+        {showInput ? <Button label={t('common.cancel')} variant="secondary" onPress={() => { deleteKey.current = null; setDel({ kind: 'closed' }); }} /> : null}
       </View>
     </ScrollView>
   );

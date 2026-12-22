@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { EnergyPattern, IdempotencyKey, Rank } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { detectTimezone, energyPatterns, showsProfileForm, validateHandle, validateTimezone, type FieldCheck } from '../profile/profile.ts';
@@ -59,13 +60,13 @@ export function ProfileSetupScreen({ navigation, route: nav }: NativeStackScreen
           {state.kind === 'empty' && copyFor(nav.name).empty?.body ? <Text muted>{copyFor(nav.name).empty?.body}</Text> : null}
           <View style={styles.row}>
             <RankAvatar rank={rank} />
-            <Text variant="caption" muted style={styles.flex}>Avatar is generated from your rank. No photo needed.</Text>
+            <Text variant="caption" muted style={styles.flex}>{t('profile.avatarNote')}</Text>
           </View>
-          <Field label="Handle" value={handle} placeholder="your-handle" check={handleCheck} onChange={edit(setHandle)} />
-          <Field label="Timezone" value={timezone} placeholder="Europe/London" check={tzCheck} onChange={edit(setTimezone)} />
+          <Field label={t('profile.handle')} value={handle} placeholder={t('profile.handlePlaceholder')} check={handleCheck} onChange={edit(setHandle)} />
+          <Field label={t('profile.timezone')} value={timezone} placeholder={t('profile.timezonePlaceholder')} check={tzCheck} onChange={edit(setTimezone)} />
           <View style={styles.field}>
-            <Text variant="label">Energy pattern</Text>
-            <Text variant="caption" muted>Tunes when the Keeper suggests Rifts.</Text>
+            <Text variant="label">{t('profile.energy')}</Text>
+            <Text variant="caption" muted>{t('profile.energyNote')}</Text>
             {energyPatterns.map((p) => {
               const picked = energy === p.id;
               return (

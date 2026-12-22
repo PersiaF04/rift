@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { StateCopy, ScreenState } from '../states/screenState.ts';
 import { StateView } from '../states/StateView.tsx';
 import { space } from '../theme/tokens.ts';
@@ -68,11 +69,11 @@ export function SubscriptionScreen({ layer }: { layer: SubscriptionLayer }) {
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">Subscription</Text>
+      <Text variant="title">{t('subscription.title')}</Text>
       <Text>{entitlementSummary(entitlement)}</Text>
       {notice ? <Text variant="caption" muted accessibilityLiveRegion="polite">{notice}</Text> : null}
       {!canCancel(entitlement) && plan ? <Button label={`Subscribe (${plan.priceLabel})`} onPress={buy} /> : null}
-      <Button label="Restore purchases" variant="secondary" onPress={restore} />
+      <Button label={t('subscription.restore')} variant="secondary" onPress={restore} />
       {canCancel(entitlement) || cancelStep.kind !== 'idle' ? (
         <View style={styles.box}>
           {cv.title ? <Text variant="label">{cv.title}</Text> : null}
