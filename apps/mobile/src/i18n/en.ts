@@ -151,6 +151,8 @@ export const en = {
   'gallery.listRow': 'List row', 'gallery.kitchenSink': 'Kitchen sink', 'gallery.hallwayFloor': 'Hallway floor',
   'gallery.sheet': 'Sheet (follows the OS reduced-motion setting)', 'gallery.riftDetails': 'Rift details', 'gallery.assigned': 'Assigned',
   'gallery.sheetBody': 'Proof stays on device until redacted.', 'gallery.toast': 'Toast (announced live region)',
+  'spotCheck.heading': 'Housemate proofs', 'spotCheck.back': 'Back to house',
+  'stub.household': 'HOUSEHOLD', 'stub.roster': 'ROSTER', 'stub.rotaConflict': 'ROTA CONFLICT',
   'gallery.signatureMoments': 'Signature moments (follows the OS reduced-motion setting)',
   'invite.heading': 'Share or enter a code', 'invite.expired': 'This invite has expired.', 'invite.createNew': 'Create new invite',
   'invite.enterHint': 'Enter an invite code or link from a housemate to join.', 'invite.inputLabel': 'Invite code or link', 'invite.join': 'Join house',
