@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import type { Echo } from '../api/types.ts';
 import { echoCard, echoDetail, gallerySummary } from '../echoes/gallery.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, route } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -68,7 +69,7 @@ export function EchoGalleryScreen({ route: nav }: NativeStackScreenProps<ParamLi
               </Pressable>
             );
           })}
-          {selected ? <Button label="Open an Echo" onPress={() => setOpenedId(selected.id)} /> : null}
+          {selected ? <Button label={t('echo.open')} onPress={() => setOpenedId(selected.id)} /> : null}
           {open ? (
             <View style={[styles.detail, { backgroundColor: color.surface, borderColor: color.border }]} accessibilityLiveRegion="polite">
               <Text variant="caption" muted>{open.status}</Text>
