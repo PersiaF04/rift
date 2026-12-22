@@ -46,6 +46,10 @@ elements:
     kind: external
     name: Sign-in and device integrity
     description: Passkeys, Sign in with Apple and Google, and App Attest / Play Integrity for proof captures.
+  - id: chat-providers
+    kind: external
+    name: House group chats
+    description: Telegram Bot API and WhatsApp Cloud API; opt-in per household, test chats only until launch, text-only (never proof images).
 
   # Containers
   - id: mobile
@@ -66,6 +70,12 @@ elements:
     name: Game rules package
     technology: TypeScript (pure, no I/O)
     description: XP, ranks, proof scoring and fair rotation; shared by the app (previews) and the server (the authority).
+  - id: limits
+    kind: component
+    parent: api
+    name: AI limits
+    technology: TypeScript
+    description: Per-player and per-device token buckets, monthly AI cost ceiling, and media shedding.
   - id: api
     kind: container
     parent: rift
@@ -90,6 +100,12 @@ elements:
     name: Media workers
     technology: ffmpeg, TypeScript
     description: Weekly Ledger webtoons and highlight reels; first work to shed under load.
+  - id: notifier
+    kind: container
+    parent: rift
+    name: Notifier worker
+    technology: TypeScript, outbox consumer
+    description: Push inbox (APNs/FCM) and opt-in house-chat Keeper posts (rota, turns, results; text-only, deduped by outbox pos).
   - id: db
     kind: database
     parent: rift
@@ -119,17 +135,22 @@ relationships:
   - { from: mobile, to: identity, verb: signs in and attests each proof capture, technology: "passkeys, App Attest, Play Integrity" }
   - { from: web, to: api, verb: reads the Domain and Ledger, technology: HTTPS JSON }
   - { from: api, to: db, verb: reads and writes state and the outbox, technology: SQL }
+  - { from: limits, to: db, verb: reserves and settles AI cost, technology: SQL }
   - { from: api, to: rules, verb: decides rewards with, technology: TypeScript import }
   - { from: mobile, to: rules, verb: previews rewards with, technology: TypeScript import }
   - { from: api, to: cache, verb: checks rate limits and reads leaderboards, technology: RESP }
+  - { from: limits, to: cache, verb: consumes token buckets, technology: RESP }
   - { from: api, to: payments, verb: starts checkouts and verifies purchases, technology: HTTPS }
   - { from: payments, to: api, verb: sends subscription webhooks, technology: HTTPS, async: true }
   - { from: api, to: realtime-ai, verb: issues short-lived session tokens for, technology: HTTPS }
   - { from: api, to: proof-workers, verb: enqueues proof jobs after commit, technology: Postgres queue, async: true }
   - { from: proof-workers, to: vision-ai, verb: judges redacted frames on doubt or appeal, technology: HTTPS }
-  - { from: proof-workers, to: db, verb: records verdicts idempotently, technology: SQL }
+  - { from: proof-workers, to: db, verb: records verdicts and settles AI cost, technology: SQL }
   - { from: db, to: cache, verb: feeds leaderboards from the outbox relay, technology: outbox relay, async: true }
   - { from: db, to: realtime, verb: streams committed events to, technology: outbox relay, async: true }
+  - { from: db, to: notifier, verb: streams rota and verdict events to, technology: outbox relay, async: true }
+  - { from: notifier, to: db, verb: reads chat links and records delivery dedupe in, technology: SQL }
+  - { from: notifier, to: chat-providers, verb: "posts text-only rota, turns and results to opted-in test chats via", technology: HTTPS }
   - { from: api, to: media-workers, verb: enqueues Ledger and reel jobs, technology: Postgres queue, async: true }
   - { from: media-workers, to: voice-ai, verb: generates narration and portraits, technology: HTTPS }
   - { from: media-workers, to: media-store, verb: writes kept media, technology: HTTPS }

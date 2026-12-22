@@ -1,0 +1,82 @@
+import { randomUUID } from 'node:crypto';
+import { checkAttestation, type AttestationMode, type AttestationVerifier } from './attestation.ts';
+import type { NonceDeps } from './nonce.ts';
+import { consumeNonce } from './nonce.ts';
+import type { RateLimiter } from './rate-limit.ts';
+import type { JudgeJob, ProofReceipt, ProofRecord, ProofSubmission } from './types.ts';
+
+export type SubmitError =
+  | { kind: 'rate_limited'; retryAfterSeconds: number }
+  | { kind: 'nonce_invalid' }
+  | { kind: 'attestation_failed'; reason: string }
+  | { kind: 'duplicate_frame' };
+
+export type SubmitResult = { ok: true; receipt: ProofReceipt } | { ok: false; error: SubmitError };
+export type OutboxRow = { topic: string; payload: Record<string, unknown>; createdAt: number };
+type CommitResult = { ok: true; proof: ProofRecord } | { ok: false; reason: 'nonce_invalid' | 'duplicate_frame' };
+
+/** The record's frame hashes; a store rejects the commit if any already backs another proof. */
+export const frameHashes = (r: Pick<ProofRecord, 'beforeSha256' | 'afterSha256'>): string[] =>
+  [r.beforeSha256, r.afterSha256].filter((h): h is string => typeof h === 'string');
+
+/** Port: atomic SERIALIZABLE intake commit (frame-hash check + nonce consume + proof insert + job + outbox). */
+export interface ProofIntakeStore {
+  findByKey(playerId: string, idempotencyKey: string): Promise<ProofRecord | null>;
+  commitSubmission(record: ProofRecord, job: JudgeJob, consume: () => Promise<boolean>): Promise<CommitResult>;
+}
+
+export function createMemoryIntakeStore() {
+  const proofs = new Map<string, ProofRecord>(), byKey = new Map<string, string>(), frames = new Map<string, string>();
+  const jobs: JudgeJob[] = [], outbox: OutboxRow[] = [];
+  let lock = Promise.resolve();
+  const keyOf = (p: string, k: string) => `${p}\0${k}`;
+
+  const store: ProofIntakeStore = {
+    async findByKey(p, k) { const id = byKey.get(keyOf(p, k)); return id ? proofs.get(id) ?? null : null; },
+    commitSubmission(record, job, consume) {
+      const run = async (): Promise<CommitResult> => {
+        const hit = byKey.get(keyOf(record.playerId, record.idempotencyKey));
+        if (hit) return { ok: true, proof: proofs.get(hit)! };
+        if (frameHashes(record).some((h) => frames.has(h))) return { ok: false, reason: 'duplicate_frame' };
+        if (!(await consume())) return { ok: false, reason: 'nonce_invalid' };
+        proofs.set(record.id, { ...record });
+        for (const h of frameHashes(record)) frames.set(h, record.id);
+        byKey.set(keyOf(record.playerId, record.idempotencyKey), record.id);
+        jobs.push({ ...job });
+        outbox.push({ topic: 'proof.submitted', payload: { proofId: record.id, jobId: job.id }, createdAt: record.createdAt });
+        return { ok: true, proof: record };
+      };
+      const next = lock.then(run, run);
+      lock = next.then(() => undefined, () => undefined);
+      return next;
+    },
+  };
+  return { store, proofs, jobs, outbox };
+}
+
+export type SubmitDeps = {
+  intake: ProofIntakeStore; nonces: NonceDeps; verifier: AttestationVerifier;
+  /** Defaults to `production`, which rejects placeholder attestations and unbound payloads. */
+  attestationMode?: AttestationMode; rateLimiter: RateLimiter; now: () => number; newId?: () => string;
+};
+
+export async function submitProof(
+  deps: SubmitDeps, playerId: string, idempotencyKey: string, req: ProofSubmission,
+): Promise<SubmitResult> {
+  const rl = deps.rateLimiter.allow(playerId);
+  if (!rl.ok) return { ok: false, error: { kind: 'rate_limited', retryAfterSeconds: rl.retryAfterSeconds } };
+  const existing = await deps.intake.findByKey(playerId, idempotencyKey);
+  if (existing) return { ok: true, receipt: { proofId: existing.id, status: 'pending_verification' } };
+  const binding = { nonce: req.nonce, riftId: req.riftId, beforeSha256: req.beforeSha256, afterSha256: req.afterSha256 };
+  if (req.beforeSha256 !== undefined && req.beforeSha256 === req.afterSha256) return { ok: false, error: { kind: 'duplicate_frame' } };
+  const att = await checkAttestation({ verifier: deps.verifier, mode: deps.attestationMode ?? 'production' }, req.attestation, binding);
+  if (!att.ok) return { ok: false, error: { kind: 'attestation_failed', reason: att.reason } };
+
+  const id = (deps.newId ?? randomUUID)(), createdAt = deps.now();
+  const { nonce, attestation: _, ...fields } = req;
+  const record: ProofRecord = { ...fields, id, playerId, idempotencyKey, status: 'pending_verification', createdAt };
+  const job: JudgeJob = { id: (deps.newId ?? randomUUID)(), proofId: id, skipOnDevice: false, createdAt };
+  const res = await deps.intake.commitSubmission(record, job, () => consumeNonce(deps.nonces, playerId, req.riftId, nonce));
+  if (!res.ok) return { ok: false, error: { kind: res.reason } };
+  return { ok: true, receipt: { proofId: res.proof.id, status: 'pending_verification' } };
+}

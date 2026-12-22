@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { destination, linking, pathFor } from "../../apps/mobile/src/navigation/linking.ts";
+import { destination, linking, opener, parseScale, pathFor, resolveLinkPath } from "../../apps/mobile/src/navigation/linking.ts";
 import { routes } from "../../apps/mobile/src/navigation/routes.ts";
 
 test("every screen has a unique kebab-case deep link", () => {
@@ -29,12 +29,39 @@ test("the first playable loop runs from Lens to Home and back to a Rift", () => 
   assert.equal(at, "RiftWindow");
 });
 
-test("Rank Trial has no destination until its issue lands", () => {
-  assert.equal(destination("Status", undefined), undefined);
+test("Status links into Rank Trial (S11 → S12)", () => {
+  assert.deepEqual(destination("Status", undefined), { name: "RankTrial", params: undefined });
 });
 
 test("a /welcome?page=2 link parses page as a number so onboarding resumes there", () => {
   const page = linking.config.screens.Welcome.parse.page("2");
   assert.equal(page, 2);
   assert.deepEqual(destination("Welcome", { page }), { name: "CameraPriming", params: undefined });
+});
+
+test("resolveLinkPath routes shorthand notification paths to their exact screens", () => {
+  assert.deepEqual(resolveLinkPath("/rift/rift-desk"), { routes: [{ name: "RiftWindow", params: { riftId: "rift-desk" } }] });
+  assert.deepEqual(resolveLinkPath("/rift/rift-desk?state=offline"), { routes: [{ name: "RiftWindow", params: { riftId: "rift-desk", state: "offline" } }] });
+  assert.deepEqual(resolveLinkPath("/proof/proof-replay"), { routes: [{ name: "Result", params: { proofId: "proof-replay" } }] });
+  assert.deepEqual(resolveLinkPath("/ledger/2026-W49"), { routes: [{ name: "Ledger", params: { ledgerId: "2026-W49" } }] });
+  assert.equal(resolveLinkPath("/welcome?page=2"), undefined);
+});
+
+test("parseScale clamps Dynamic Type preview scale to 1..3 and rejects bad input", () => {
+  assert.equal(parseScale("2.5"), 2.5);
+  assert.equal(parseScale("5"), 3);
+  assert.equal(parseScale("0.5"), 1);
+  assert.equal(parseScale("0"), undefined);
+  assert.equal(parseScale("bad"), undefined);
+  assert.equal(parseScale(undefined), undefined);
+});
+
+test("opener opens every route by name on the same navigation object", () => {
+  const opened = [];
+  const nav = { push: (name, params) => opened.push([name, params]), replace: (name) => opened.push([name]) };
+  for (const r of routes) opener(nav).push(r.name, { page: 1 });
+  opener(nav).replace("Home");
+  assert.equal(opener(nav), nav);
+  assert.deepEqual(opened.map(([n]) => n), [...routes.map((r) => r.name), "Home"]);
+  assert.deepEqual(opened[0][1], { page: 1 });
 });

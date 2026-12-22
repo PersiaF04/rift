@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { freshDb, skip } from './helper.mjs';
 import {
-  createHousehold, createInvite, joinHousehold, generateWeek, proposeSwap, acceptSwap, recordConfirmation,
+  createHousehold, createHouseholdInvite as createInvite, joinHousehold, generateWeek, proposeSwap, acceptSwap, recordConfirmation,
 } from '../../services/api/src/modules/households/index.ts';
 
 const T0 = Date.UTC(2026, 0, 5);
@@ -15,7 +15,7 @@ async function house(t, n) {
   const ps = [];
   for (let i = 0; i < n; i++) {
     const id = randomUUID();
-    await t.db.query('INSERT INTO players (id, handle) VALUES ($1,$2)', [id, `p${i}-${id}`]);
+    await t.db.query("INSERT INTO players (id, status, created_at) VALUES ($1, 'anonymous', now())", [id]);
     ps.push(id);
   }
   const { response: { householdId } } = await createHousehold(d, { playerId: ps[0], name: 'Flat', key: k() });

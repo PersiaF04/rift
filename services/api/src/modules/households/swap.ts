@@ -27,6 +27,14 @@ export async function proposeSwap(d: Deps, a: Actor & { mine: string; theirs: st
 
 type SwapRow = { slot_a: string; slot_b: string; proposer_id: string; status: string; expires_at: Date };
 
+function checkSwapSlots(sw: SwapRow, rows: Slot[], playerId: string): 'ok' | 'forbidden' | 'stale' {
+  const mine = rows.find((r) => r.id === sw.slot_a);
+  const theirs = rows.find((r) => r.id === sw.slot_b);
+  if (!mine || !theirs || playerId === sw.proposer_id) return 'forbidden';
+  if (mine.owner_id !== sw.proposer_id || mine.status !== 'assigned' || theirs.status !== 'assigned') return 'stale';
+  return theirs.owner_id === playerId ? 'ok' : 'forbidden';
+}
+
 /**
  * Isolation: READ COMMITTED. Locks the swap row, then both slot rows in ascending id order (ORDER BY s.id),
  * so opposing swaps over the same pair cannot deadlock. Owners are re-checked under the lock.
@@ -46,21 +54,18 @@ export async function acceptSwap(d: Deps, a: Actor & { swapId: string; accept: b
       await tx.query("UPDATE swaps SET status='expired' WHERE id=$1", [a.swapId]);
       return { ok: false, reason: 'expired' } as const;
     }
-    const rows = (await tx.query<Slot>(SLOTS, [[sw.slot_a, sw.slot_b]])).rows;
-    const mine = rows.find((r) => r.id === sw.slot_a);
-    const theirs = rows.find((r) => r.id === sw.slot_b);
-    if (!mine || !theirs || a.playerId === sw.proposer_id) return { ok: false, reason: 'forbidden' } as const;
-    if (mine.owner_id !== sw.proposer_id || mine.status !== 'assigned' || theirs.status !== 'assigned') {
+    const check = checkSwapSlots(sw, (await tx.query<Slot>(SLOTS, [[sw.slot_a, sw.slot_b]])).rows, a.playerId);
+    if (check === 'stale') {
       await tx.query("UPDATE swaps SET status='expired' WHERE id=$1", [a.swapId]);
       return { ok: false, reason: 'stale' } as const;
     }
-    if (theirs.owner_id !== a.playerId) return { ok: false, reason: 'forbidden' } as const;
+    if (check === 'forbidden') return { ok: false, reason: 'forbidden' } as const;
     if (!a.accept) {
       await tx.query("UPDATE swaps SET status='declined' WHERE id=$1", [a.swapId]);
       return { ok: true, swapId: a.swapId } as const;
     }
-    await tx.query('UPDATE rota_slots SET owner_id = CASE id WHEN $1::uuid THEN $4::uuid ELSE $3::uuid END WHERE id IN ($1::uuid, $2::uuid)', [sw.slot_a, sw.slot_b, sw.proposer_id, a.playerId]);
-    await tx.query('UPDATE claims SET player_id = CASE slot_id WHEN $1::uuid THEN $4::uuid ELSE $3::uuid END WHERE released_at IS NULL AND slot_id IN ($1::uuid, $2::uuid)', [sw.slot_a, sw.slot_b, sw.proposer_id, a.playerId]);
+    await tx.query('UPDATE rota_slots SET owner_id = CASE id WHEN $1::uuid THEN $4::text ELSE $3::text END WHERE id IN ($1::uuid, $2::uuid)', [sw.slot_a, sw.slot_b, sw.proposer_id, a.playerId]);
+    await tx.query('UPDATE claims SET player_id = CASE slot_id WHEN $1::uuid THEN $4::text ELSE $3::text END WHERE released_at IS NULL AND slot_id IN ($1::uuid, $2::uuid)', [sw.slot_a, sw.slot_b, sw.proposer_id, a.playerId]);
     await tx.query("UPDATE swaps SET status='accepted' WHERE id=$1", [a.swapId]);
     return { ok: true, swapId: a.swapId } as const;
   });

@@ -1,14 +1,15 @@
-import { onboarding } from '../navigation/onboarding.ts';
+import { t } from '../i18n/index.ts';
+import { onboarding, onboardingIndex } from '../navigation/onboarding.ts';
 import type { RouteName } from '../navigation/routes.ts';
 
-export type Target = { name: RouteName; params: { page?: number } | undefined };
+export type Target = { name: 'Welcome' | 'CameraPriming' | 'Tutorial' | 'Home'; params: { page?: number } | undefined };
 
 // Skip, from any welcome step, lands straight in the tutorial Rift (E1.R1); so does finishing.
 export const skipTarget: Target = { name: 'Tutorial', params: undefined };
 export const tutorialComplete: Target = { name: 'Home', params: undefined };
 
 export function welcomeNext(route: RouteName, page?: number): Target | undefined {
-  const index = onboarding.findIndex((s) => s.route === route && s.page === page);
+  const index = onboardingIndex(route, page);
   if (index < 0) return undefined;
   const next = onboarding[index + 1];
   return next ? { name: next.route, params: next.page ? { page: next.page } : undefined } : skipTarget;
@@ -19,10 +20,10 @@ export const tutorialRiftId = 'rift-desk';
 export type TutorialStep = { kicker: string; title: string; body: string; action: string };
 
 export const tutorial: readonly TutorialStep[] = [
-  { kicker: 'You have been assigned', title: 'A Rift has opened on your desk', body: 'Clear the desk. It takes about two minutes.', action: 'Accept' },
-  { kicker: 'Rift in progress', title: 'Clear the desk', body: 'Put things away, bin the rubbish, wipe the surface. Tap when it is clear.', action: 'It is clear' },
-  { kicker: 'Proof', title: 'Seal your proof', body: 'Real Rifts take a before and after with the Lens. This one runs on trust.', action: 'Seal proof' },
-  { kicker: 'Rift cleared', title: 'That is the loop', body: 'Open, clear, prove. XP lands once the server checks a proof.', action: 'Open the quest board' },
+  { kicker: t('tutorial.1.kicker'), title: t('tutorial.1.title'), body: t('tutorial.1.body'), action: t('tutorial.1.action') },
+  { kicker: t('tutorial.2.kicker'), title: t('tutorial.2.title'), body: t('tutorial.2.body'), action: t('tutorial.2.action') },
+  { kicker: t('tutorial.3.kicker'), title: t('tutorial.3.title'), body: t('tutorial.3.body'), action: t('tutorial.3.action') },
+  { kicker: t('tutorial.4.kicker'), title: t('tutorial.4.title'), body: t('tutorial.4.body'), action: t('tutorial.4.action') },
 ];
 
 export const nextTutorialStep = (index: number): number | undefined =>
