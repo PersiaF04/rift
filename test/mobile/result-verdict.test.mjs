@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, verdictLines, verdictView } from "../../apps/mobile/src/result/verdict.ts";
+import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, resultTitle, verdictLines, verdictView } from "../../apps/mobile/src/result/verdict.ts";
 import { proofSealSpec } from "../../apps/mobile/src/moments/specs.ts";
 import { sealMotion, triggerSealFeedback } from "../../apps/mobile/src/result/seal.ts";
 import { appealStatusLine, inboxLines, topAppealProofId } from "../../apps/mobile/src/result/inbox.ts";
@@ -103,4 +103,10 @@ test("ResultScreen uses an in-world kicker and elevates Appeal to primary when a
   assert.match(result, /kicker=\{t\('result\.kicker'\)\}/);
   assert.doesNotMatch(result, /\/\/ SYSTEM/);
   assert.match(result, /appealPrimary\s*\?\s*<GhostButton/);
+});
+
+test("the S8 title follows the verdict", () => {
+  assert.equal(resultTitle({ proofId: "p", status: "approved", xpAwarded: 5 }), "Proof sealed");
+  assert.equal(resultTitle(rejected), "Not approved");
+  assert.equal(resultTitle({ proofId: "p", status: "pending_verification" }), "Pending verification");
 });

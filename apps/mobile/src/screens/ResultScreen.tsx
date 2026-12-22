@@ -14,7 +14,7 @@ import { provider } from '../providers/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
 import { ProofSeal } from '../moments/ProofSeal.tsx';
 import {
-  afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, verdictView, type Appeal, type AppealView,
+  afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, resultTitle, verdictView, type Appeal, type AppealView,
 } from '../result/verdict.ts';
 import type { ScreenState } from '../states/screenState.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -99,6 +99,9 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
     if (state.data.status === 'rejected') play('proof-rejected');
   }, [state, play]);
 
+  const title = state.kind === 'ready' ? resultTitle(state.data) : screen.title;
+  useEffect(() => { navigation.setOptions({ title }); }, [navigation, title]);
+
   const sendAppeal = async () => {
     key.current ??= newKey(); // made on the first tap; every retry of this appeal reuses it
     setAppeal({ kind: 'sending' });
@@ -111,7 +114,7 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
   const onContinue = () => state.kind === 'ready' && opener(navigation).push(nextAfterVerdict(state.data));
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <SystemPanel kicker={t('result.kicker')} accent={state.kind === 'ready'}>
+      <SystemPanel kicker={t('result.kicker')} title={state.kind === 'ready' ? title : undefined} accent={state.kind === 'ready'}>
         {state.kind === 'ready'
           ? <VerdictBody data={state.data} view={view} color={color} onAppeal={sendAppeal}
               onClaim={claimFor(state.data, account, () => navigation.push('AccountClaim'))}
