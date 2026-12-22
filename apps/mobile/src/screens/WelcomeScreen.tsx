@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Rank } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import { parseScale, type ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { useSfx } from '../sound/useSfx.ts';
@@ -29,7 +30,7 @@ function StepHeader({ step, n, m }: { step?: string; n?: number; m?: number }) {
   return (
     <View style={styles.stepGroup}>
       <View style={styles.stepRow}>
-        <Text variant="caption" style={{ color: color.action }}>RIFT SYSTEM</Text>
+        <Text variant="caption" style={{ color: color.action }}>{t('welcome.system')}</Text>
         <Text variant="caption" muted accessibilityLabel={step}>{step}</Text>
       </View>
       <View accessible accessibilityRole="progressbar" accessibilityLabel={step}
@@ -73,8 +74,8 @@ function WelcomeRankHero({ rank }: { rank: Rank }) {
     <Animated.View style={[styles.heroBand, { opacity, transform: [{ translateY }, { scale }] }]}>
       <RankMark rank={rank} size="hero" glowing />
       <View style={styles.heroMeta}>
-        <Text variant="caption" style={{ color: color.action }}>[ STARTING RANK ]</Text>
-        <Text variant="label" muted>Rank E. Clear Rifts to climb.</Text>
+        <Text variant="caption" style={{ color: color.action }}>{t('welcome.startingRank')}</Text>
+        <Text variant="label" muted>{t('welcome.rankHint')}</Text>
       </View>
     </Animated.View>
   );
@@ -82,7 +83,7 @@ function WelcomeRankHero({ rank }: { rank: Rank }) {
 
 function WelcomePanel({ kicker, n, title, body }: { kicker: string; n?: number; title: string; body?: string }) {
   return (
-    <SystemPanel kicker={kicker} title="You have been assigned" accent>
+    <SystemPanel kicker={kicker} title={t('tutorial.1.kicker')} accent>
       {n === 1 ? (
         <Text variant="display">{title}</Text>
       ) : (
@@ -94,8 +95,8 @@ function WelcomePanel({ kicker, n, title, body }: { kicker: string; n?: number; 
       {body ? <Text muted>{body}</Text> : null}
       {n === 1 ? (
         <View style={styles.stats}>
-          <StatRow name="Order" value={4} max={10} />
-          <StatRow name="Focus" value={2} max={10} />
+          <StatRow name={t('stat.order')} value={4} max={10} />
+          <StatRow name={t('stat.focus')} value={2} max={10} />
         </View>
       ) : n === 2 ? (
         <View style={styles.rankRow}>{ranks.map((r) => <RankMark key={r} rank={r} size="sm" />)}</View>
@@ -126,7 +127,7 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
           {state.kind === 'ready' ? (
             <WelcomePanel kicker={kickerFor(nav.name, n)} n={n} title={title} body={body} />
           ) : (
-            <SystemPanel kicker="SYSTEM // STATUS">
+            <SystemPanel kicker={t('moment.systemStatus')}>
               <StateView state={state} copy={copyFor(nav.name)} onAction={retry} />
             </SystemPanel>
           )}
@@ -140,7 +141,7 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
               <GhostButton label={secondary} onPress={skip} />
             </>
           ) : state.kind === 'offline' ? (
-            <PrimaryButton label="Play the tutorial Rift" onPress={skip} />
+            <PrimaryButton label={t('welcome.offlinePlay')} onPress={skip} />
           ) : null}
         </View>
       </ScrollView>

@@ -2,6 +2,7 @@ import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -32,7 +33,7 @@ const browserSpeechIn = (): SpeechInPort => {
   const finish = (r: ListenResult) => { const fn = done; done = undefined; active = undefined; fn?.(r); };
   const mapErr = (e?: string): ListenError => (e === 'not-allowed' || e === 'service-not-allowed' ? 'denied' : e === 'network' ? 'offline' : 'timeout');
   return {
-    listen: () => new Promise<ListenResult>((resolve) => {
+    listen: (): Promise<ListenResult> => new Promise((resolve) => {
       const rec = new Ctor(); rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
       active = rec; done = resolve;
       rec.onresult = (e) => finish({ ok: true, transcript: e.results[0]?.[0]?.transcript ?? '' });
@@ -51,7 +52,7 @@ const browserSpeechOut = (): SpeechOutPort => {
   let done: (() => void) | undefined;
   const finish = () => { const fn = done; done = undefined; fn?.(); };
   return {
-    speak: (text) => new Promise<void>((resolve) => {
+    speak: (text): Promise<void> => new Promise((resolve) => {
       finish(); synth.cancel(); done = resolve;
       const u = new Utterance(text); u.onend = finish; u.onerror = finish;
       synth.speak(u);
@@ -72,6 +73,7 @@ export function VoiceBar({ route, onPrimary, speechIn, speechOut }: Props) {
 
   const cue = voicePhrasesFor(route)[0];
   const caption = snap.captions.at(-1) ?? (cue ? `Voice ready. Say "${cue}" or start hands-busy Recall.` : 'Voice ready.');
+  useAnnounce(snap.captions.at(-1));
   const getIn = () => (inRef.current ??= speechIn ?? browserSpeechIn());
   const toggleHandsBusy = () => {
     if (snap.handsBusy) { sessionRef.current?.stop(); return; }

@@ -15,6 +15,7 @@
   "proof.sql": "33830022aeb480191d8c4e4077bcbc3241bc1548f23ffd0a6d1378b62eec99cf",
   "proof_frames.sql": "950d51aad28b8f88d47b71947c9fcadf49e18f90a75866cd39f18703f080aff7",
   "proof_nonces.sql": "40d1e131e06286a45411a05cadf2bcf958e642df765732634688b05f6a206e76",
+  "proof_submissions.sql": "e3e78b61a443d55303f91a82fa2ebd458be32ded4c15d014720010edb34d4325",
   "reading.sql": "3c55d1d33b2df62f93984f6e44f27f03c73cce2afae1b1b52c2ab4e691fb271e",
   "social-coop.sql": "0804f86bf94e6d7ad8072882f009bf06879e61163f7fed42175f2efe4dad3e96",
   "social-friends.sql": "5063294fee63f974963d0cdf8d88e6b66bd9054d8ff2bca1955ed1c319bfe58e",

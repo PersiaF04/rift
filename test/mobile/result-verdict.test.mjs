@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, verdictLines } from "../../apps/mobile/src/result/verdict.ts";
+import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, verdictLines, verdictView } from "../../apps/mobile/src/result/verdict.ts";
 import { sealMotion, triggerSealFeedback } from "../../apps/mobile/src/result/seal.ts";
 import { appealStatusLine, inboxLines, topAppealProofId } from "../../apps/mobile/src/result/inbox.ts";
 
@@ -13,6 +13,14 @@ test("the verdict reads plainly, and a pending proof shows only the server's est
   assert.match(verdictLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 45 })[1], /about 45 seconds$/);
   assert.match(verdictLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 61 })[1], /about 2 minutes$/);
   assert.doesNotMatch(verdictLines({ proofId: "p1", status: "pending_verification" }).join(" "), /second|minute/);
+});
+
+test("verdictView separates kicker, headline, XP, rank-up and detail for Result hierarchy", () => {
+  assert.deepEqual(verdictView({ proofId: "p1", status: "approved", xpAwarded: 40, rankUp: "D" }),
+    { kicker: "VERDICT // APPROVED", headline: "+40 XP", detail: "Rank D reached", tone: "action", xpAwarded: 40, rankUp: "D" });
+  assert.deepEqual(verdictView(rejected),
+    { kicker: "VERDICT // REJECTED", headline: "Not approved", detail: "Wrong desk.", tone: "danger" });
+  assert.equal(verdictView({ proofId: "p1", status: "pending_verification" }).tone, "muted");
 });
 
 test("judging copy shows an ETA only when the server returns estimateSeconds", () => {

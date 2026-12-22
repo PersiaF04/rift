@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { AccessibilityInfo, Animated, StyleSheet, View } from 'react-native';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Verdict } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import { border, radius, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Text } from '../ui/Text.tsx';
@@ -30,7 +31,7 @@ export function ProofSeal({ status, xpAwarded = 0, feedback, announce = true }: 
       style={[styles.seal, { backgroundColor: color.surface, borderColor: color.action }, pose]}
     >
       <View style={styles.row}>
-        <Text variant="caption" style={{ color: color.action }}>[ PROOF SEALED ]</Text>
+        <Text variant="caption" style={{ color: color.action }}>{t('moment.proofSealed')}</Text>
         <Text variant="label" style={{ color: color.text }}>{`+${xpAwarded} XP`}</Text>
       </View>
       <Text variant="display" style={{ color: color.action }}>{frame.impactText ?? 'SEALED'}</Text>
