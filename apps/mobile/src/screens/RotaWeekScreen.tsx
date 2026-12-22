@@ -6,7 +6,7 @@ import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { ApiResult, Household, IdempotencyKey } from '../api/types.ts';
 import { claimConflict, claimFeedback, days, firstClaim, openOffers, rotaWeek, slotActions, swapPeers, swapRequestFeedback, swapResponseFeedback } from '../house/rota.ts';
-import { destination, type ParamList } from '../navigation/linking.ts';
+import { destination, opener, type ParamList } from '../navigation/linking.ts';
 import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -81,7 +81,7 @@ export function RotaWeekScreen({ navigation, route: nav }: NativeStackScreenProp
                 : <Button key={a} label={`Claim ${days[s.day]}`} variant="secondary" disabled={busy} onPress={() => run(`c-${s.day}`, (k) => provider.claimSlot(s.day, k), (v) => v.household, (r) => claimFeedback(r, s.day, s.chore))} />)) : null}
             </View>
           ))}
-          {screen.primary && <Button label={screen.primary.label} disabled={!next} onPress={() => next && navigation.push(next.name, next.params)} />}
+          {screen.primary && <Button label={screen.primary.label} disabled={!next} onPress={() => next && opener(navigation).push(next.name, next.params)} />}
         </>
       )}
     </ScrollView>

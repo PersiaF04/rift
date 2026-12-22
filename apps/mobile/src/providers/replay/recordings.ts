@@ -1,4 +1,4 @@
-import type { AccountSession, Household, InboxItem, KeeperSettings, Ledger, NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, QuestBoard, RankTrial, SocialBoard, Verdict } from '../../api/types.ts';
+import type { AccountSession, Household, InboxItem, KeeperSettings, Ledger, LinkedService, NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, QuestBoard, RankTrial, SocialBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
@@ -6,7 +6,7 @@ import type { ProofRedaction } from '../../audit/sample.ts';
 export type Recordings = { board: QuestBoard; household: Household; ledger: Ledger; paywall: PaywallOffer; profile: PlayerProfile; keeperSettings: KeeperSettings; status: PlayerStatus; trial: RankTrial; social: SocialBoard; account: AccountSession;
   verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
-  redactions: ProofRedaction[]; inbox: InboxItem[]; notificationSettings: NotificationSettings;
+  redactions: ProofRedaction[]; inbox: InboxItem[]; notificationSettings: NotificationSettings; linkedServices: LinkedService[];
 };
 
 export const recordings: Recordings = {
@@ -49,6 +49,7 @@ export const recordings: Recordings = {
     invite: { code: 'FLAT3-7Q2K', expiresAt: '2026-12-12T09:00:00Z', expired: false },
     spotChecks: [{ proofId: 'proof-floors', chore: 'Floors', by: 'Ali' }, { proofId: 'proof-dishes', chore: 'Dishes', by: 'Sam', confirmedBy: 'Jo' }],
   },
+  linkedServices: [{ id: 'github', name: 'GitHub', status: 'connected', handle: 'persia' }],
   keeperSettings: { tone: 'strict', quietHours: { enabled: true, startHour: 22, endHour: 7 }, updatedAt: '2026-12-05T09:00:00Z' },
   ledger: {
     id: 'ledger-2026-w49', weekOf: '2026-12-01', status: 'ready',

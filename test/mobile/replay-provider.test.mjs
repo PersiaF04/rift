@@ -86,7 +86,6 @@ test("a retried appeal with the same key returns the first receipt", async () =>
   assert.equal(verdict.appealId, first.value.appealId, "reopening Result shows the open appeal");
   assert.equal((await provider.appeal("proof-replay", randomUUID())).value.appealId, first.value.appealId);
 });
-
 test("claimSlot and swaps: conflicts, pending requests, recipient acceptance and idempotency", async () => {
   const provider = replay(), cKey = randomUUID(), sKey = randomUUID(), rKey = randomUUID();
   const conflict = await provider.claimSlot(2, randomUUID());
@@ -104,4 +103,14 @@ test("claimSlot and swaps: conflicts, pending requests, recipient acceptance and
   assert.ok(accepted.ok && accepted.value.claims.some((c) => c.day === 1 && c.memberId === "m-persia"));
   assert.deepEqual(await provider.respondSwap("swap-tue", true, rKey), accepted);
   assert.equal((await provider.respondSwap("swap-tue", true, randomUUID())).error.kind, "invalid");
+});
+
+test("linked services connect and disconnect persist, replay by key, and reject unknown ids", async () => {
+  const provider = replay();
+  const key = randomUUID();
+  const disc = await provider.disconnectService("github", key);
+  assert.equal(disc.value.status, "disconnected");
+  assert.deepEqual(await provider.disconnectService("github", key), disc);
+  assert.equal((await provider.connectService("github", randomUUID())).value.status, "connected");
+  assert.deepEqual(await provider.connectService("nope", randomUUID()), { ok: false, error: { kind: "not_found" } });
 });

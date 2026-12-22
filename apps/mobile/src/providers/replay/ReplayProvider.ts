@@ -1,4 +1,4 @@
-import type { ApiError, ApiResult, AuthErrorKind, AuthResult, ClaimResult, Household, IdempotencyKey, PlayerProfile, Rift } from '../../api/types.ts';
+import type { ApiError, ApiResult, AuthErrorKind, AuthResult, ClaimResult, Household, IdempotencyKey, LinkedService, PlayerProfile, Rift } from '../../api/types.ts';
 import { buildAuditQueue } from '../../audit/sample.ts';
 import { firstClaim } from '../../house/rota.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
@@ -49,6 +49,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   }
 
   let household = recordings.household;
+  const services = (recordings.linkedServices ?? []).map((s) => ({ ...s }));
   let trial = recordings.trial;
   let profile: PlayerProfile | null = scenario === 'empty' ? null : recordings.profile;
   let social = recordings.social;
@@ -61,6 +62,13 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   };
   const appeals = new Map<string, string>(); // proof id → its open appeal
   const findRift = (riftId: string) => recordings.board.rifts.find((r) => r.id === riftId);
+  const updateService = async (id: string, key: IdempotencyKey, patch: (s: LinkedService) => LinkedService): Promise<ApiResult<LinkedService>> => {
+    const res = await once(key, () => {
+      const i = services.findIndex((s) => s.id === id);
+      return i < 0 ? null : (services[i] = patch(services[i]));
+    });
+    return res.ok && !res.value ? { ok: false, error: { kind: 'not_found' } } : (res as ApiResult<LinkedService>);
+  };
 
   const ownerOf = (h: Household, day: number) => firstClaim(h.claims.filter((c) => c.day === day))?.memberId ?? h.members[day % h.members.length]?.id;
   async function withHouse<T>(key: IdempotencyKey, run: (h: Household) => ApiResult<T>): Promise<ApiResult<T>> {
@@ -120,6 +128,9 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
         claims: accept ? [...h.claims.filter((c) => c.day !== req.day), { day: req.day, memberId: to.id, name: to.name, at: new Date().toISOString() }] : h.claims };
       return { ok: true, value: household };
     }),
+    getLinkedServices: () => reply(() => (scenario === 'empty' ? [] : services.map((s) => ({ ...s })))),
+    connectService: (id, key) => updateService(id, key, (s) => ({ ...s, status: 'connected', handle: s.handle ?? 'persia', note: undefined })),
+    disconnectService: (id, key) => updateService(id, key, (s) => ({ id: s.id, name: s.name, status: 'disconnected' })),
     async joinHousehold(code, key) {
       const seen = applied.get(key);
       if (seen) return seen as ApiResult<typeof household>;
