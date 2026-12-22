@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 import type { ComponentType } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { AuthScreen } from '../screens/AuthScreen.tsx';
 import { FriendsScreen } from '../screens/FriendsScreen.tsx';
 import { HomeScreen } from '../screens/HomeScreen.tsx';
 import { HouseholdScreen } from '../screens/HouseholdScreen.tsx';
@@ -15,6 +16,7 @@ import { LensScreen } from '../screens/LensScreen.tsx';
 import { LinkedServicesScreen } from '../screens/LinkedServicesScreen.tsx';
 import { RankUpScreen, RiftWindowScreen } from '../screens/MomentScreens.tsx';
 import { NotificationSettingsScreen } from '../screens/NotificationSettingsScreen.tsx';
+import { PaywallScreen } from '../screens/PaywallScreen.tsx';
 import { PrivacyRoute } from '../screens/PrivacyScreen.tsx';
 import { ProfileSetupScreen } from '../screens/ProfileSetupScreen.tsx';
 import { ProofCaptureScreen } from '../screens/ProofCaptureScreen.tsx';
@@ -36,7 +38,7 @@ import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
 type ScreenComponent = ComponentType<NativeStackScreenProps<ParamList, RouteName>>;
-const screens: Partial<Record<RouteName, ScreenComponent>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen as ScreenComponent, Lens: LensScreen as ScreenComponent, Home: HomeScreen, RiftWindow: RiftWindowScreen, RankUp: RankUpScreen, Household: HouseholdScreen, Invite: InviteScreen, SpotCheck: SpotCheckScreen, ProofCapture: ProofCaptureScreen as ScreenComponent, Result: ResultScreen, Friends: FriendsScreen as ScreenComponent, ProfileSetup: ProfileSetupScreen as ScreenComponent, Status: StatusScreen, RankTrial: RankTrialScreen, Settings: SettingsScreen, Privacy: PrivacyRoute, KeeperSettings: KeeperSettingsScreen as ScreenComponent, Ledger: LedgerScreen as ScreenComponent, Inbox: InboxScreen, NotificationSettings: NotificationSettingsScreen, LinkedServices: LinkedServicesScreen };
+const screens: Partial<Record<RouteName, ScreenComponent>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen as ScreenComponent, Lens: LensScreen as ScreenComponent, Home: HomeScreen, RiftWindow: RiftWindowScreen, RankUp: RankUpScreen, Household: HouseholdScreen, Invite: InviteScreen, SpotCheck: SpotCheckScreen, ProofCapture: ProofCaptureScreen as ScreenComponent, Result: ResultScreen, Friends: FriendsScreen as ScreenComponent, ProfileSetup: ProfileSetupScreen as ScreenComponent, Status: StatusScreen, RankTrial: RankTrialScreen, Settings: SettingsScreen, Privacy: PrivacyRoute, KeeperSettings: KeeperSettingsScreen as ScreenComponent, Ledger: LedgerScreen as ScreenComponent, Inbox: InboxScreen, NotificationSettings: NotificationSettingsScreen, Paywall: PaywallScreen, SignIn: AuthScreen, AccountClaim: AuthScreen, LinkedServices: LinkedServicesScreen };
 const extra = (Constants.expoConfig?.extra ?? {}) as { baseUrl?: string };
 const linkState = (path: string, opts?: Parameters<typeof getStateFromPath>[1]) => resolveLinkPath(path) ?? getStateFromPath(path, opts);
 const navLinking = withBaseUrl({ ...linking, getStateFromPath: linkState }, extra.baseUrl || Constants.expoConfig?.experiments?.baseUrl, { getStateFromPath: linkState, getPathFromState });
