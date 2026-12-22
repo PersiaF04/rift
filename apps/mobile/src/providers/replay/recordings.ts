@@ -1,9 +1,9 @@
-import type { AccountSession, Household, InboxItem, KeeperSettings, Ledger, LinkedService, NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, QuestBoard, RankTrial, SocialBoard, Verdict } from '../../api/types.ts';
+import type { AccountSession, Echo, Household, InboxItem, KeeperSettings, Ledger, LinkedService, NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, QuestBoard, RankTrial, SocialBoard, Verdict } from '../../api/types.ts';
 import type { ProofRedaction } from '../../audit/sample.ts';
 
 // Recorded responses served in replay mode. Sample Rifts stand in for an empty first board
 // (BRIEF.md: sample data instead of blank states) until seeds and fixtures land (Claude's lane).
-export type Recordings = { board: QuestBoard; household: Household; ledger: Ledger; paywall: PaywallOffer; profile: PlayerProfile; keeperSettings: KeeperSettings; status: PlayerStatus; trial: RankTrial; social: SocialBoard; account: AccountSession;
+export type Recordings = { board: QuestBoard; household: Household; ledger: Ledger; paywall: PaywallOffer; profile: PlayerProfile; keeperSettings: KeeperSettings; status: PlayerStatus; trial: RankTrial; echoes: Echo[]; social: SocialBoard; account: AccountSession;
   verdict: Omit<Extract<Verdict, { status: 'approved' }>, 'proofId'>;
   rejection: Omit<Extract<Verdict, { status: 'rejected' }>, 'proofId'>;
   redactions: ProofRedaction[]; inbox: InboxItem[]; notificationSettings: NotificationSettings; linkedServices: LinkedService[];
@@ -62,6 +62,15 @@ export const recordings: Recordings = {
   paywall: { planName: 'RIFT Plus', priceDisplay: '£4.99', period: 'month', trialDays: 7,
     freeFeatures: ['Solo play', 'One household', 'Core quests'],
     paidFeatures: ['Weekly Ledger webtoon', 'Unlimited households', 'Rank Trials history', 'Advanced stats'] },
+  echoes: [
+    { id: 'first-seal', name: 'First Seal', hint: 'Clear your first Rift.', earnedAt: '2026-12-01T07:15:00Z',
+      moments: [{ id: 'm-1', title: 'Clear the desk', at: '2026-12-01T07:15:00Z' }] },
+    { id: 'full-rota', name: 'Full Rota', hint: 'Complete a full household rota week.', earnedAt: '2026-12-05T19:00:00Z',
+      moments: [{ id: 'm-2', title: 'Bins (Mon)', at: '2026-12-01T18:30:00Z' }, { id: 'm-3', title: 'Dishes (Thu)', at: '2026-12-04T20:10:00Z' }] },
+    { id: 'dawn-runner', name: 'Dawn Runner', hint: 'Clear 10 Rifts between 04:00 and 08:00.', moments: [] },
+    { id: 'night-watch', name: 'Night Watch', hint: 'Clear 10 Rifts after 22:00.', moments: [] },
+    { id: 'code-smith', name: 'Code Smith', hint: 'Clear 10 coding Rifts.', moments: [] },
+  ],
   social: {
     inviteHandle: '@persia', resetsAt: '2026-12-07T00:00:00Z',
     friends: [{ id: 'm-sam', handle: '@sam', name: 'Sam', rank: 'D', weeklyXp: 180 }, { id: 'm-ali', handle: '@ali', name: 'Ali', rank: 'E', weeklyXp: 140 }, { id: 'm-jo', handle: '@jo', name: 'Jo', rank: 'E', weeklyXp: 95 }],

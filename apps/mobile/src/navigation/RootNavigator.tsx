@@ -5,6 +5,7 @@ import type { ComponentType } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { AuthScreen } from '../screens/AuthScreen.tsx';
+import { EchoGalleryScreen } from '../screens/EchoGalleryScreen.tsx';
 import { FriendsScreen } from '../screens/FriendsScreen.tsx';
 import { HomeScreen } from '../screens/HomeScreen.tsx';
 import { HouseholdScreen } from '../screens/HouseholdScreen.tsx';
@@ -40,7 +41,7 @@ import { initialRoute, routes, type RouteName } from './routes.ts';
 
 const Stack = createNativeStackNavigator<ParamList>();
 type ScreenComponent = ComponentType<NativeStackScreenProps<ParamList, RouteName>>;
-const screens: Partial<Record<RouteName, ScreenComponent>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen as ScreenComponent, Lens: LensScreen as ScreenComponent, Home: HomeScreen, RiftWindow: RiftWindowScreen, RankUp: RankUpScreen, Household: HouseholdScreen, RotaWeek: RotaWeekScreen as ScreenComponent, Invite: InviteScreen, SpotCheck: SpotCheckScreen, ProofCapture: ProofCaptureScreen as ScreenComponent, Result: ResultScreen, Friends: FriendsScreen as ScreenComponent, ProfileSetup: ProfileSetupScreen as ScreenComponent, Status: StatusScreen, RankTrial: RankTrialScreen, Settings: SettingsScreen, Privacy: PrivacyRoute, KeeperSettings: KeeperSettingsScreen as ScreenComponent, Ledger: LedgerScreen as ScreenComponent, Inbox: InboxScreen, NotificationSettings: NotificationSettingsScreen, Paywall: PaywallScreen, SignIn: AuthScreen, AccountClaim: AuthScreen, LinkedServices: LinkedServicesScreen as ScreenComponent, ReportProblem: ReportProblemScreen };
+const screens: Partial<Record<RouteName, ScreenComponent>> = { Welcome: WelcomeScreen, CameraPriming: WelcomeScreen, Tutorial: TutorialScreen as ScreenComponent, Lens: LensScreen as ScreenComponent, Home: HomeScreen, RiftWindow: RiftWindowScreen, RankUp: RankUpScreen, Household: HouseholdScreen, RotaWeek: RotaWeekScreen as ScreenComponent, Invite: InviteScreen, SpotCheck: SpotCheckScreen, ProofCapture: ProofCaptureScreen as ScreenComponent, Result: ResultScreen, Friends: FriendsScreen as ScreenComponent, ProfileSetup: ProfileSetupScreen as ScreenComponent, Status: StatusScreen, RankTrial: RankTrialScreen, Settings: SettingsScreen, Privacy: PrivacyRoute, KeeperSettings: KeeperSettingsScreen as ScreenComponent, Ledger: LedgerScreen as ScreenComponent, Inbox: InboxScreen, NotificationSettings: NotificationSettingsScreen, Paywall: PaywallScreen, SignIn: AuthScreen, AccountClaim: AuthScreen, LinkedServices: LinkedServicesScreen as ScreenComponent, ReportProblem: ReportProblemScreen, EchoGallery: EchoGalleryScreen as ScreenComponent };
 const extra = (Constants.expoConfig?.extra ?? {}) as { baseUrl?: string };
 const linkState = (path: string, opts?: Parameters<typeof getStateFromPath>[1]) => resolveLinkPath(path) ?? getStateFromPath(path, opts);
 const navLinking = withBaseUrl({ ...linking, getStateFromPath: linkState }, extra.baseUrl || Constants.expoConfig?.experiments?.baseUrl, { getStateFromPath: linkState, getPathFromState });

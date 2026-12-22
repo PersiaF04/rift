@@ -10,13 +10,13 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'RankTrial' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'Paywall' | 'SignIn' | 'AccountClaim' | 'LinkedServices' | 'ReportProblem';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'EchoGallery' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'Paywall' | 'SignIn' | 'AccountClaim' | 'LinkedServices' | 'ReportProblem';
 
 export type Route = {
   id: `S${number}`;
   name: RouteName;
   title: string;
-  primary?: { label: string; next?: Exclude<RouteName, 'Paywall'> };
+  primary?: { label: string; next?: Exclude<RouteName, 'Paywall' | 'EchoGallery'> };
   copy: Partial<StateCopy>;
 };
 
@@ -72,6 +72,9 @@ export const routes: readonly Route[] = [
     copy: { empty: { title: t('route.Ledger.emptyTitle'), body: t('route.Ledger.emptyBody') }, loading: t('route.Ledger.loading'),
       error: { title: t('route.Ledger.pendingTitle'), body: t('route.Ledger.errorBody'), action: t('route.Privacy.errorAction') },
       offline: { title: t('route.Ledger.pendingTitle'), body: t('route.Ledger.offlineBody') } } },
+  { id: 'S19', name: 'EchoGallery', title: 'Echo gallery', primary: { label: 'Open an Echo' },
+    copy: { empty: { title: 'No Echoes earned yet', body: 'Clear Rifts to unlock Echoes. Each mark holds the real moments behind it.' },
+      loading: 'Loading your Echoes', offline: { title: "You're offline", body: 'Your Echoes load when you are back online.' } } },
   { id: 'S20', name: 'Friends', title: t('route.Friends.title'), primary: { label: t('route.Friends.primary') },
     copy: { empty: { title: t('route.Friends.emptyTitle'), body: t('route.Friends.emptyBody') },
       loading: t('route.Friends.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.Friends.offlineBody') } } },
