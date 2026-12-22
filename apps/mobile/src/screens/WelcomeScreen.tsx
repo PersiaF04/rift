@@ -8,11 +8,17 @@ import type { Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import { opener, type ParamList, parseScale } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
+import { entrance } from '../onboarding/entrance.ts';
+import { LensScene } from '../onboarding/LensScene.tsx';
+import { OnboardingWindow } from '../onboarding/OnboardingWindow.tsx';
+import { RankLadder } from '../onboarding/RankLadder.tsx';
+import { TypedHeading } from '../onboarding/TypedHeading.tsx';
+import { useEntrance } from '../onboarding/useEntrance.ts';
 import { useSfx } from '../sound/useSfx.ts';
 import { StateView } from '../states/StateView.tsx';
-import { border, radius, space } from '../theme/tokens.ts';
+import { space } from '../theme/tokens.ts';
 import { ThemeOverride, useTheme } from '../theme/useTheme.ts';
-import { GhostButton, PrimaryButton } from '../ui/Button.tsx';
+import { Button, PrimaryButton } from '../ui/Button.tsx';
 import { heroRankReveal } from '../ui/primitives.ts';
 import { RankMark } from '../ui/RankMark.tsx';
 import { StatRow } from '../ui/StatRow.tsx';
@@ -22,29 +28,6 @@ import { welcomeContent } from './content.ts';
 import { useScreen } from './useScreen.ts';
 
 type Props = NativeStackScreenProps<ParamList, RouteName>;
-const ranks: readonly Rank[] = ['E', 'D', 'C', 'B', 'A', 'S'];
-
-function StepHeader({ step, n, m }: { step?: string; n?: number; m?: number }) {
-  const { color } = useTheme();
-  if (!step || !n || !m) return null;
-  return (
-    <View style={styles.stepGroup}>
-      <View style={styles.stepRow}>
-        <Text variant="caption" style={{ color: color.action }}>{t('welcome.system')}</Text>
-        <Text variant="caption" muted accessibilityLabel={step}>{step}</Text>
-      </View>
-      <View accessible accessibilityRole="progressbar" accessibilityLabel={step}
-        accessibilityValue={{ min: 1, max: m, now: n }} style={styles.track}>
-        {Array.from({ length: m }, (_, i) => (
-          <View key={i} style={[styles.segment, {
-            backgroundColor: i < n ? color.action : 'transparent',
-            borderColor: i < n ? color.action : color.border,
-          }]} />
-        ))}
-      </View>
-    </View>
-  );
-}
 
 function WelcomeRankHero({ rank }: { rank: Rank }) {
   const { color } = useTheme();
@@ -61,11 +44,11 @@ function WelcomeRankHero({ rank }: { rank: Rank }) {
     if (reducedMotion) return;
     const easing = Easing.bezier(...reveal.easing);
     const useNativeDriver = Platform.OS !== 'web';
-    const anim = Animated.parallel([
+    const anim = Animated.sequence([Animated.delay(entrance(reducedMotion).visual.delay), Animated.parallel([
       Animated.timing(opacity, { toValue: reveal.to.opacity, duration: reveal.durationMs, easing, useNativeDriver }),
       Animated.timing(scale, { toValue: reveal.to.scale, duration: reveal.durationMs, easing, useNativeDriver }),
       Animated.timing(translateY, { toValue: reveal.to.translateY, duration: reveal.durationMs, easing, useNativeDriver }),
-    ]);
+    ])]);
     anim.start();
     return () => anim.stop();
   }, [reducedMotion, opacity, scale, translateY]);
@@ -74,93 +57,85 @@ function WelcomeRankHero({ rank }: { rank: Rank }) {
     <Animated.View style={[styles.heroBand, { opacity, transform: [{ translateY }, { scale }] }]}>
       <RankMark rank={rank} size="hero" glowing />
       <View style={styles.heroMeta}>
-        <Text variant="caption" style={{ color: color.action }}>{t('welcome.startingRank')}</Text>
-        <Text variant="label" muted>{t('welcome.rankHint')}</Text>
+        <Text variant="label" style={{ color: color.action }}>{t('welcome.startingRank')}</Text>
+        <Text muted>{t('welcome.rankHint')}</Text>
       </View>
     </Animated.View>
   );
 }
 
-function WelcomePanel({ kicker, n, title, body }: { kicker: string; n?: number; title: string; body?: string }) {
-  return (
-    <SystemPanel kicker={kicker} title={t('tutorial.1.kicker')} accent>
-      {n === 1 ? (
-        <Text variant="display">{title}</Text>
-      ) : (
-        <View style={styles.heroRow}>
-          <RankMark rank={n === 2 ? 'S' : 'E'} size="md" />
-          <View style={styles.heroText}><Text variant="display">{title}</Text></View>
-        </View>
-      )}
-      {body ? <Text muted>{body}</Text> : null}
-      {n === 1 ? (
-        <View style={styles.stats}>
-          <StatRow name={t('stat.order')} value={4} max={10} />
-          <StatRow name={t('stat.focus')} value={2} max={10} />
-        </View>
-      ) : n === 2 ? (
-        <View style={styles.rankRow}>{ranks.map((r) => <RankMark key={r} rank={r} size="sm" />)}</View>
-      ) : null}
-    </SystemPanel>
+function StepVisual({ n, progress }: { n?: number; progress: Animated.Value }) {
+  if (n === 1) return (
+    <>
+      <WelcomeRankHero rank="E" />
+      <View style={styles.stats}>
+        <StatRow name={t('stat.order')} value={4} max={10} />
+        <StatRow name={t('stat.focus')} value={2} max={10} />
+      </View>
+    </>
   );
+  if (n === 2) return <RankLadder current="E" progress={progress} />;
+  return <LensScene />;
 }
 
-const kickerFor = (name: RouteName, n?: number) =>
-  n === 2 ? 'PROGRESSION // E–S' : name === 'CameraPriming' ? 'LENS // PRIVACY' : 'KEEPER // ASSIGNMENT';
-
-// S1/S2: Manhwa System onboarding — glowing RankMark hero on S1, thumb-reachable actions.
+// S1/S2: onboarding as one full-height System window per step, actions in thumb reach.
 export function WelcomeScreen({ navigation, route: nav }: Props) {
   const { color, textScale } = useTheme();
   const insets = useSafeAreaInsets();
   const scale = parseScale(nav.params?.scale);
   const { step, n, m, title, body, primary, next, secondary, skip: target } = welcomeContent(nav.name, nav.params?.page);
   const { state, retry } = useScreen(nav.name, nav.params?.state);
-  const { play } = useSfx();
-  useEffect(() => { if (state.kind === 'ready') play('system-open'); }, [state.kind, n, play]);
+  const progress = useEntrance(state.kind === 'ready');
+  const { play, preload, unlock } = useSfx();
+  // Only browsers need a tap before sound; on a phone the first window opens with its cue and haptic.
+  useEffect(() => {
+    if (state.kind !== 'ready') return;
+    let live = true;
+    void preload().then(() => {
+      if (!live) return;
+      if (Platform.OS !== 'web') unlock();
+      play('system-open');
+    });
+    return () => { live = false; };
+  }, [state.kind, n, play, preload, unlock]);
   const skip = () => opener(navigation).push(target.name, target.params);
-  const padding = { paddingBottom: space[6] + insets.bottom, paddingLeft: space[4] + insets.left, paddingRight: space[4] + insets.right };
+  const padding = { paddingTop: space[3], paddingBottom: space[3] + insets.bottom, paddingLeft: space[3] + insets.left, paddingRight: space[3] + insets.right };
   return (
     <ThemeOverride value={{ textScale: scale ?? textScale }}>
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={[styles.content, padding]}>
-        <View style={styles.top}>
-          <StepHeader step={step} n={n} m={m} />
-          {state.kind === 'ready' ? (
-            <WelcomePanel kicker={kickerFor(nav.name, n)} n={n} title={title} body={body} />
-          ) : (
-            <SystemPanel kicker={t('moment.systemStatus')}>
-              <StateView state={state} copy={copyFor(nav.name)} onAction={retry} />
-            </SystemPanel>
-          )}
-        </View>
-        {state.kind === 'ready' && n === 1 ? <WelcomeRankHero rank="E" /> : null}
-        <View style={styles.actions}>
+        <OnboardingWindow progress={progress} step={step && n && m ? { n, m, label: step } : undefined}>
           {state.kind === 'ready' ? (
             <>
-              <PrimaryButton label={primary} disabled={!next}
-                onPress={() => next && opener(navigation).push(next.name, scale ? { ...next.params, scale } : next.params)} />
-              <GhostButton label={secondary} onPress={skip} />
+              <TypedHeading text={title} progress={progress.heading} />
+              {body ? <Animated.View style={{ opacity: progress.body }}><Text muted>{body}</Text></Animated.View> : null}
+              <Animated.View style={[styles.visual, { opacity: progress.visual }]}><StepVisual n={n} progress={progress.visual} /></Animated.View>
+              <Animated.View style={[styles.actions, { opacity: progress.actions }]}>
+                <PrimaryButton label={primary} disabled={!next}
+                  onPress={() => next && opener(navigation).push(next.name, scale ? { ...next.params, scale } : next.params)} />
+                <Button variant="link" label={secondary} onPress={skip} />
+              </Animated.View>
             </>
-          ) : state.kind === 'offline' ? (
-            <PrimaryButton label={t('welcome.offlinePlay')} onPress={skip} />
-          ) : null}
-        </View>
+          ) : (
+            <>
+              <View style={styles.visual}>
+                <SystemPanel kicker={t('moment.systemStatus')}>
+                  <StateView state={state} copy={copyFor(nav.name)} onAction={retry} />
+                </SystemPanel>
+              </View>
+              {state.kind === 'offline' ? <PrimaryButton label={t('welcome.offlinePlay')} onPress={skip} /> : null}
+            </>
+          )}
+        </OnboardingWindow>
       </ScrollView>
     </ThemeOverride>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'space-between', gap: space[4], paddingTop: space[4] },
-  top: { gap: space[4] },
-  stepGroup: { gap: space[2] },
-  stepRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  track: { flexDirection: 'row', gap: space[2] },
-  segment: { flex: 1, height: space[1], borderWidth: border.thin, borderRadius: radius.sm },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  heroText: { flex: 1 },
-  heroBand: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space[3], paddingVertical: space[4] },
+  content: { flexGrow: 1 },
+  visual: { flexGrow: 1, justifyContent: 'center', gap: space[4] },
+  heroBand: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: space[3], paddingVertical: space[4] },
   heroMeta: { alignItems: 'center', gap: space[1] },
-  stats: { gap: space[2], paddingTop: space[1] },
-  rankRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  actions: { gap: space[3] },
+  stats: { gap: space[3] },
+  actions: { gap: space[2] },
 });

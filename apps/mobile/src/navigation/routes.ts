@@ -10,7 +10,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'RankTrial' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'Paywall' | 'ReportProblem';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings' | 'Paywall' | 'SignIn' | 'AccountClaim' | 'LinkedServices' | 'ReportProblem';
 
 export type Route = {
   id: `S${number}`;
@@ -80,6 +80,10 @@ export const routes: readonly Route[] = [
       offline: { title: t('route.default.offlineTitle'), body: t('route.Inbox.offlineBody') } } },
   { id: 'S23', name: 'NotificationSettings', title: t('route.NotificationSettings.title'), primary: { label: t('route.NotificationSettings.primary'), next: 'Inbox' },
     copy: { loading: t('route.NotificationSettings.loading') } },
+  { id: 'S29', name: 'SignIn', title: t('route.SignIn.title'), primary: { label: t('route.SignIn.primary'), next: 'Home' },
+    copy: { loading: t('route.SignIn.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.SignIn.offlineBody') } } },
+  { id: 'S30', name: 'AccountClaim', title: t('route.AccountClaim.title'), primary: { label: t('route.AccountClaim.primary'), next: 'Home' },
+    copy: { loading: t('route.AccountClaim.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.AccountClaim.offlineBody') } } },
   { id: 'S11', name: 'ProfileSetup', title: t('route.ProfileSetup.title'), primary: { label: t('route.ProfileSetup.primary'), next: 'Status' },
     copy: { empty: { title: t('route.ProfileSetup.emptyTitle'), body: t('route.ProfileSetup.emptyBody') },
       loading: t('route.ProfileSetup.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.ProfileSetup.offlineBody') } } },
@@ -93,6 +97,10 @@ export const routes: readonly Route[] = [
     copy: { loading: 'Price loading',
       error: { title: 'Store unavailable', body: 'Try again later. Free play keeps working.', action: 'Try again' },
       offline: { title: "You're offline", body: 'Store prices load when you are back online. Free play keeps working.' } } },
+  { id: 'S28', name: 'LinkedServices', title: t('route.LinkedServices.title'), primary: { label: t('route.LinkedServices.primary') },
+    copy: { empty: { title: t('route.LinkedServices.emptyTitle'), body: t('route.LinkedServices.emptyBody') }, loading: t('route.LinkedServices.loading'),
+      error: { title: t('route.LinkedServices.errorTitle'), body: t('route.LinkedServices.errorBody'), action: t('common.retry') },
+      offline: { title: t('route.default.offlineTitle'), body: t('route.LinkedServices.offlineBody') } } },
   { id: 'S22', name: 'ReportProblem', title: t('route.ReportProblem.title'), primary: { label: t('route.ReportProblem.primary') },
     copy: { empty: { title: t('route.ReportProblem.emptyTitle'), body: t('route.ReportProblem.emptyBody') },
       loading: t('route.ReportProblem.loading'), error: { title: t('route.ReportProblem.errorTitle'), body: t('route.default.errorBody') },

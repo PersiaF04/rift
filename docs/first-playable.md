@@ -27,7 +27,7 @@ Run it on every change to the first screen, and before showing the first playabl
 
    Record the date, the commit, the reviewer and their answers verbatim under "Runs".
 
-The first screen today is S1 Welcome (`WelcomeScreen`, #143, restyled to Manhwa System in #421/#430), step 1 of 3: "Real chores. Real proof." / "A real-life game: the Keeper opens Rifts where work is waiting in your rooms.", `Order`/`Focus` stat bars, glowing hero `RankMark` `E` ("Rank E. Clear Rifts to climb."), **Start**, and a secondary "Skip to the tutorial Rift". "E to S" is named one tap later on step 2.
+The first screen today is S1 Welcome (`WelcomeScreen`, #143, restyled to Manhwa System in #421/#430), step 1 of 3: "Real chores. Real proof." / "A real-life game: the Keeper opens Rifts where work is waiting in your rooms.", `Order`/`Focus` stat bars, glowing hero `RankMark` `E` ("Clear Rifts to climb."), **Start**, and a quiet "Skip to the tutorial Rift" link. "E to S" is named one tap later on step 2.
 
 ### Runs
 
@@ -75,7 +75,7 @@ The first screen today is S1 Welcome (`WelcomeScreen`, #143, restyled to Manhwa 
 ## First-run checklist (BRIEF.md)
 
 - [x] **One entry point:** S1 Welcome. Seen in `the shell has S1–S11 in order with unique names; the tutorial Rift belongs to S1` (#128, #143) and `first-screen.test.mjs`.
-- [x] **One primary button per screen:** `every primary action leads to a screen that exists` (#128). `StubScreen` renders one `Button`; `WelcomeScreen` adds one secondary skip.
+- [x] **One primary button per screen:** `every primary action leads to a screen that exists` (#128). `StubScreen` renders one `Button`; `WelcomeScreen` adds one quiet skip link.
 - [x] **Sample data instead of blank states:** `the quest board shows the recorded Rifts as sample previews` (#130).
 - [x] **Designed error, offline and expired-link states:** error and offline on every screen (`#125`, `#128`); expired invite state on S15 Invite (`apps/mobile/src/screens/load.ts`, `#144`, verified in `persona-flows.test.mjs`).
 - [x] **Progress for anything over about 1 s:** `loading always has words, plus a clamped percentage when progress is known` (#125).
