@@ -44,8 +44,8 @@ test('parseOAuthTokenRequest validates provider, token, nonce and optional anony
   assert.equal(parseOAuthTokenRequest({ provider: 'apple', idToken: 'x'.repeat(8193), nonce: 'n1' }).ok, false);
 });
 
-test('contract version is 0.2.0', () => {
-  assert.equal(IDENTITY_CONTRACT_VERSION, '0.2.0');
+test('contract version is 1.0.0', () => {
+  assert.equal(IDENTITY_CONTRACT_VERSION, '1.0.0');
 });
 
 test('register request carries an optional attestationObject, still backward compatible', () => {
