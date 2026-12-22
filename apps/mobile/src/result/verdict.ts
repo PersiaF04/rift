@@ -28,6 +28,10 @@ export function verdictLines(v: Verdict): string[] {
   return [t('verdict.pending'), hasEstimate(v.estimateSeconds) ? t('verdict.estimate', { eta: eta(v.estimateSeconds) }) : t('verdict.safe')];
 }
 
+// S8 title follows the server verdict, so it never says "sealed" over a rejection or a pending proof.
+export const resultTitle = (v: Verdict): string =>
+  t(v.status === 'approved' ? 'result.title.approved' : v.status === 'rejected' ? 'result.title.rejected' : 'result.title.pending');
+
 export type VerdictView = { kicker: string; headline: string; detail: string; tone: 'action' | 'danger' | 'muted'; xpAwarded?: number; rankUp?: Rank };
 
 export function verdictView(v: Verdict): VerdictView {

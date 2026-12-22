@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-import { captureStep, captureSummary, createMemoryQueue, flushQueue, sealAndSend } from "../../apps/mobile/src/lens/capture.ts";
+import { captureStep, captureSummary, createMemoryQueue, flushQueue, judgingParams, sealAndSend } from "../../apps/mobile/src/lens/capture.ts";
 import { isRedacted } from "../../apps/mobile/src/lens/redact.ts";
 import { createReplayLens } from "../../apps/mobile/src/providers/replay/ReplayLens.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
@@ -53,4 +53,15 @@ test("flushQueue drops a tampered unredacted queue entry without calling the pro
     proof: { riftId, nonce: "n", before: raw, after: raw, attestation: { kind: "placeholder", nonce: "n", token: null } } });
   assert.deepEqual(await flushQueue(provider, queue), { sent: [], pending: 0, dropped: 1 });
   assert.equal(calls.length, 0);
+});
+
+test("S6 carries the server's proof id to S8, so the appeal targets that proof", async () => {
+  assert.deepEqual(judgingParams(riftId), { riftId });
+  const real = createReplayProvider({ scenario: "normal", sleep: async () => {} });
+  const [b, a] = [await captureStep(lens), await captureStep(lens)];
+  const res = await sealAndSend({ riftId, before: b.frame, after: a.frame, provider: real, queue: createMemoryQueue(), key: randomUUID() });
+  assert.ok(res.ok && !res.queued);
+  const params = judgingParams(riftId, res.receipt);
+  assert.deepEqual(params, { riftId, proofId: res.receipt.proofId });
+  assert.notEqual(params.proofId, "proof-replay");
 });
