@@ -33,7 +33,7 @@ const browserSpeechIn = (): SpeechInPort => {
   const finish = (r: ListenResult) => { const fn = done; done = undefined; active = undefined; fn?.(r); };
   const mapErr = (e?: string): ListenError => (e === 'not-allowed' || e === 'service-not-allowed' ? 'denied' : e === 'network' ? 'offline' : 'timeout');
   return {
-    listen: () => new Promise<ListenResult>((resolve) => {
+    listen: (): Promise<ListenResult> => new Promise((resolve) => {
       const rec = new Ctor(); rec.lang = 'en-US'; rec.interimResults = false; rec.maxAlternatives = 1;
       active = rec; done = resolve;
       rec.onresult = (e) => finish({ ok: true, transcript: e.results[0]?.[0]?.transcript ?? '' });
@@ -52,7 +52,7 @@ const browserSpeechOut = (): SpeechOutPort => {
   let done: (() => void) | undefined;
   const finish = () => { const fn = done; done = undefined; fn?.(); };
   return {
-    speak: (text) => new Promise<void>((resolve) => {
+    speak: (text): Promise<void> => new Promise((resolve) => {
       finish(); synth.cancel(); done = resolve;
       const u = new Utterance(text); u.onend = finish; u.onerror = finish;
       synth.speak(u);
