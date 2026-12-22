@@ -2,6 +2,7 @@ import { NavigationContainer, DarkTheme, DefaultTheme, getPathFromState, getStat
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import Constants from 'expo-constants';
 import type { ComponentType } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { FriendsScreen } from '../screens/FriendsScreen.tsx';
 import { HomeScreen } from '../screens/HomeScreen.tsx';
@@ -24,6 +25,8 @@ import { TutorialScreen } from '../screens/TutorialScreen.tsx';
 import { WelcomeScreen } from '../screens/WelcomeScreen.tsx';
 import { useTheme } from '../theme/useTheme.ts';
 import { GalleryScreen } from '../ui/gallery.tsx';
+import { SystemHeader } from '../ui/SystemHeader.tsx';
+import { SCREEN_BODY_TEST_ID, SCREEN_TEST_ID } from '../ui/webShellLayout.ts';
 import { withBaseUrl } from './baseUrl.ts';
 import { devScreens, initialParams, linking, type ParamList } from './linking.ts';
 import { initialRoute, routes, type RouteName } from './routes.ts';
@@ -40,7 +43,21 @@ export function RootNavigator() {
   const theme = { ...base, colors: { ...base.colors, background: color.ground, card: color.surface, text: color.text, border: color.border } };
   return (
     <NavigationContainer theme={theme} linking={navLinking}>
-      <Stack.Navigator initialRouteName={initialRoute}>
+      <Stack.Navigator
+        initialRouteName={initialRoute}
+        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ground } }}
+        screenLayout={({ children, route, navigation, options }) => (
+          <View testID={SCREEN_TEST_ID} style={[styles.screen, { backgroundColor: color.ground }]}>
+            <SystemHeader
+              routeName={route.name}
+              title={typeof options.title === 'string' ? options.title : undefined}
+              canGoBack={navigation.canGoBack()}
+              onBack={() => navigation.goBack()}
+            />
+            <View testID={SCREEN_BODY_TEST_ID} style={styles.body}>{children}</View>
+          </View>
+        )}
+      >
         {routes.map((r) => (
           <Stack.Screen key={r.name} name={r.name} component={screens[r.name] ?? StubScreen} options={{ title: r.title }}
             initialParams={r.name === initialRoute ? initialParams : undefined} />
@@ -50,3 +67,8 @@ export function RootNavigator() {
     </NavigationContainer>
   );
 }
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  body: { flex: 1 },
+});
