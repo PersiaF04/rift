@@ -38,6 +38,19 @@ export const TRIAL_SETS: Record<TargetRank, readonly TrialTaskSpec[]> = {
   ],
 };
 
+const HOUR_MS = 3_600_000;
+/** Trial window and retry cooldown (docs/prd/progression.md; fixtures/progression.json). */
+export const TRIAL_WINDOW_MS = 72 * HOUR_MS;
+export const TRIAL_COOLDOWN_MS = 24 * HOUR_MS;
+
+/** Earliest retry after a trial expired at `expiredAt` (anchored on the deadline, not on when expiry was seen). */
+export const retryAllowedAt = (expiredAt: number): number => expiredAt + TRIAL_COOLDOWN_MS;
+
+/** The first pending task (lowest position) matching a verified proof's type and effort, or null. */
+export function matchTrialTask(tasks: readonly TrialTaskState[], m: TrialTaskSpec): TrialTaskState | null {
+  return tasks.find((t) => t.status === 'pending' && t.taskType === m.taskType && t.effort === m.effort) ?? null;
+}
+
 export const trialSetFor = (targetRank: TargetRank): readonly TrialTaskSpec[] => TRIAL_SETS[targetRank];
 
 /** Server-decided pass rule: every task in the mixed set must be approved before expiry. */

@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { stripeSubscriptionToEvent, isStripeSubscriptionEvent } from './stripe-events.ts';
+import { BillingError, ingestSubscriptionEvent, type SubscriptionDeps } from './subscriptions.ts';
 import { orderSubscriptionEvent, subscriptionKey, type SubscriptionGuard, type SubscriptionOwner } from './ordering.ts';
 
 export type EntitlementAction = { eventId: string; playerId: string; kind: 'grant' | 'revoke'; subscriptionId: string | null; occurredAt: number };
@@ -14,6 +16,8 @@ export interface WebhookStore {
 export type WebhookDeps = {
   webhookSecret: string; store: WebhookStore; onEntitlement: (action: EntitlementAction) => Promise<void>;
   nowSec?: () => number; toleranceSec?: number;
+  /** When set, customer.subscription.* goes through the shared reducer and checkout grants are bypassed. */
+  subscriptions?: SubscriptionDeps; graceMs?: number;
 };
 export type WebhookResult =
   | { ok: true; status: 'applied' | 'duplicate' | 'stale' | 'ignored'; eventId: string }
@@ -57,7 +61,7 @@ export function createMemoryWebhookStore(): WebhookStore {
   };
 }
 
-type StripeEvent = { id?: string; type?: string; created?: number; livemode?: boolean; data?: { object?: { id?: string; client_reference_id?: string; subscription?: string; payment_status?: string; metadata?: Record<string, string> } } };
+type StripeEvent = { id?: string; type?: string; created?: number; livemode?: boolean; data?: { object?: { id?: string; status?: string; cancel_at_period_end?: boolean; current_period_start?: number; current_period_end?: number; items?: { data?: { current_period_end?: number; current_period_start?: number }[] }; client_reference_id?: string; subscription?: string; payment_status?: string; metadata?: Record<string, string> } } };
 export async function handleStripeWebhook(deps: WebhookDeps, rawBody: string, sigHeader: string | undefined): Promise<WebhookResult> {
   const nowSec = (deps.nowSec ?? (() => Math.floor(Date.now() / 1000)))();
   if (!verifyStripeSignature(rawBody, sigHeader, deps.webhookSecret, nowSec, deps.toleranceSec)) return { ok: false, reason: 'invalid_signature' };
@@ -65,6 +69,7 @@ export async function handleStripeWebhook(deps: WebhookDeps, rawBody: string, si
   try { event = JSON.parse(rawBody) as StripeEvent; } catch { return { ok: false, reason: 'invalid_payload' }; }
   if (!event.id || !event.type || !Number.isInteger(event.created)) return { ok: false, reason: 'invalid_payload' };
   if (event.livemode !== false) return { ok: false, reason: 'live_mode_rejected' };
+  if (deps.subscriptions) return handleSubscriptionEvent(deps, deps.subscriptions, event);
   const obj = event.data?.object, playerId = obj?.client_reference_id ?? obj?.metadata?.player_id;
   const kind = (event.type === 'checkout.session.completed' && obj?.payment_status !== 'unpaid') || event.type === 'checkout.session.async_payment_succeeded' ? 'grant'
     : event.type === 'customer.subscription.deleted' ? 'revoke' : null;
@@ -75,4 +80,18 @@ export async function handleStripeWebhook(deps: WebhookDeps, rawBody: string, si
   const status = await deps.store.applyOnce(event.id, event.type, () => deps.onEntitlement({ eventId: event.id!, playerId, kind, subscriptionId, occurredAt }), guard);
   if (status === 'conflict') return { ok: false, reason: 'receipt_owned_by_another_player' };
   return { ok: true, status, eventId: event.id };
+}
+
+async function handleSubscriptionEvent(deps: WebhookDeps, subs: SubscriptionDeps, event: StripeEvent): Promise<WebhookResult> {
+  const eventId = event.id!;
+  if (!isStripeSubscriptionEvent(event.type)) return { ok: true, status: 'ignored', eventId };
+  try {
+    const mapped = stripeSubscriptionToEvent(event, { graceMs: deps.graceMs });
+    if (!mapped) return { ok: true, status: 'ignored', eventId };
+    return { ok: true, status: (await ingestSubscriptionEvent(subs, mapped)).status, eventId };
+  } catch (err) {
+    if (err instanceof BillingError && err.code === 'invalid_event') return { ok: false, reason: 'invalid_payload' };
+    if (err instanceof BillingError && err.code === 'receipt_owned_by_another_player') return { ok: false, reason: 'receipt_owned_by_another_player' };
+    throw err;
+  }
 }

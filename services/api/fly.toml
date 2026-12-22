@@ -3,8 +3,9 @@ primary_region = 'lhr'
 [build]
   dockerfile = '../../Dockerfile'
   build-target = 'api'
-[deploy]
-  release_command = "sh -c 'DATABASE_URL=\"${DATABASE_URL_DIRECT:?DATABASE_URL_DIRECT is required}\" node --experimental-strip-types services/api/src/db/migrate.ts'"
+[env]
+  RUN_NOTIFIER = '1'
+  RUN_REALTIME = '1'
 [http_service]
   internal_port = 3000
   force_https = true

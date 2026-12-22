@@ -39,14 +39,8 @@ test("rethrows non-404 GitHub API errors", async () => {
   await assert.rejects(shouldPublishPreview({ ...base, github: fakeGithub({ status: 500 }) }));
 });
 
-test("preview.yml publishes main to gh-pages root and batches PR previews", () => {
+test("preview.yml no longer publishes to gh-pages and retains maestro-e2e", () => {
   const yml = readFileSync(".github/workflows/preview.yml", "utf8");
-  assert.match(yml, /push:\n\s+branches: \[main\]/);
-  assert.match(yml, /types: \[opened, ready_for_review, reopened, closed\]/);
-  assert.doesNotMatch(yml, /\bsynchronize\b/);
-  assert.match(yml, /main-preview:/);
-  assert.match(yml, /EXPO_BASE_URL: \/\$\{\{ github\.event\.repository\.name \}\}\n/);
-  assert.match(yml, /keep_files: true/);
-  assert.match(yml, /requestPagesBuild/);
-  assert.match(yml, /scripts\/ci\/preview-throttle\.mjs/);
+  assert.match(yml, /maestro-e2e:/);
+  assert.doesNotMatch(yml, /peaceiris\/actions-gh-pages|gh-pages|main-preview:|web-preview:|cleanup-preview:/);
 });
