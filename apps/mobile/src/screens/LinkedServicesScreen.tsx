@@ -34,7 +34,7 @@ export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<Para
     setState(toLinkedState(await port.list()));
   }, [port]);
 
-  useEffect(() => { keys.current = {}; preview ? setState(preview) : void load(); }, [nav.params?.state, load]);
+  useEffect(() => { keys.current = {}; if (preview) setState(preview); else void load(); }, [nav.params?.state, load]);
 
   const act = async (kind: 'connect' | 'disconnect', id: ServiceId) => {
     const slot = `${kind}:${id}`;
@@ -52,7 +52,6 @@ export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<Para
   return (
     <SafeAreaView edges={['bottom']} style={[styles.screen, { backgroundColor: color.ground }]}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text variant="title">Linked services</Text>
         <Text muted>Link accounts to verify coding and reading Rifts. Past awards stay safe if a link breaks.</Text>
         {state.kind !== 'ready' ? (
           <StateView state={state} copy={copyFor('LinkedServices')} onAction={() => (state.kind === 'empty' ? void act('connect', 'github') : void load())} />

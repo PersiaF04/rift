@@ -52,7 +52,6 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
   if (state.kind !== 'ready') {
     return (
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-        <Text variant="title">Weekly Ledger</Text>
         <StateView state={state} copy={copyFor('Ledger')} onAction={load} />
       </ScrollView>
     );
@@ -78,7 +77,6 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       <Text variant="caption" muted>{`Week of ${state.data.weekOf}`}</Text>
-      <Text variant="title">Weekly Ledger</Text>
       {panels.map((panel, i) => (
         <PanelCard key={panel.id} panel={panel} index={i} total={panels.length} revealed={i < revealed} isBiggest={i === biggest} reducedMotion={reducedMotion} />
       ))}
