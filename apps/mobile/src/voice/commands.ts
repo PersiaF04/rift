@@ -39,6 +39,8 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   Inbox: ['open notification', 'open inbox'],
   NotificationSettings: ['save', 'save notification settings'],
   Paywall: ['trial', 'start my trial'],
+  SignIn: ['sign in', 'use passkey'],
+  AccountClaim: ['save account', 'keep my progress'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
@@ -140,6 +142,8 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Inbox: ['open', 'open notification', 'open inbox'],
   NotificationSettings: ['save', 'save settings', 'save notification settings'],
   Paywall: ['start trial', 'subscribe'],
+  SignIn: ['sign in', 'use passkey', 'continue with passkey'],
+  AccountClaim: ['save account', 'keep my progress', 'save with passkey'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {
