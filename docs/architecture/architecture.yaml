@@ -46,6 +46,10 @@ elements:
     kind: external
     name: Sign-in and device integrity
     description: Passkeys, Sign in with Apple and Google, and App Attest / Play Integrity for proof captures.
+  - id: chat-providers
+    kind: external
+    name: House group chats
+    description: Telegram Bot API and WhatsApp Cloud API; opt-in per household, test chats only until launch, text-only (never proof images).
 
   # Containers
   - id: mobile
@@ -96,6 +100,12 @@ elements:
     name: Media workers
     technology: ffmpeg, TypeScript
     description: Weekly Ledger webtoons and highlight reels; first work to shed under load.
+  - id: notifier
+    kind: container
+    parent: rift
+    name: Notifier worker
+    technology: TypeScript, outbox consumer
+    description: Push inbox (APNs/FCM) and opt-in house-chat Keeper posts (rota, turns, results; text-only, deduped by outbox pos).
   - id: db
     kind: database
     parent: rift
@@ -138,6 +148,9 @@ relationships:
   - { from: proof-workers, to: db, verb: records verdicts and settles AI cost, technology: SQL }
   - { from: db, to: cache, verb: feeds leaderboards from the outbox relay, technology: outbox relay, async: true }
   - { from: db, to: realtime, verb: streams committed events to, technology: outbox relay, async: true }
+  - { from: db, to: notifier, verb: streams rota and verdict events to, technology: outbox relay, async: true }
+  - { from: notifier, to: db, verb: reads chat links and records delivery dedupe in, technology: SQL }
+  - { from: notifier, to: chat-providers, verb: "posts text-only rota, turns and results to opted-in test chats via", technology: HTTPS }
   - { from: api, to: media-workers, verb: enqueues Ledger and reel jobs, technology: Postgres queue, async: true }
   - { from: media-workers, to: voice-ai, verb: generates narration and portraits, technology: HTTPS }
   - { from: media-workers, to: media-store, verb: writes kept media, technology: HTTPS }

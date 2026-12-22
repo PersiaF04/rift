@@ -24,7 +24,9 @@ CREATE TABLE IF NOT EXISTS ai_reservation (
 );
 -- Reserve (wrapped in a SAVEPOINT inside the action transaction):
 --   INSERT INTO ai_budget (player_id, month) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+--   SELECT 1 FROM ai_budget WHERE player_id = $1 AND month = $2 FOR UPDATE;
+--   If ai_reservation already has $reservation_id: return the stored outcome, hold nothing more.
 --   UPDATE ai_budget SET held_cents = held_cents + $est
 --     WHERE player_id = $1 AND month = $2 AND held_cents + settled_cents + $est <= $ceiling RETURNING held_cents;
 --   If 0 rows: over ceiling -> no ai_reservation row; write witness_confirmation + housemate task.
---   Else: INSERT INTO ai_reservation (...) ON CONFLICT (reservation_id) DO NOTHING.
+--   Else: INSERT INTO ai_reservation (...).

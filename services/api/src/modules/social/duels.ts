@@ -1,0 +1,81 @@
+import { randomUUID } from 'node:crypto';
+import type { Isolation } from '../../db/ports.ts';
+
+/** Named isolation level for the duel settlement read-then-write race (DDIA 8, E10.R4). */
+export const DUEL_SETTLEMENT_ISOLATION: Isolation = 'SERIALIZABLE';
+
+export type DuelOutcome = 'challenger' | 'opponent' | 'tie';
+export type WeeklyDuel = {
+  id: string; weekKey: string; challengerId: string; opponentId: string;
+  endsAt: number; status: 'active' | 'settled'; idempotencyKey: string;
+};
+export type DuelResult = {
+  duelId: string; weekKey: string; challengerId: string; opponentId: string;
+  challengerXp: number; opponentXp: number; winnerId: string | null;
+  outcome: DuelOutcome; decidedAt: string; isolation: Isolation;
+};
+export type DuelOutboxEvent = { type: 'duel.decided'; payload: DuelResult };
+export type CreateDuelInput = {
+  weekKey: string; challengerId: string; opponentId: string; endsAt: number; idempotencyKey: string;
+};
+export type DuelDeps = { store: DuelStore; now: () => number; id?: () => string };
+
+export interface DuelTx {
+  lockDuel(duelId: string): Promise<WeeklyDuel | null>;
+  getResult(duelId: string): Promise<DuelResult | null>;
+  sumWeeklyXp(playerId: string, weekKey: string): Promise<number>;
+  saveResult(result: DuelResult): Promise<void>;
+  enqueueOutbox(event: DuelOutboxEvent): Promise<void>;
+}
+
+export interface DuelStore {
+  create(duel: WeeklyDuel): Promise<WeeklyDuel>;
+  tx<T>(isolation: Isolation, fn: (tx: DuelTx) => Promise<T>): Promise<T>;
+}
+
+/** Pure rule: decides a weekly XP duel winner from authoritative server-side totals. */
+export function decideWinner(
+  challengerId: string, opponentId: string, challengerXp: number, opponentXp: number,
+): { winnerId: string | null; outcome: DuelOutcome } {
+  const c = Math.max(0, challengerXp);
+  const o = Math.max(0, opponentXp);
+  if (c > o) return { winnerId: challengerId, outcome: 'challenger' };
+  if (o > c) return { winnerId: opponentId, outcome: 'opponent' };
+  return { winnerId: null, outcome: 'tie' };
+}
+
+export async function createWeeklyDuel(deps: DuelDeps, input: CreateDuelInput): Promise<WeeklyDuel> {
+  if (!input.weekKey || !input.idempotencyKey || !input.challengerId || !input.opponentId) {
+    throw new Error('weekKey, idempotencyKey, challengerId and opponentId are required');
+  }
+  if (input.challengerId === input.opponentId) throw new Error('cannot duel self');
+  if (input.endsAt <= deps.now()) throw new Error('endsAt must be in the future');
+  return deps.store.create({ ...input, id: (deps.id ?? randomUUID)(), status: 'active' });
+}
+
+/** Settles an ended weekly duel server-side inside a SERIALIZABLE transaction. */
+export function settleWeeklyDuel(
+  deps: DuelDeps, duelId: string,
+): Promise<{ result: DuelResult; decided: boolean }> {
+  return deps.store.tx(DUEL_SETTLEMENT_ISOLATION, async (tx) => {
+    const duel = await tx.lockDuel(duelId);
+    if (!duel) throw new Error(`duel not found: ${duelId}`);
+    if (duel.status === 'settled') {
+      const existing = await tx.getResult(duelId);
+      if (!existing) throw new Error(`missing result for settled duel: ${duelId}`);
+      return { result: existing, decided: false };
+    }
+    if (deps.now() < duel.endsAt) throw new Error('duel has not ended');
+    const challengerXp = await tx.sumWeeklyXp(duel.challengerId, duel.weekKey);
+    const opponentXp = await tx.sumWeeklyXp(duel.opponentId, duel.weekKey);
+    const { winnerId, outcome } = decideWinner(duel.challengerId, duel.opponentId, challengerXp, opponentXp);
+    const result: DuelResult = {
+      duelId: duel.id, weekKey: duel.weekKey, challengerId: duel.challengerId, opponentId: duel.opponentId,
+      challengerXp, opponentXp, winnerId, outcome,
+      decidedAt: new Date(deps.now()).toISOString(), isolation: DUEL_SETTLEMENT_ISOLATION,
+    };
+    await tx.saveResult(result);
+    await tx.enqueueOutbox({ type: 'duel.decided', payload: result });
+    return { result, decided: true };
+  });
+}
