@@ -1,4 +1,4 @@
-import type { IdempotencyKey, ProofReceipt } from '../api/types.ts';
+import type { IdempotencyKey, ProofReceipt, Surface } from '../api/types.ts';
 import { gate } from '../lens/gates.ts';
 import { sealProof, submitProof, type Attest } from '../lens/proof.ts';
 import { isRedacted, redact, type Frame, type LensDevice } from '../lens/redact.ts';
@@ -6,7 +6,9 @@ import { copyFor } from '../navigation/routes.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
 import { tutorialRiftId } from './onboardingSteps.ts';
 
-export type DeskScan = { ok: true; frame: Frame; lines: string[] } | { ok: false; note: string };
+export type DeskScan =
+  | { ok: true; frame: Frame; surface: Surface; mode: 'ar' | 'fallback'; redactedKinds: readonly string[]; lines: string[] }
+  | { ok: false; note: string };
 export type AcceptOutcome = { ok: true; offline: boolean; before: Frame; note?: string } | { ok: false; note: string };
 export type SealOutcome = { ok: true; offline: boolean; receipt?: ProofReceipt; note: string } | { ok: false; note: string };
 
@@ -19,12 +21,16 @@ export async function scanDesk(lens: LensDevice): Promise<DeskScan> {
   if (!device || !scan) return { ok: false, note: redactionFailed };
   if (!scan.surface) return { ok: false, note: 'Point at your desk and try again.' };
   const { mode, reasons } = gate(device);
+  const redactedKinds = scan.redacted.map((r) => r.kind);
   return {
     ok: true,
     frame: scan.frame,
+    surface: scan.surface,
+    mode,
+    redactedKinds,
     lines: [
       `A ${scan.surface} is in view`,
-      scan.redacted.length ? `Hidden on this phone: ${scan.redacted.map((r) => r.kind).join(', ')}` : 'Nothing private in view',
+      redactedKinds.length ? `Hidden on this phone: ${redactedKinds.join(', ')}` : 'Nothing private in view',
       mode === 'ar' ? 'Lens view' : `Flat view: ${reasons.join(', ')}`,
     ],
   };

@@ -82,9 +82,20 @@ test("the result reads the verdict; a rejection is ready content, never an error
   assert.match(rejected.data.lines[0], /^Rejected: /);
   assert.notEqual((await loadScreen("Result", replay("empty"))).kind, "empty");
 });
-
 test("judging shows a server-supplied ETA when pending and never invents a fixed one", async () => {
   assert.deepEqual((await loadScreen("Judging", replay("normal"))).data.lines, ["The Keeper is checking"]);
   const pending = { getVerdict: async (proofId) => ({ ok: true, value: { proofId, status: "pending_verification", estimateSeconds: 35 } }) };
   assert.deepEqual((await loadScreen("Judging", pending)).data.lines, ["The Keeper is checking, about 35 seconds"]);
+});
+
+test("inbox, notification settings and deep-linked Rift/proof/Ledger screens load their exact targets", async () => {
+  const lens = createReplayLens();
+  assert.match((await loadScreen("Inbox", replay("normal"), lens)).data.lines[0], /^A Rift is waiting:/);
+  assert.deepEqual(await loadScreen("Inbox", replay("empty"), lens), { kind: "empty" });
+  assert.deepEqual(await loadScreen("Inbox", replay("offline"), lens), { kind: "offline" });
+  assert.deepEqual((await loadScreen("NotificationSettings", replay("normal"), lens)).data.lines, ["Quiet hours 22:00–8:00", "Weekly cap 14"]);
+  assert.equal((await loadScreen("RiftWindow", replay("normal"), lens, { riftId: "rift-sink" })).data.lines[0], "Empty the sink");
+  assert.deepEqual(await loadScreen("RiftWindow", replay("normal"), lens, { riftId: "missing" }), { kind: "error", retryable: false });
+  assert.equal((await loadScreen("Ledger", replay("normal"), lens, { ledgerId: "2026-W49" })).data.lines[0], "Ledger 2026-W49");
+  assert.deepEqual(await loadScreen("Ledger", replay("normal"), lens), { kind: "empty" });
 });
