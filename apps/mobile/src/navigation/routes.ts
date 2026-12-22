@@ -10,7 +10,7 @@ import type { StateCopy } from '../states/screenState.ts';
 export type RouteName =
   | 'Welcome' | 'CameraPriming' | 'Lens' | 'RiftWindow' | 'ActiveRift' | 'ProofCapture'
   | 'Judging' | 'Result' | 'RankUp' | 'Home' | 'Status' | 'RankTrial' | 'Tutorial'
-  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger';
+  | 'Household' | 'RotaWeek' | 'Invite' | 'SpotCheck' | 'Friends' | 'ProfileSetup' | 'Settings' | 'Privacy' | 'KeeperSettings' | 'Ledger' | 'Inbox' | 'NotificationSettings';
 
 export type Route = {
   id: `S${number}`;
@@ -75,6 +75,11 @@ export const routes: readonly Route[] = [
   { id: 'S20', name: 'Friends', title: t('route.Friends.title'), primary: { label: t('route.Friends.primary') },
     copy: { empty: { title: t('route.Friends.emptyTitle'), body: t('route.Friends.emptyBody') },
       loading: t('route.Friends.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.Friends.offlineBody') } } },
+  { id: 'S21', name: 'Inbox', title: t('route.Inbox.title'), primary: { label: t('route.Inbox.primary'), next: 'Home' },
+    copy: { empty: { title: t('route.Inbox.emptyTitle'), body: t('route.Inbox.emptyBody') }, loading: t('route.Inbox.loading'),
+      offline: { title: t('route.default.offlineTitle'), body: t('route.Inbox.offlineBody') } } },
+  { id: 'S23', name: 'NotificationSettings', title: t('route.NotificationSettings.title'), primary: { label: t('route.NotificationSettings.primary'), next: 'Inbox' },
+    copy: { loading: t('route.NotificationSettings.loading') } },
   { id: 'S11', name: 'ProfileSetup', title: t('route.ProfileSetup.title'), primary: { label: t('route.ProfileSetup.primary'), next: 'Status' },
     copy: { empty: { title: t('route.ProfileSetup.emptyTitle'), body: t('route.ProfileSetup.emptyBody') },
       loading: t('route.ProfileSetup.loading'), offline: { title: t('route.default.offlineTitle'), body: t('route.ProfileSetup.offlineBody') } } },

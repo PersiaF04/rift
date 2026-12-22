@@ -36,6 +36,8 @@ const primaryAliases: Record<RouteName, readonly string[]> = {
   Privacy: ['export', 'export my data'],
   KeeperSettings: ['save', 'save settings'],
   Ledger: ['share ledger', 'share my ledger'],
+  Inbox: ['open notification', 'open inbox'],
+  NotificationSettings: ['save', 'save notification settings'],
 };
 
 const genericPrimary = new Set(['next', 'go', 'do it']);
@@ -134,6 +136,8 @@ const ROUTE_TRIGGERS: Record<RouteName, readonly string[]> = {
   Privacy: ['privacy', 'open privacy', 'my data'],
   KeeperSettings: ['save', 'save settings', 'save keeper settings'],
   Ledger: ['share the ledger', 'share my ledger'],
+  Inbox: ['open', 'open notification', 'open inbox'],
+  NotificationSettings: ['save', 'save settings', 'save notification settings'],
 };
 
 export function triggersFor(name: RouteName): readonly string[] {
