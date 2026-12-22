@@ -25,7 +25,7 @@ test('committed eas.json passes EAS preview profile validation and rejects inval
   assert.equal(validateEasPreviewConfig({ easConfig: bad }).errors.length, 5);
 });
 
-test('preview profile must carry an https API URL matching the web preview fallback', () => {
+test('preview profile must carry an https API URL equal to the cloudflare-pages.yml fallback', () => {
   const eas = JSON.parse(readFileSync('apps/mobile/eas.json', 'utf8'));
   for (const url of [undefined, 'http://api.example.com']) {
     const cfg = structuredClone(eas);
