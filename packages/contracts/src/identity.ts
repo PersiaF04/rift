@@ -1,4 +1,4 @@
-export const IDENTITY_CONTRACT_VERSION = '0.1.0';
+export const IDENTITY_CONTRACT_VERSION = '0.2.0';
 
 export type OAuthProvider = 'apple' | 'google';
 export type IdentityProvider = 'passkey' | OAuthProvider;
@@ -17,7 +17,22 @@ export interface PasskeyRegisterRequest {
   publicKey: string;
   clientDataJSON: string;
   authenticatorData: string;
+  /** base64url CBOR {fmt, attStmt, authData}; the server only accepts fmt "none". */
+  attestationObject?: string;
   anonymousPlayerId?: string;
+}
+
+export interface PasskeyChallengeRequest {
+  kind: ChallengeKind;
+}
+
+export interface OAuthNonceRequest {
+  provider: OAuthProvider;
+}
+
+export interface OAuthNonceResponse {
+  nonce: string;
+  expiresAt: string;
 }
 
 export interface PasskeyAssertRequest {
@@ -56,6 +71,19 @@ export type AuthErrorCode =
   | 'account_exists'
   | 'provider_unavailable';
 
+/** HTTP status for each auth error; unknown codes must be treated as 500 by callers. */
+export const AUTH_ERROR_STATUS: Readonly<Record<AuthErrorCode, number>> = Object.freeze({
+  invalid_challenge: 400,
+  expired_challenge: 400,
+  invalid_credential: 401,
+  sign_count_replay: 401,
+  invalid_token: 401,
+  audience_mismatch: 401,
+  nonce_mismatch: 401,
+  account_exists: 409,
+  provider_unavailable: 503,
+});
+
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -80,11 +108,23 @@ export function parsePasskeyRegisterRequest(input: unknown): ParseResult<Passkey
   const publicKey = reqStr(input, 'publicKey', 4096);
   const clientDataJSON = reqStr(input, 'clientDataJSON', 4096);
   const authenticatorData = reqStr(input, 'authenticatorData', 4096);
+  const attestationObject = optStr(input, 'attestationObject', 8192);
   const anonymousPlayerId = optStr(input, 'anonymousPlayerId');
-  if (!challenge || !credentialId || !publicKey || !clientDataJSON || !authenticatorData || anonymousPlayerId === null) {
+  if (!challenge || !credentialId || !publicKey || !clientDataJSON || !authenticatorData || attestationObject === null || anonymousPlayerId === null) {
     return { ok: false, error: 'invalid passkey register payload' };
   }
-  return { ok: true, value: { challenge, credentialId, publicKey, clientDataJSON, authenticatorData, ...(anonymousPlayerId ? { anonymousPlayerId } : {}) } };
+  return {
+    ok: true,
+    value: {
+      challenge,
+      credentialId,
+      publicKey,
+      clientDataJSON,
+      authenticatorData,
+      ...(attestationObject ? { attestationObject } : {}),
+      ...(anonymousPlayerId ? { anonymousPlayerId } : {}),
+    },
+  };
 }
 
 export function parsePasskeyAssertRequest(input: unknown): ParseResult<PasskeyAssertRequest> {
@@ -109,4 +149,26 @@ export function parseOAuthTokenRequest(input: unknown): ParseResult<OAuthTokenRe
   const anonymousPlayerId = optStr(input, 'anonymousPlayerId');
   if (!idToken || !nonce || anonymousPlayerId === null) return { ok: false, error: 'invalid oauth token payload' };
   return { ok: true, value: { provider, idToken, nonce, ...(anonymousPlayerId ? { anonymousPlayerId } : {}) } };
+}
+
+export function parsePasskeyChallengeRequest(input: unknown): ParseResult<PasskeyChallengeRequest> {
+  if (!isRecord(input)) return { ok: false, error: 'body must be an object' };
+  const kind = Object.hasOwn(input, 'kind') ? input.kind : null;
+  if (kind !== 'register' && kind !== 'assert') return { ok: false, error: 'kind must be register or assert' };
+  return { ok: true, value: { kind } };
+}
+
+export function parseOAuthNonceRequest(input: unknown): ParseResult<OAuthNonceRequest> {
+  if (!isRecord(input)) return { ok: false, error: 'body must be an object' };
+  const provider = Object.hasOwn(input, 'provider') ? input.provider : null;
+  if (provider !== 'apple' && provider !== 'google') return { ok: false, error: 'provider must be apple or google' };
+  return { ok: true, value: { provider } };
+}
+
+export function parseOAuthNonceResponse(input: unknown): ParseResult<OAuthNonceResponse> {
+  if (!isRecord(input)) return { ok: false, error: 'body must be an object' };
+  const nonce = reqStr(input, 'nonce', 256);
+  const expiresAt = reqStr(input, 'expiresAt', 64);
+  if (!nonce || !expiresAt || Number.isNaN(Date.parse(expiresAt))) return { ok: false, error: 'invalid oauth nonce response' };
+  return { ok: true, value: { nonce, expiresAt } };
 }
