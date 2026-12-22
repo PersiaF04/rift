@@ -11,17 +11,12 @@ test('parseLinks reads Closes/Fixes/Resolves and Part of, case-insensitive and d
   assert.deepEqual(parseLinks('see #10, discloses #13'), { closes: [], partOf: [] });
 });
 
-test('checkLinks passes Closes or Part of for an open issue', async () => {
+test('checkLinks passes Closes or Part of an open issue, else says what to add', async () => {
   assert.equal((await checkLinks('Closes #10', lookup)).ok, true);
   assert.equal((await checkLinks('Part of #13', lookup)).ok, true);
-});
-
-test('checkLinks fails with what to add when nothing is linked', async () => {
   const r = await checkLinks('Refactor only, related to #10', lookup);
   assert.equal(r.ok, false);
-  assert.match(r.message, /Closes #N/);
-  assert.match(r.message, /Part of #N/);
-  assert.match(r.message, /last PR of the stack must say Closes/);
+  assert.match(r.message, /Closes #N[\s\S]*Part of #N[\s\S]*last PR of the stack must say Closes/);
 });
 
 test('checkLinks rejects closed issues, PR numbers and unknown numbers', async () => {
@@ -39,13 +34,8 @@ test('closeLinked closes only open Closes targets, never Part of', async () => {
 
 test('githubIssues maps REST responses to states', async () => {
   const replies = { 1: [200, { state: 'open' }], 2: [200, { state: 'open', pull_request: {} }], 3: [404, {}], 4: [500, {}] };
-  const fetchImpl = async (url) => {
-    const [status, json] = replies[url.split('/').pop()];
-    return { status, ok: status < 300, json: async () => json };
-  };
-  const gh = githubIssues({ repo: 'o/r', token: 't', fetchImpl });
-  assert.equal(await gh.state(1), 'open');
-  assert.equal(await gh.state(2), 'pull');
-  assert.equal(await gh.state(3), 'missing');
+  const reply = ([status, json]) => ({ status, ok: status < 300, json: async () => json });
+  const gh = githubIssues({ repo: 'o/r', token: 't', fetchImpl: async (url) => reply(replies[url.split('/').pop()]) });
+  assert.deepEqual([await gh.state(1), await gh.state(2), await gh.state(3)], ['open', 'pull', 'missing']);
   await assert.rejects(gh.state(4), /GitHub API 500/);
 });
