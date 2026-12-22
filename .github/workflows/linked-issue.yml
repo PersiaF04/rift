@@ -1,0 +1,47 @@
+name: linked-issue
+
+# Every PR names its issue (#583). Approach from PersiaF04/mend's linked-issue.yml.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, closed]
+  merge_group:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.action == 'closed' && 'close' || 'check' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  linked-issue:
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+      - name: PR body links an open issue (Closes #N or Part of #N)
+        # In the merge queue the PR was already checked; pass so the required check reports.
+        if: github.event_name == 'pull_request'
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: node scripts/ci/linked-issue.mjs check
+
+  close-linked-issues:
+    if: github.event.action == 'closed' && github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Close the issues the PR names, whatever its base
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: node scripts/ci/linked-issue.mjs close
