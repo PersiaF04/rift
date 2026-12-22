@@ -49,7 +49,6 @@ export function RotaWeekScreen({ navigation, route: nav }: NativeStackScreenProp
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">{screen.title}</Text>
       {state.kind !== 'ready' ? <StateView state={state} copy={copyFor(nav.name)} onAction={retry} /> : (
         <>
           {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
