@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
-import { parseScale, type ParamList } from '../navigation/linking.ts';
+import { opener, type ParamList, parseScale } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { useSfx } from '../sound/useSfx.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -117,7 +117,7 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
   const { state, retry } = useScreen(nav.name, nav.params?.state);
   const { play } = useSfx();
   useEffect(() => { if (state.kind === 'ready') play('system-open'); }, [state.kind, n, play]);
-  const skip = () => navigation.push(target.name, target.params);
+  const skip = () => opener(navigation).push(target.name, target.params);
   const padding = { paddingBottom: space[6] + insets.bottom, paddingLeft: space[4] + insets.left, paddingRight: space[4] + insets.right };
   return (
     <ThemeOverride value={{ textScale: scale ?? textScale }}>
@@ -137,7 +137,7 @@ export function WelcomeScreen({ navigation, route: nav }: Props) {
           {state.kind === 'ready' ? (
             <>
               <PrimaryButton label={primary} disabled={!next}
-                onPress={() => next && navigation.push(next.name, scale ? { ...next.params, scale } : next.params)} />
+                onPress={() => next && opener(navigation).push(next.name, scale ? { ...next.params, scale } : next.params)} />
               <Button variant="link" label={secondary} onPress={skip} />
             </>
           ) : state.kind === 'offline' ? (
