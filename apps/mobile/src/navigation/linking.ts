@@ -1,9 +1,20 @@
+import type { Rank } from '../api/types.ts';
 import { welcomeNext } from '../flow/onboardingSteps.ts';
+import { parseDeepLink } from '../notifications/deepLinks.ts';
 import { devRoutes, route, routes, type DevRouteName, type RouteName } from './routes.ts';
 
 // `state` previews a designed state and `scale` previews Dynamic Type (1..3): rift://welcome?scale=2.5
-export type Params = { page?: number; state?: string; scale?: number; riftId?: string; proofId?: string; code?: string } | undefined;
+export type Params = {
+  page?: number; state?: string; scale?: number; riftId?: string; proofId?: string; appealId?: string;
+  ledgerId?: string; householdId?: string; duelId?: string; day?: number; rank?: Rank; code?: string;
+} | undefined;
 export type ParamList = Record<RouteName | DevRouteName, Params>;
+type StackNav = { dispatch: (action: { type: string; payload?: object }) => void };
+// Works around TS's 25-member union-tuple cap on React Navigation push/replace once RouteName exceeds 25 routes.
+export const pushRoute = (nav: StackNav, name: RouteName, params?: Params) =>
+  nav.dispatch({ type: 'PUSH', payload: { name, params } });
+export const replaceRoute = (nav: StackNav, name: RouteName, params?: Params) =>
+  nav.dispatch({ type: 'REPLACE', payload: { name, params } });
 
 export function parseScale(raw: string | number | undefined): number | undefined {
   const n = typeof raw === 'number' ? raw : raw === undefined ? NaN : Number(raw);
@@ -23,10 +34,19 @@ export const pathFor = (name: RouteName | DevRouteName) => name.replace(/(?<!^)(
 export const linking = {
   prefixes: ['rift://'],
   config: { screens: {
-    ...Object.fromEntries(routes.map((r) => [r.name, { path: pathFor(r.name), parse: { page: Number, scale: parseScale } }])),
+    ...Object.fromEntries(routes.map((r) => [r.name, { path: pathFor(r.name), parse: { page: Number, day: Number, scale: parseScale } }])),
     ...Object.fromEntries(devScreens.map((r) => [r.name, { path: pathFor(r.name) }])),
   } },
 };
+
+// Resolves notification deep links (including shorthand paths like /rift/<id>) into React Navigation state.
+export function resolveLinkPath(path: string) {
+  const raw = `rift://${path.replace(/^\/+/, '')}`;
+  const dest = parseDeepLink(raw);
+  if (!dest) return undefined;
+  const state = new URL(raw).searchParams.get('state') ?? undefined;
+  return { routes: [{ name: dest.name, params: state ? { ...dest.params, state } : dest.params }] };
+}
 
 // The primary action's destination: the welcome flow while onboarding, else the route table.
 export function destination(name: RouteName, params: Params): { name: RouteName; params: Params } | undefined {
