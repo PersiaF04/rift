@@ -1,4 +1,4 @@
-import type { Surface } from '../api/types.ts';
+import type { RedactionReceipt, Surface } from '../api/types.ts';
 import type { RegionKind } from '../audit/sample.ts';
 import type { DeviceReading } from './gates.ts';
 
@@ -12,8 +12,13 @@ export type LensDevice = { readDevice(): Promise<DeviceReading>; capture(): Prom
 
 const FILL: readonly [number, number, number, number] = [0, 0, 0, 255];
 const KINDS = new Set<Region['kind']>(['face', 'text', 'screen', 'document'] satisfies RegionKind[]);
-const verified = new WeakSet<Frame>();
+const verified = new WeakMap<Frame, number>(); // redacted frame → how many regions were covered
 export const isRedacted = (frame: Frame): boolean => verified.has(frame);
+/** The receipt intake requires: only `redact` can produce one, so a frame it did not verify has none. */
+export function redactionReceipt(...frames: Frame[]): RedactionReceipt | null {
+  const counts = frames.map((f) => verified.get(f));
+  return counts.every((n) => n !== undefined) ? { verdict: 'passed', regionCount: counts.reduce((a, n) => a + n, 0) } : null;
+}
 function clamp({ x, y, w, h }: Box, f: Frame): Box | null {
   if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) return null;
   const [x0, y0] = [Math.max(0, Math.floor(x)), Math.max(0, Math.floor(y))];
@@ -55,7 +60,7 @@ export async function redact(frame: Frame, detect: Detector): Promise<{ frame: F
     const screens = pairs.filter((p) => p.kind === 'screen'), solids = pairs.filter((p) => p.kind !== 'screen');
     if (!screens.every((p) => cells(p.box as Box).every((c) => pixelate(rgba, frame.width, c)))) return null;
     if (!solids.every((p) => solidFill(rgba, frame.width, p.box as Box))) return null;
-    const out = { ...frame, rgba }; verified.add(out);
+    const out = { ...frame, rgba }; verified.set(out, pairs.length);
     return { frame: out, surface: scene.surface, confidence: scene.confidence, redacted: scene.regions };
   } catch { return null; }
 }

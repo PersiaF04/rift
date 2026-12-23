@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { gate } from "../../apps/mobile/src/lens/gates.ts";
 import { sealProof, submitProof } from "../../apps/mobile/src/lens/proof.ts";
-import { isRedacted, redact } from "../../apps/mobile/src/lens/redact.ts";
+import { isRedacted, redact, redactionReceipt } from "../../apps/mobile/src/lens/redact.ts";
 import { toAuditRow } from "../../apps/mobile/src/audit/sample.ts";
 import { createReplayLens } from "../../apps/mobile/src/providers/replay/ReplayLens.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
@@ -80,6 +80,9 @@ test("redacted frames seal only in order, inside the nonce's life, with a matchi
   assert.deepEqual(proof.attestation, { kind: "placeholder", nonce: nonce.value, token: null });
   assert.equal((await submitProof(provider, proof, randomUUID())).value.status, "pending_verification");
   assert.deepEqual(uploads.map((u) => [u.nonce, u.beforeRef, u.afterRef]), [[nonce.value, before.id, after.id]]);
+  const regions = (await lens.detect(await lens.capture())).regions.length;
+  assert.deepEqual(uploads[0].redaction, { verdict: "passed", regionCount: 2 * regions }, "the upload carries the redaction receipt for both frames");
+  assert.equal(redactionReceipt(before, await lens.capture()), null, "a raw frame never gets a receipt");
   const base = { riftId, nonce, before, after, now };
   assert.equal(await sealProof({ ...base, now: new Date(now.getTime() + 600_000) }), null);
   assert.equal(await sealProof({ ...base, before: after, after: { ...before, capturedAt: "2000-01-01T00:00:00Z" } }), null);

@@ -12,6 +12,15 @@ const submissionBase = {
 /** Reference to a redacted frame already uploaded; frames never leave the phone unredacted. */
 const FrameRefSchema = z.string().min(1).max(512);
 
+/** The phone's statement that on-device redaction passed on these frames; intake refuses a camera proof without one. */
+export const RedactionReceiptSchema = z.strictObject({
+  verdict: z.literal("passed"),
+  regionCount: z.number().int().min(0).max(64),
+  beforeSha256: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  afterSha256: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+});
+export type RedactionReceipt = z.infer<typeof RedactionReceiptSchema>;
+
 export const NonceIssueResponseSchema = z.strictObject({
   nonce: ServerNonceSchema,
   expiresAt: IsoDateTimeSchema,
@@ -24,7 +33,7 @@ export const ProofSubmissionSchema = z.discriminatedUnion("kind", [
     ...submissionBase,
     /** App Attest / Play Integrity token bound to the nonce. */
     attestation: z.string().min(1),
-    redaction: z.literal(true),
+    redaction: RedactionReceiptSchema,
     beforeFrame: FrameRefSchema,
     afterFrame: FrameRefSchema,
   }),

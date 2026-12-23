@@ -41,7 +41,11 @@ export type ProofSubmission = {
   afterRef?: string;
   recallAnswers?: readonly string[];
   nonce?: string; attestation?: Attestation; // the server nonce and device attestation the capture is bound to
+  redaction?: RedactionReceipt; // camera only: intake refuses a camera proof without one
 };
+
+/** The phone's statement that on-device redaction passed on the submitted frames. */
+export type RedactionReceipt = { verdict: 'passed'; regionCount: number };
 
 export type ProofNonce = { value: string; expiresAt: string };
 export type Attestation = { kind: 'placeholder' | 'app_attest' | 'play_integrity'; nonce: string; token: string | null };

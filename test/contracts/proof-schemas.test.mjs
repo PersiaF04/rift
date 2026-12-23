@@ -12,7 +12,7 @@ const verdict = { proofId: uuid(1), source: "cloud", outcome: "approve", reason:
 const award = { proofId: uuid(1), amount: 40, reason: "Rift cleared", idempotencyKey: uuid(9), rankBefore: "E", rankAfter: "E" };
 const cam = {
   kind: "camera", idempotencyKey: uuid(9), nonce, questId: uuid(2),
-  attestation: "tok", redaction: true, beforeFrame: "f/b", afterFrame: "f/a",
+  attestation: "tok", redaction: { verdict: "passed", regionCount: 2 }, beforeFrame: "f/b", afterFrame: "f/a",
 };
 const hm = { kind: "housemate", idempotencyKey: uuid(10), nonce, questId: uuid(3), confirmerId: uuid(4), confirmed: true };
 const base = { id: uuid(1), questId: uuid(2), playerId: uuid(5), submittedAt: "2026-12-07T18:00:00Z" };
@@ -34,6 +34,9 @@ test("ProofSubmissionSchema enforces camera and housemate evidence", () => {
   bad(c.ProofSubmissionSchema, { ...cam, nonce: "short" });
   bad(c.ProofSubmissionSchema, { ...cam, idempotencyKey: "bad" });
   bad(c.ProofSubmissionSchema, { ...cam, redaction: false });
+  for (const redaction of [{ verdict: "failed", regionCount: 1 }, { verdict: "passed", regionCount: -1 }, { verdict: "passed", regionCount: 1, afterSha256: "nothex" }]) {
+    bad(c.ProofSubmissionSchema, { ...cam, redaction });
+  }
   ok(c.ProofSubmissionSchema, hm);
   bad(c.ProofSubmissionSchema, without(hm, "confirmerId"));
   bad(c.ProofSubmissionSchema, { ...hm, beforeFrame: "x" });
