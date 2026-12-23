@@ -108,3 +108,16 @@ test("the no-camera path and Maestro flow clear a non-camera Rift without visiti
   const flow = readFileSync("apps/mobile/.maestro/deny-camera-clear-rift.yaml", "utf8");
   for (const re of [/appId:\s*app\.rift\.mobile/, /camera:\s*deny/, /Allow camera/, /Play without the camera/, /Clear the floor/, /Pending verification/]) assert.match(flow, re);
 });
+
+test("CameraPrimingScreen frames S2 in SystemPanel with the denial as an alert strip and one primary in the footer", () => {
+  const screen = readFileSync("apps/mobile/src/screens/CameraPrimingScreen.tsx", "utf8");
+  const en = readFileSync("apps/mobile/src/i18n/en.ts", "utf8");
+  assert.match(screen, /<SystemPanel\b[^>]*kicker=\{t\('cameraPriming\.kicker'\)\}/);
+  assert.match(en, /'cameraPriming\.kicker':\s*'LENS \/\/ CAMERA ACCESS'/);
+  assert.match(screen, /accessibilityRole="alert"[^>]*style=\{\[styles\.alert, \{ borderLeftColor: color\.danger \}\]\}/);
+  assert.equal((screen.match(/<PrimaryButton\b/g) ?? []).length, 1, "one primary per screen");
+  assert.doesNotMatch(screen, /<Button label=/, "every other action is secondary");
+  const footer = screen.indexOf("<ActionFooter>");
+  assert.ok(footer > screen.lastIndexOf("</SystemPanel>"), "actions sit below the panel in the thumb zone");
+  assert.ok(screen.indexOf("<PrimaryButton") > footer);
+});
