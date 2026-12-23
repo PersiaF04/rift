@@ -1,39 +1,36 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { describeState } from "../../apps/mobile/src/states/screenState.ts";
-import { deepLinkFor } from "../../apps/mobile/src/notifications/deepLinks.ts";
+import { routeForTarget } from "../../apps/mobile/src/notifications/deepLinks.ts";
 import {
-  inboxCopy,
-  inboxItemTarget,
-  inboxRowLabel,
-  selectDefaultItem,
-  unreadCount,
+  inboxRowLabel, kindLabel, resolveSelection, selectDefaultItem, unreadCount, unreadSummary,
 } from "../../apps/mobile/src/notifications/inbox.ts";
 
 const items = [
-  { eventId: "e1", kind: "proof_judged", title: "Proof sealed", body: "Kitchen sink verified.", deepLink: deepLinkFor({ kind: "proof_judged", proofId: "p-9" }), createdAt: "2026-12-21T09:00:00Z", read: true },
-  { eventId: "e2", kind: "ledger_ready", title: "Weekly Ledger ready", body: "Week 51 is in.", deepLink: deepLinkFor({ kind: "ledger_ready", ledgerId: "2026-W51" }), createdAt: "2026-12-21T10:00:00Z", read: false },
+  { id: "e1", kind: "proof_judged", title: "Proof sealed", body: "Kitchen sink verified", createdAt: "2026-12-21T09:00:00Z", read: true, target: { kind: "proof_judged", proofId: "p-9" } },
+  { id: "e2", kind: "ledger_ready", title: "Weekly Ledger ready", body: "Week 51 is in", createdAt: "2026-12-21T10:00:00Z", read: false, target: { kind: "ledger_ready", ledgerId: "2026-W51" } },
 ];
 
-test("S21 inbox copy defines All clear, loading with words, retryable error and cached offline", () => {
-  assert.equal(describeState({ kind: "empty" }, inboxCopy).title, "All clear");
-  assert.equal(describeState({ kind: "loading" }, inboxCopy).title, "Loading your inbox");
-  assert.equal(describeState({ kind: "error", retryable: true }, inboxCopy).action, "Try again");
-  assert.match(describeState({ kind: "offline" }, inboxCopy).body, /cached/i);
-});
-
-test("inbox selects the first unread item, counts unread and resolves exact deep links", () => {
+test("S21 inbox selects the first unread item, counts unread and opens the exact target", () => {
   assert.equal(unreadCount(items), 1);
+  assert.equal(unreadCount([items[0]]), 0);
   assert.equal(selectDefaultItem(items), "e2");
   assert.equal(selectDefaultItem([items[0]]), "e1");
   assert.equal(selectDefaultItem([]), null);
-  assert.deepEqual(inboxItemTarget(items[0]), { kind: "proof_judged", proofId: "p-9" });
-  assert.deepEqual(inboxItemTarget(items[1]), { kind: "ledger_ready", ledgerId: "2026-W51" });
-  assert.equal(inboxItemTarget({ ...items[0], deepLink: "https://evil.example/proof/1" }), null);
+  assert.deepEqual(routeForTarget(items[1].target), { name: "Ledger", params: { ledgerId: "2026-W51" } });
 });
 
-test("inboxRowLabel spells out kind, title, body and read state for screen readers", () => {
-  assert.match(inboxRowLabel(items[0]), /Proof verdicts.*Proof sealed.*Read/);
-  assert.match(inboxRowLabel(items[1]), /Weekly Ledger.*Weekly Ledger ready.*Unread/);
+test("S21 inbox keeps a present selection and falls back when the item is gone", () => {
+  assert.equal(resolveSelection(items, "e1"), "e1");
+  assert.equal(resolveSelection(items, "gone"), "e2");
+  assert.equal(resolveSelection(items, null), "e2");
+  assert.equal(resolveSelection([], "e1"), null);
+});
+
+test("inboxRowLabel spells out kind, title, body, read and selected state for screen readers", () => {
+  assert.equal(kindLabel("ledger_ready"), "Ledger ready");
+  assert.equal(inboxRowLabel(items[0], false), "Proof judged. Proof sealed. Kitchen sink verified");
+  assert.equal(inboxRowLabel(items[1], true), "Ledger ready. Weekly Ledger ready. Week 51 is in. Unread. Selected");
+  assert.equal(unreadSummary(items), "1 unread");
+  assert.equal(unreadSummary([items[0]]), "All read");
 });
