@@ -11,7 +11,11 @@ const post = (body, key = K1) => new Request("https://rift.game/api/waitlist", {
 });
 const assertNoEmailLogged = (lines) => {
   assert.doesNotMatch(lines.join("\n"), /hunter|rift\.example|other/i);
-  for (const line of lines) assert.deepEqual(Object.keys(JSON.parse(line)), JSON.parse(line).outcome === "internal" ? ["event", "outcome", "status", "errorClass"] : ["event", "outcome", "status"]);
+  for (const line of lines) {
+    const entry = JSON.parse(line);
+    const expectedKeys = entry.outcome === "internal" ? ["event", "outcome", "status", "errorClass"] : ["event", "outcome", "status"];
+    assert.deepEqual(Object.keys(entry), expectedKeys);
+  }
 };
 
 function harness({ scenario = "ok", env = {}, provider = createReplayWaitlistProvider(scenario), selectFails = false } = {}) {
