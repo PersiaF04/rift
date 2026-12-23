@@ -11,7 +11,7 @@ export const nonce = "nonce-0123456789abcdef";
 
 export const cameraSubmission = ProofSubmissionSchema.parse({
   kind: "camera", idempotencyKey, nonce, questId: quests[0]!.id,
-  attestation: "attest-token", redaction: { verdict: "passed", regionCount: 1 }, beforeFrame: "frames/before-1", afterFrame: "frames/after-1",
+  attestation: "attest-token", redaction: true, beforeFrame: "frames/before-1", afterFrame: "frames/after-1",
 });
 export const housemateSubmission = ProofSubmissionSchema.parse({
   kind: "housemate", idempotencyKey: uuid(501), nonce, questId: quests[1]!.id,
