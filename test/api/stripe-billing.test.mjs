@@ -65,3 +65,27 @@ test('failed entitlement write rolls back so Stripe retry grants once', async ()
   assert.equal(grants.length, 1);
   assert.equal(grants[0].kind, 'revoke');
 });
+
+test('signature header parsing rejects missing, non-numeric or malformed parts and tolerates spaces', () => {
+  const body = JSON.stringify({ id: 'evt_h', type: 'ping', livemode: false });
+  const hex = sign(body).slice(sign(body).indexOf('v1=') + 3);
+  assert.equal(verifyStripeSignature(body, undefined, SECRET, NOW), false);
+  assert.equal(verifyStripeSignature(body, `v1=${hex}`, SECRET, NOW), false);
+  assert.equal(verifyStripeSignature(body, `t=abc,v1=${hex}`, SECRET, NOW), false);
+  assert.equal(verifyStripeSignature(body, `t=${NOW},v1=`, SECRET, NOW), false);
+  assert.equal(verifyStripeSignature(body, `t=${NOW},v1=${hex.slice(2)}`, SECRET, NOW), false);
+  assert.equal(verifyStripeSignature(body, ` t=${NOW} , v0=abc , v1=${hex} `, SECRET, NOW), true);
+});
+
+test('webhook rejects unparsable or incomplete events and maps checkout grants to player and subscription', async () => {
+  const grants = [];
+  const deps = { webhookSecret: SECRET, store: createMemoryWebhookStore(), nowSec: () => NOW, onEntitlement: async (a) => { grants.push(a); } };
+  const send = (obj) => { const b = typeof obj === 'string' ? obj : JSON.stringify(obj); return handleStripeWebhook(deps, b, sign(b)); };
+  assert.deepEqual(await send('{not json'), { ok: false, reason: 'invalid_payload' });
+  assert.deepEqual(await send({ id: 'e1', type: 'checkout.session.completed', livemode: false }), { ok: false, reason: 'invalid_payload' });
+  assert.deepEqual(await send({ id: 'e1', type: 'checkout.session.completed', created: NOW }), { ok: false, reason: 'live_mode_rejected' });
+  assert.deepEqual(await send({ id: 'e2', type: 'invoice.paid', created: NOW, livemode: false, data: { object: { client_reference_id: 'p1' } } }), { ok: true, status: 'ignored', eventId: 'e2' });
+  assert.deepEqual(await send({ id: 'e3', type: 'checkout.session.completed', created: NOW, livemode: false, data: { object: { id: 'cs_3' } } }), { ok: true, status: 'ignored', eventId: 'e3' });
+  assert.equal((await send({ id: 'e4', type: 'checkout.session.completed', created: NOW, livemode: false, data: { object: { id: 'cs_4', metadata: { player_id: 'p4' } } } })).status, 'applied');
+  assert.deepEqual(grants, [{ eventId: 'e4', playerId: 'p4', kind: 'grant', subscriptionId: 'cs_4', occurredAt: NOW }]);
+});
