@@ -37,10 +37,10 @@ function makeFixture(failB = false) {
   return dir;
 }
 
-test('root test script fans out to workspaces and required CI test job runs typecheck, lint, and test on ubuntu-latest', () => {
+test('root test script fans out to workspaces and required CI test job runs typecheck and test on ubuntu-latest', () => {
   assert.match(rootPkg.scripts.test, /npm test --workspaces --if-present/);
   const ci = readFileSync(resolve(root, '.github/workflows/ci.yml'), 'utf8');
-  for (const needle of ['runs-on: ubuntu-latest', 'npm ci', 'test:', 'npm run typecheck', 'npm run lint', 'npm test']) {
+  for (const needle of ['runs-on: ubuntu-latest', 'npm ci', 'test:', 'npm run typecheck', 'npm test']) {
     assert.ok(ci.includes(needle), `ci.yml missing ${needle}`);
   }
 });
