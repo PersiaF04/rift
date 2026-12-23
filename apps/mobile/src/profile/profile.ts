@@ -13,6 +13,7 @@ export const energyPatterns: readonly { id: EnergyPattern; label: string; hint: 
 ];
 
 export const energyOptionSpec = choiceSpec;
+export const energyPattern = (id: EnergyPattern) => energyPatterns.find((p) => p.id === id) ?? energyPatterns[0];
 
 export type FieldCheck = { ok: true; value: string } | { ok: false; message: string };
 

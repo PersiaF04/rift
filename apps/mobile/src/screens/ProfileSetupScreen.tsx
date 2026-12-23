@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
@@ -9,22 +9,23 @@ import type { EnergyPattern, IdempotencyKey, Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
-import { detectTimezone, energyOptionSpec, energyPatterns, showsProfileForm, validateHandle, validateTimezone, type FieldCheck } from '../profile/profile.ts';
+import { detectTimezone, energyPattern, energyPatterns, showsProfileForm, validateHandle, validateTimezone, type FieldCheck } from '../profile/profile.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, radius, space, touchTarget, typeStyle } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { Button } from '../ui/Button.tsx';
+import { ChoiceGroup } from '../ui/ChoiceGroup.tsx';
 import { RankAvatar } from '../ui/RankAvatar.tsx';
 import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { useScreen } from './useScreen.ts';
 
 const newKey = createKeyFactory(randomUUID);
+const energyIds = energyPatterns.map((p) => p.id);
 
 export function ProfileSetupScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
-  const { scheme } = useTheme();
   const { state, retry } = useScreen(nav.name, nav.params?.state);
   const [rank, setRank] = useState<Rank>('E');
   const [handle, setHandle] = useState('');
@@ -69,21 +70,8 @@ export function ProfileSetupScreen({ navigation, route: nav }: NativeStackScreen
             </View>
             <Field label={t('profile.handle')} value={handle} placeholder={t('profile.handlePlaceholder')} check={handleCheck} onChange={edit(setHandle)} />
             <Field label={t('profile.timezone')} value={timezone} placeholder={t('profile.timezonePlaceholder')} check={tzCheck} onChange={edit(setTimezone)} />
-            <View style={styles.field}>
-              <Text variant="label">{t('profile.energy')}</Text>
-              <Text variant="caption" muted>{t('profile.energyNote')}</Text>
-              {energyPatterns.map((p) => {
-                const spec = energyOptionSpec(energy === p.id, scheme);
-                return (
-                  <Pressable key={p.id} accessibilityRole="radio" accessibilityLabel={`${p.label}: ${p.hint}`}
-                    accessibilityState={{ selected: energy === p.id }} onPress={() => edit(setEnergy)(p.id)} style={[styles.option, spec.box]}>
-                    <View style={[styles.marker, spec.marker]} />
-                    <Text variant="label" style={styles.grow}>{p.label}</Text>
-                    <Text variant="caption" muted>{p.hint}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
+            <ChoiceGroup label={t('profile.energy')} note={t('profile.energyNote')} options={energyIds} value={energy}
+              labelFor={(id) => energyPattern(id).label} hintFor={(id) => energyPattern(id).hint} onChange={edit(setEnergy)} />
           </>
         )}
       </SystemPanel>
@@ -112,9 +100,7 @@ function Field({ label, value, placeholder, check, onChange }: { label: string; 
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[4] }, flex: { flex: 1 }, grow: { flexGrow: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[4] }, flex: { flex: 1 },
   field: { gap: space[2] },
   input: { minHeight: touchTarget, borderWidth: border.thin, borderRadius: radius.sm, paddingHorizontal: space[3], paddingVertical: space[2] },
-  option: { minHeight: touchTarget, minWidth: touchTarget, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2], borderRadius: radius.sm },
-  marker: { width: space[3], height: space[3], borderWidth: border.thin, borderRadius: radius.none },
 });
