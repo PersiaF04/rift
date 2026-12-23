@@ -1,6 +1,6 @@
 import type { ApiResult, Attestation, IdempotencyKey, ProofNonce, ProofReceipt } from '../api/types.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
-import { isRedacted, type Frame } from './redact.ts';
+import { isRedacted, redactionReceipt, type Frame } from './redact.ts';
 
 // Before/after bound to a server nonce and attestation; `placeholderAttest` (until App Attest / Play Integrity) is untrusted.
 export type Attest = (nonce: string, riftId: string) => Promise<Attestation>;
@@ -19,7 +19,8 @@ export async function sealProof({ riftId, nonce, before, after, now, attest = pl
 
 // The only way a camera proof reaches the provider; an unredacted frame stays on the phone.
 export async function submitProof(provider: RiftProvider, proof: Proof, key: IdempotencyKey): Promise<ApiResult<ProofReceipt>> {
-  if (!isRedacted(proof.before) || !isRedacted(proof.after)) return { ok: false, error: { kind: 'invalid', message: 'Unredacted frame' } };
+  const redaction = redactionReceipt(proof.before, proof.after);
+  if (!redaction) return { ok: false, error: { kind: 'invalid', message: 'Unredacted frame' } };
   const { riftId, nonce, before, after, attestation } = proof;
-  return provider.submitProof({ riftId, kind: 'camera', beforeRef: before.id, afterRef: after.id, nonce, attestation }, key);
+  return provider.submitProof({ riftId, kind: 'camera', beforeRef: before.id, afterRef: after.id, nonce, attestation, redaction }, key);
 }
