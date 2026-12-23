@@ -23,3 +23,10 @@ test("renderSceneFixture produces deterministic RGBA frames matching the request
   assert.equal(a.rgba.length, 64 * 48 * 4);
   assert.deepEqual(a.rgba, b.rgba);
 });
+
+test("rendered fixture pixels are pinned so painter refactors cannot drift", async () => {
+  const { createHash } = await import("node:crypto");
+  const h = createHash("sha256");
+  for (const f of loadSceneFixtures()) h.update(renderSceneFixture(f, 64, 48).rgba);
+  assert.equal(h.digest("hex").slice(0, 16), "b312be789cd5664c");
+});

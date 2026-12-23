@@ -55,13 +55,21 @@ function resolveAt(stored: EntitlementView | undefined, at: string): Entitlement
   return stored;
 }
 
+/** Grace runs to its own end when given; every other event moves the period end, if it has one. */
+function untilFor(current: EntitlementView, ev: BillingEvent): string | null {
+  const own = ev.kind === 'grace' ? (ev.graceEnd ?? ev.periodEnd) : ev.periodEnd;
+  return own ?? current.validUntil;
+}
+
+const PAID_STATUS: Partial<Record<BillingEvent['kind'], EntitlementStatus>> = { grace: 'grace', cancel: 'canceled' };
+
 function transition(current: EntitlementView, ev: BillingEvent): EntitlementView {
-  const until = ev.kind === 'grace' ? (ev.graceEnd ?? ev.periodEnd ?? current.validUntil) : (ev.periodEnd ?? current.validUntil);
+  const until = untilFor(current, ev);
   const valid = isAfter(until, ev.at);
   if (ev.kind === 'refund') return { tier: 'free', status: 'refunded', store: ev.store, validUntil: null };
   if (ev.kind === 'restore') return current.status === 'refunded' || !valid ? current : { tier: 'paid', status: 'active', store: ev.store, validUntil: until };
   if (!valid) return { tier: 'free', status: 'expired', store: ev.store, validUntil: until };
-  const status: EntitlementStatus = ev.kind === 'grace' ? 'grace' : ev.kind === 'cancel' ? 'canceled' : 'active';
+  const status = PAID_STATUS[ev.kind] ?? 'active';
   return { tier: 'paid', status, store: ev.store, validUntil: until };
 }
 

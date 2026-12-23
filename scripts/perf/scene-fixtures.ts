@@ -42,34 +42,41 @@ function noise(seed: number, x: number, y: number): number {
   return (h - Math.floor(h) - 0.5) * 14;
 }
 
-function basePixel(surface: Surface, u: number, v: number, variant: Variant): readonly [number, number, number] {
-  const tilt = variant === 'angled' ? (u - 0.5) * 0.08 : 0;
-  const vv = Math.max(0, Math.min(1, v + tilt));
-  const clutter = variant === 'cluttered';
-  if (surface === 'desk') {
+type Rgb = readonly [number, number, number];
+type SurfacePainter = (u: number, vv: number, variant: Variant, clutter: boolean) => Rgb;
+
+const SHELF_PALETTE: readonly Rgb[] = [[205, 72, 62], [65, 145, 200], [220, 185, 70], [80, 165, 95]];
+
+const PAINTERS: Readonly<Record<Surface, SurfacePainter>> = {
+  desk: (u, vv, _variant, clutter) => {
     if (vv < 0.34) return [92, 96, 106];
     if (vv < 0.62) return clutter && Math.floor(u * 8) % 2 ? [156, 118, 86] : [82, 88, 102];
     return [186, 146, 102];
-  }
-  if (surface === 'sink') {
+  },
+  sink: (u, vv, _variant, clutter) => {
     if (vv < 0.28) return [156, 166, 176];
-    const inBasin = u > 0.18 && u < 0.82 && vv < 0.8;
-    return inBasin ? (clutter && Math.floor(u * 10) % 3 === 0 ? [185, 195, 205] : [234, 240, 246]) : [162, 174, 186];
-  }
-  if (surface === 'floor') {
+    if (!(u > 0.18 && u < 0.82 && vv < 0.8)) return [162, 174, 186];
+    return clutter && Math.floor(u * 10) % 3 === 0 ? [185, 195, 205] : [234, 240, 246];
+  },
+  floor: (_u, vv, variant) => {
     const plank = Math.floor(vv * (variant === 'close-up' ? 5 : 9)) % 2 ? 9 : -9;
     return [142 + plank, 122 + plank, 98 + plank];
-  }
-  if (surface === 'bed') {
+  },
+  bed: (u, vv) => {
     if (vv < 0.3) return [94, 90, 98];
     const wave = Math.sin(u * 10) * 12 + Math.cos(vv * 8) * 10;
     return [116 + wave, 150 + wave * 0.6, 196];
-  }
-  if (Math.floor(vv * 16) % 4 === 0) return [84, 62, 42];
-  const palette: readonly (readonly [number, number, number])[] = [
-    [205, 72, 62], [65, 145, 200], [220, 185, 70], [80, 165, 95],
-  ];
-  return palette[Math.floor(u * (clutter ? 14 : 10)) % palette.length];
+  },
+  shelf: (u, vv, _variant, clutter) => {
+    if (Math.floor(vv * 16) % 4 === 0) return [84, 62, 42];
+    return SHELF_PALETTE[Math.floor(u * (clutter ? 14 : 10)) % SHELF_PALETTE.length];
+  },
+};
+
+function basePixel(surface: Surface, u: number, v: number, variant: Variant): Rgb {
+  const tilt = variant === 'angled' ? (u - 0.5) * 0.08 : 0;
+  const vv = Math.max(0, Math.min(1, v + tilt));
+  return PAINTERS[surface](u, vv, variant, variant === 'cluttered');
 }
 
 export function renderSceneFixture(fixture: SceneFixture, width = 64, height = 48): Frame {
