@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 
 import { authPanelKeys } from "../../apps/mobile/src/auth/flow.ts";
 import { en } from "../../apps/mobile/src/i18n/en.ts";
+import { pathFor } from "../../apps/mobile/src/navigation/linking.ts";
+import { route } from "../../apps/mobile/src/navigation/routes.ts";
 
 test("authPanelKeys gives claim and sign-in their own kicker, title and intro, all in the catalog", () => {
   const claim = authPanelKeys("claim");
@@ -23,4 +25,20 @@ test("AuthScreen frames the flow in one SystemPanel with failures as an alert st
   assert.match(notice, /accessibilityRole=\{error \? 'alert' : 'text'\}/);
   assert.match(screen, /\{auth\.kind === 'done' \? \(\s*<PrimaryButton label=\{t\('auth\.continue'\)\}/, "Continue is the one primary once signed in");
   assert.doesNotMatch(screen, /'S\d+ \/\//, "no internal screen codes in a kicker");
+});
+
+test("SignIn and AccountClaim routes are registered with kebab-case deep links", () => {
+  assert.equal(route("SignIn").primary.label, "Continue with a passkey");
+  assert.equal(route("AccountClaim").primary.label, "Save with a passkey");
+  assert.equal(pathFor("SignIn"), "sign-in");
+  assert.equal(pathFor("AccountClaim"), "account-claim");
+});
+
+test("RootNavigator wires AuthScreen and ResultScreen gates the post-clear claim prompt", () => {
+  const nav = readFileSync("apps/mobile/src/navigation/RootNavigator.tsx", "utf8");
+  assert.match(nav, /SignIn: AuthScreen/);
+  assert.match(nav, /AccountClaim: AuthScreen/);
+  const result = readFileSync("apps/mobile/src/screens/ResultScreen.tsx", "utf8");
+  assert.match(result, /shouldPromptClaim/);
+  assert.match(result, /AccountClaim/);
 });
