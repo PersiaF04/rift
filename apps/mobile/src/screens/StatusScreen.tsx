@@ -3,7 +3,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import type { PlayerStatus } from '../api/types.ts';
-import { destination, type ParamList } from '../navigation/linking.ts';
+import { t } from '../i18n/index.ts';
+import { destination, opener, type ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { statGuide, statusView } from '../progression/status.ts';
 import { provider } from '../providers/index.ts';
@@ -11,6 +12,7 @@ import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
 import { border, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { Button } from '../ui/Button.tsx';
 import { RankBadge } from '../ui/RankBadge.tsx';
 import { StatBar } from '../ui/StatBar.tsx';
@@ -45,7 +47,7 @@ export function StatusScreen({ navigation, route: nav }: NativeStackScreenProps<
         <StateView state={state} copy={copyFor('Status')} onAction={load} />
         {state.kind === 'empty' ? (
           <View style={styles.section}>
-            <Text variant="label">What each stat means</Text>
+            <Text variant="label">{t('status.statHelp')}</Text>
             {statGuide().map((g) => (
               <View key={g.stat} accessible accessibilityLabel={g.accessibilityLabel} style={[styles.card, { borderColor: color.border, backgroundColor: color.surface }]}>
                 <Text variant="label">{g.name}</Text>
@@ -60,7 +62,7 @@ export function StatusScreen({ navigation, route: nav }: NativeStackScreenProps<
 
   const view = statusView(state.data);
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+    <ActionScroll>
       <View style={styles.header} accessible accessibilityLabel={`Rank ${view.rank}. ${view.xpLine}`}>
         <RankBadge rank={view.rank} />
         <View style={styles.headerText}>
@@ -69,23 +71,23 @@ export function StatusScreen({ navigation, route: nav }: NativeStackScreenProps<
         </View>
       </View>
       <View style={styles.section}>
-        <Text variant="label">Stats</Text>
+        <Text variant="label">{t('status.stats')}</Text>
         {view.stats.map((s) => <StatBar key={s.stat} name={s.name} value={s.value} max={s.max} accessibilityLabel={s.accessibilityLabel} />)}
       </View>
       <View style={styles.section}>
-        <Text variant="label">History</Text>
+        <Text variant="label">{t('status.history')}</Text>
         {view.history.length ? view.history.map((h) => (
           <View key={h.id} accessible accessibilityLabel={`${h.title}, ${h.detail}, ${h.at}`} style={[styles.card, { borderColor: color.border, backgroundColor: color.surface }]}>
             <Text variant="label">{h.title}</Text>
             <Text variant="caption" muted>{`${h.detail} · ${h.at}`}</Text>
           </View>
-        )) : <Text variant="caption" muted>No cleared Rifts yet.</Text>}
+        )) : <Text variant="caption" muted>{t('status.noHistory')}</Text>}
       </View>
-      <View style={styles.section}>
-        <Button label={view.trialAction.label} disabled={!view.trialAction.enabled || !next} onPress={() => next && navigation.push(next.name, next.params)} />
+      <ActionFooter>
+        <Button label={view.trialAction.label} disabled={!view.trialAction.enabled || !next} onPress={() => next && opener(navigation).push(next.name, next.params)} />
         <Text variant="caption" muted>{view.trialAction.note}</Text>
-      </View>
-    </ScrollView>
+      </ActionFooter>
+    </ActionScroll>
   );
 }
 
