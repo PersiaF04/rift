@@ -8,7 +8,7 @@ import { FREE_FEATURES } from '../../services/api/src/billing/index.ts';
 const fixtureUrl = new URL('../../fixtures/billing/sandbox-runs.json', import.meta.url);
 const buy = (over = {}) => ({ eventId: 'b1', store: 'stripe', kind: 'purchase', playerId: 'p1', at: '2026-12-01T00:00:00Z', periodEnd: '2027-01-01T00:00:00Z', ...over });
 
-test('every recorded sandbox journey passes against the real server billing module', async () => {
+test('every synthetic sandbox journey passes against the real server billing module', async () => {
   const data = JSON.parse(await readFile(fixtureUrl, 'utf8'));
   assert.ok(data.journeys.length >= 3);
   for (const journey of data.journeys) {
