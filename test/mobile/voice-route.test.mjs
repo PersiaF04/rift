@@ -56,3 +56,15 @@ test("only a clear yes confirms; no, unclear, noisy and timeout decline", () => 
   assert.equal(confirmed({ kind: "noisy", confidence: 0.3 }), false);
   assert.equal(confirmed({ kind: "timeout" }), false);
 });
+
+test("trigger-only phrases resolve to the same commands, and stop or repeat never ask to confirm", () => {
+  assert.deepEqual(routeVoice("Result", heard("whats the verdict", 0.75)), { kind: "execute", command: { kind: "repeat" } });
+  const pause = routeVoice("Home", heard("pause voice", 0.75));
+  assert.equal(pause.kind, "execute");
+  assert.equal(pause.command.kind, "stop");
+  const appeal = routeVoice("Result", heard("appeal", 0.95));
+  assert.equal(appeal.kind, "confirm");
+  assert.equal(appeal.command.kind, "appeal");
+  assert.match(appeal.prompt, /Did you say Appeal\?/);
+  assert.equal(routeVoice("Result", heard("appeal and read result", 0.95)).kind, "unknown");
+});
