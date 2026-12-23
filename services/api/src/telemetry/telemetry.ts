@@ -17,16 +17,27 @@ export function exporterKind(env: Env, signal: 'TRACES' | 'METRICS' | 'LOGS'): '
   return kind === 'otlp' || kind === 'console' ? kind : 'none';
 }
 
+type ExporterKind = ReturnType<typeof exporterKind>;
+
+function defaultSpanExporter(kind: ExporterKind): SpanExporter | undefined {
+  return { otlp: () => new OTLPTraceExporter(), console: () => new ConsoleSpanExporter(), none: () => undefined }[kind]();
+}
+
+/** A periodic reader for the chosen exporter, every OTEL_METRIC_EXPORT_INTERVAL ms (default 60s). */
+function defaultMetricReader(env: Env, kind: ExporterKind): MetricReader | undefined {
+  const exporter = { otlp: () => new OTLPMetricExporter(), console: () => new ConsoleMetricExporter(), none: () => undefined }[kind]();
+  const exportIntervalMillis = Number(env.OTEL_METRIC_EXPORT_INTERVAL) || 60_000;
+  return exporter && new PeriodicExportingMetricReader({ exporter, exportIntervalMillis });
+}
+
 export function initTelemetry({ env, spanExporter, metricReader, write, logFetch }: TelemetryDeps) {
   const serviceName = env.OTEL_SERVICE_NAME || 'rift-api';
   const resource = resourceFromAttributes({ 'service.name': serviceName });
   const traces = exporterKind(env, 'TRACES');
   const metrics = exporterKind(env, 'METRICS');
   const logs = exporterKind(env, 'LOGS');
-  const exporter = spanExporter ?? { otlp: () => new OTLPTraceExporter(), console: () => new ConsoleSpanExporter(), none: () => undefined }[traces]();
-  const metricExporter = { otlp: () => new OTLPMetricExporter(), console: () => new ConsoleMetricExporter(), none: () => undefined }[metrics]();
-  const exportIntervalMillis = Number(env.OTEL_METRIC_EXPORT_INTERVAL) || 60_000;
-  const reader = metricReader ?? (metricExporter && new PeriodicExportingMetricReader({ exporter: metricExporter, exportIntervalMillis }));
+  const exporter = spanExporter ?? defaultSpanExporter(traces);
+  const reader = metricReader ?? defaultMetricReader(env, metrics);
   const tracers = new TracerProvider({ resource, spanProcessors: exporter ? [new BatchSpanProcessor({ exporter })] : [] });
   const meters = new MeterProvider({ resource, readers: reader ? [reader] : [] });
   const writeLine = write ?? ((line: string) => { process.stdout.write(`${line}\n`); });

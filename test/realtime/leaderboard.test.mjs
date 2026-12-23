@@ -70,3 +70,15 @@ test('rebuild from Postgres reproduces exact outbox-fed household and friends st
   assert.deepEqual(await rebuilt.household('h1', W51), await live.household('h1', W51));
   assert.deepEqual(await rebuilt.friends('alice', ['bob', 'dan', 'eve'], W52), await live.friends('alice', ['bob', 'dan', 'eve'], W52));
 });
+
+test('sink names the bad field of a malformed award and ignores a blank householdId', async () => {
+  const lb = createLeaderboard(createMemoryLeaderboardStore());
+  const apply = (pos, payload) => lb.sink.apply({ pos, type: 'xp.awarded', payload });
+  await assert.rejects(apply(1, null), /payload must be an object/);
+  await assert.rejects(apply(2, { playerId: 7, xp: 1, occurredAt: W52 }), /requires playerId/);
+  await assert.rejects(apply(3, { playerId: 'a', xp: Infinity, occurredAt: W52 }), /requires finite xp/);
+  await assert.rejects(apply(4, { playerId: 'a', xp: 1, occurredAt: '' }), /requires occurredAt/);
+  await apply(5, { playerId: 'a', xp: 5, occurredAt: W52, householdId: '' });
+  assert.deepEqual(await lb.household('', W52), []);
+  assert.deepEqual(await lb.friends('a', [], W52), [{ rank: 1, playerId: 'a', xp: 5 }]);
+});

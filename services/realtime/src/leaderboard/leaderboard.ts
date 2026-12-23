@@ -45,13 +45,15 @@ export function rankEntries(rows: readonly ScoreRow[]): LeaderboardEntry[] {
   return sorted.map((row, idx) => ({ rank: row.xp !== prevXp ? (prevXp = row.xp, rank = idx + 1) : rank, playerId: row.playerId, xp: row.xp }));
 }
 
+const isNonEmptyString = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+
 function parseAward(payload: unknown): XpAwardedPayload {
   if (!payload || typeof payload !== 'object') throw new TypeError('xp.awarded payload must be an object');
   const p = payload as Record<string, unknown>;
-  if (typeof p.playerId !== 'string' || !p.playerId) throw new TypeError('xp.awarded requires playerId');
+  if (!isNonEmptyString(p.playerId)) throw new TypeError('xp.awarded requires playerId');
   if (typeof p.xp !== 'number' || !Number.isFinite(p.xp)) throw new TypeError('xp.awarded requires finite xp');
-  if (typeof p.occurredAt !== 'string' || !p.occurredAt) throw new TypeError('xp.awarded requires occurredAt');
-  return { playerId: p.playerId, xp: p.xp, occurredAt: p.occurredAt, householdId: typeof p.householdId === 'string' && p.householdId ? p.householdId : null };
+  if (!isNonEmptyString(p.occurredAt)) throw new TypeError('xp.awarded requires occurredAt');
+  return { playerId: p.playerId, xp: p.xp, occurredAt: p.occurredAt, householdId: isNonEmptyString(p.householdId) ? p.householdId : null };
 }
 
 export function createLeaderboard(store: LeaderboardStore): Leaderboard {

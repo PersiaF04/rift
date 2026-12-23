@@ -22,6 +22,13 @@ test('age gate handles leap-day births and rejects invalid or future dates', () 
   assert.deepEqual(checkAgeGate('2025-02-29', new Date('2026-12-21T00:00:00.000Z')), { allowed: false, reason: 'invalid_birth_date' });
   assert.deepEqual(checkAgeGate('2026-12-22', new Date('2026-12-21T00:00:00.000Z')), { allowed: false, reason: 'invalid_birth_date' });
   assert.deepEqual(checkAgeGate('not-a-date', new Date('2026-12-21T00:00:00.000Z')), { allowed: false, reason: 'invalid_birth_date' });
+  const now = new Date('2026-12-01T00:00:00.000Z');
+  assert.deepEqual(checkAgeGate('2027-01-01', now), { allowed: false, reason: 'invalid_birth_date' });
+  assert.deepEqual(checkAgeGate('2026-12-02', now), { allowed: false, reason: 'invalid_birth_date' });
+  assert.deepEqual(checkAgeGate('2026-12-01', now), { allowed: false, reason: 'under_age' });
+  assert.deepEqual(checkAgeGate('2013-11-30', now), { allowed: true, age: 13 });
+  assert.deepEqual(checkAgeGate('2013-12-02', now), { allowed: false, reason: 'under_age' });
+  assert.deepEqual(checkAgeGate('1990-01-31', now), { allowed: true, age: 36 });
 });
 
 test('region normalizes ISO alpha-2 and rejects invalid, alias, or non-ASCII codes', () => {

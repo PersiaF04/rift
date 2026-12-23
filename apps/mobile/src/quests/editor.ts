@@ -33,3 +33,24 @@ export function validateQuest(draft: QuestDraft): Validation {
 // Changing the kind keeps the proof kind only while it is still allowed.
 export const withKind = (draft: QuestDraft, kind: QuestKind): QuestDraft =>
   ({ ...draft, kind, proofKind: PROOF_KINDS[kind].includes(draft.proofKind) ? draft.proofKind : PROOF_KINDS[kind][0] });
+
+// The editor's radio groups, in screen order, with the chosen value of each.
+export const QUEST_KINDS: readonly QuestKind[] = ['chore', 'coding', 'reading'];
+export type ChoiceField = 'kind' | 'effort' | 'cadence' | 'proofKind';
+export type ChoiceGroup = { field: ChoiceField; options: readonly string[]; value: string };
+export const choiceGroups = (draft: QuestDraft): readonly ChoiceGroup[] => [
+  { field: 'kind', options: QUEST_KINDS, value: draft.kind },
+  { field: 'effort', options: ['1', '2', '3'], value: String(draft.effort) },
+  { field: 'cadence', options: ['daily', 'weekly'], value: draft.cadence },
+  { field: 'proofKind', options: PROOF_KINDS[draft.kind], value: draft.proofKind },
+];
+
+// Applies one radio pick; an option the group does not offer leaves the draft as it was.
+export function choose(draft: QuestDraft, field: ChoiceField, value: string): QuestDraft {
+  const group = choiceGroups(draft).find((g) => g.field === field);
+  if (!group?.options.includes(value)) return draft;
+  if (field === 'kind') return withKind(draft, value as QuestKind);
+  if (field === 'effort') return { ...draft, effort: Number(value) as 1 | 2 | 3 };
+  if (field === 'cadence') return { ...draft, cadence: value as Cadence };
+  return { ...draft, proofKind: value as ProofKind };
+}

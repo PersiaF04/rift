@@ -50,7 +50,7 @@ test("two-tap cancel, typed DELETE confirmation and provider selection", () => {
 test("toFailureState maps rejections to offline or a retryable error", async () => {
   const { toFailureState, describeAccountState, primaryActionFor } = await import("../../apps/web/src/account/state.ts");
   assert.deepEqual(toFailureState(new Error("x"), false), { kind: "offline" });
-  assert.deepEqual(toFailureState(new Error("boom"), true), { kind: "error", retryable: true, message: "boom" });
+  assert.deepEqual(toFailureState(new Error("pg: relation accounts_v2 missing"), true), { kind: "error", retryable: true, message: "Something went wrong. Try again." });
   assert.equal(toFailureState("nope", true).retryable, true);
   const fatal = { kind: "error", retryable: false, message: "m" };
   assert.equal(describeAccountState(fatal).action, "Back to sign in");

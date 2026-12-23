@@ -45,3 +45,10 @@ export function authView(state: AuthState, mode: AuthMode): AuthView {
     case 'unavailable': return { title: "That didn't work", note: 'Nothing was lost. Try again in a moment.', retry: 'Try again' };
   }
 }
+
+// i18n keys for the auth panel chrome: claim asks to save what was earned, sign-in welcomes a returning player.
+export function authPanelKeys(mode: AuthMode) {
+  return mode === 'claim'
+    ? { kicker: 'auth.claimKicker', title: 'auth.claimTitle', intro: 'auth.claimIntro' } as const
+    : { kicker: 'auth.signInKicker', title: 'auth.signInTitle', intro: 'auth.signInIntro' } as const;
+}
