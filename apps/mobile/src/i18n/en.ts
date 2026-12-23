@@ -176,6 +176,7 @@ export const en = {
   'settings.profileTitle': 'Profile & energy pattern', 'settings.profileSub': 'Handle, timezone, and when Rifts are suggested.',
   'settings.privacyTitle': 'Privacy & your data', 'settings.privacySub': 'See what RIFT holds, export data, or delete account.',
   'inbox.unread': '{title} · Unread', 'inbox.itemLabel': '{title}. {body}', 'inbox.itemLabelUnread': '{title}. {body}. Unread', 'inbox.settings': 'Notification settings',
+  'inbox.selected': '{label}. Selected', 'inbox.allRead': 'All read', 'inbox.unreadCount': '{count} unread',
   'notify.quietHours': 'Quiet hours', 'notify.hours': '{start}–{end}', 'notify.smartSend': 'Smart send time', 'notify.smartSendNote': 'Match your usual energy pattern',
   'notify.weeklyCap': 'Weekly cap: {cap}', 'notify.saved': 'Saved.', 'notify.saveFailed': "That didn't save. Try again.",
   'keeper.tone': 'Keeper tone', 'keeper.selected': '{label} (selected)', 'keeper.quietHours': 'Quiet hours', 'keeper.silent': 'Silent {start} to {end}', 'keeper.off': 'Off',
