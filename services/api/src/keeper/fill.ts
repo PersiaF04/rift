@@ -2,7 +2,7 @@ import { checkSafeText } from './guard.ts';
 import { interpolate, renderPlain } from './templates.ts';
 import type { KeeperFacts, KeeperTemplate } from './templates.ts';
 
-export type SlotFillRequest = { templateId: string; safeSlots: readonly string[]; facts: KeeperFacts; context?: string };
+export type SlotFillRequest = { templateId: string; safeSlots: readonly string[]; facts: KeeperFacts; context?: string | undefined };
 export interface KeeperModel { fillSlots(req: SlotFillRequest, signal: AbortSignal): Promise<Record<string, string>>; }
 export type FallbackReason = 'no_model_slots' | 'unsafe_prompt' | 'model_error' | 'timeout' | 'invalid_slot' | 'unsafe_output';
 export type KeeperMessage = { text: string; usedModel: boolean; fallbackReason?: FallbackReason };

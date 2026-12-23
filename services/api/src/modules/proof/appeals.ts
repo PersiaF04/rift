@@ -7,7 +7,7 @@ export type AppealOutcome = 'upheld' | 'overturned';
 export type AppealStatus = 'open' | AppealOutcome;
 export type AppealProof = { proofId: string; playerId: string; status: 'rejected' | 'approved' | 'pending_verification'; taskType: TaskType; effort: Effort; householdId?: string };
 export type AppealRecord = {
-  appealId: string; proofId: string; playerId: string; idempotencyKey: string; route: AppealRoute; householdId?: string;
+  appealId: string; proofId: string; playerId: string; idempotencyKey: string; route: AppealRoute; householdId?: string | undefined;
   taskType: TaskType; effort: Effort; status: AppealStatus; createdAt: number;
   decidedAt?: number; decidedBy?: string; deciderKind?: AppealRoute; reason?: string; xpAwarded: number;
 };

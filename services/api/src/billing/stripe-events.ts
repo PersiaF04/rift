@@ -31,7 +31,7 @@ function kindFor(type: string, sub: StripeSub, graceMs: number | undefined): Sub
  * Returns null for events that must not change entitlement. Times are milliseconds.
  * Grace is anchored to current_period_start so redelivered past_due events cannot extend it.
  */
-export function stripeSubscriptionToEvent(event: StripeSubscriptionWebhook, opts: { graceMs?: number } = {}): SubscriptionEvent | null {
+export function stripeSubscriptionToEvent(event: StripeSubscriptionWebhook, opts: { graceMs?: number | undefined } = {}): SubscriptionEvent | null {
   if (!event.type || !isStripeSubscriptionEvent(event.type)) return null;
   const sub = event.data?.object;
   if (!sub) throw new BillingError('invalid_event');
