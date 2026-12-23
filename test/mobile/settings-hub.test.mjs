@@ -9,7 +9,7 @@ test("SettingsScreen uses an in-world kicker and links to KeeperSettings, Profil
   assert.doesNotMatch(en, /S22 \/\/ SETTINGS/);
   assert.match(screen, /<SwitchRow\b/);
   assert.match(screen, /<ListRow\b/);
-  for (const dest of ["'KeeperSettings'", "'ProfileSetup'", "'Privacy'"]) {
+  for (const dest of ["'KeeperSettings'", "'ProfileSetup'", "'Paywall'", "'Privacy'"]) {
     assert.ok(screen.includes(dest), `SettingsScreen missing link to ${dest}`);
   }
 });

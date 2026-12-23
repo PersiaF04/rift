@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { statAccessibilityLabel, statGuide, statOrder, statusView } from "../../apps/mobile/src/progression/status.ts";
 
@@ -27,4 +28,10 @@ test("statusView marks 0-XP players as new, and gates Rank Trial by eligibility 
   const max = statusView({ rank: "S", xp: 5000, xpToNextRank: 0, stats: baseStats, trialEligible: false });
   assert.equal(max.trialAction.enabled, false);
   assert.match(max.xpLine, /Max rank reached/);
+});
+
+test("StatusScreen frames rank, attributes and clears in System panels and explains the trial before its button", () => {
+  const src = readFileSync("apps/mobile/src/screens/StatusScreen.tsx", "utf8");
+  for (const key of ["kicker", "attributesKicker", "clearsKicker"]) assert.ok(src.includes(`<SystemPanel kicker={t('status.${key}')}`), key);
+  assert.ok(src.indexOf("{view.trialAction.note}") < src.indexOf("<Button label={view.trialAction.label}"));
 });

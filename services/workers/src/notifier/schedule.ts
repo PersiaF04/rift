@@ -63,6 +63,9 @@ function endOfQuiet(nowMs: number, qh: QuietHours | undefined, fmt: Intl.DateTim
   }
   return hi;
 }
+/** The weight for a local hour; validate() has already checked the pattern has 24 finite entries. */
+const weightAt = (pattern: readonly number[], hour: number): number => pattern[hour] ?? 0;
+
 function validate({ now, prefs, sentThisWeek, windowHours = 24 }: ScheduleInput): void {
   if (!Number.isFinite(now.getTime())) throw new RangeError('now must be a valid Date');
   if (!Number.isFinite(prefs.weeklyCap) || prefs.weeklyCap < 0) throw new RangeError('weeklyCap must be >= 0');
@@ -83,7 +86,7 @@ export function scheduleNotification(input: ScheduleInput): ScheduleDecision {
   const nowMs = now.getTime(), earliest = endOfQuiet(nowMs, prefs.quietHours, fmt), pattern = prefs.energyPattern;
   if (urgent || !pattern) return { action: 'send', sendAt: new Date(earliest), deferredBy: earliest === nowMs ? 'none' : 'quiet_hours' };
 
-  let bestMs = earliest, bestScore = pattern[zoned(earliest, fmt).h], cursor = earliest;
+  let bestMs = earliest, bestScore = weightAt(pattern, zoned(earliest, fmt).h), cursor = earliest;
   const limitMs = nowMs + windowHours * HOUR;
   while (cursor < limitMs) {
     const p = zoned(cursor, fmt);
@@ -91,7 +94,7 @@ export function scheduleNotification(input: ScheduleInput): ScheduleDecision {
     if (nextHour > limitMs) break;
     cursor = isQuiet(nextHour, prefs.quietHours, fmt) ? endOfQuiet(nextHour, prefs.quietHours, fmt) : nextHour;
     if (cursor > limitMs) break;
-    const score = pattern[zoned(cursor, fmt).h];
+    const score = weightAt(pattern, zoned(cursor, fmt).h);
     if (score > bestScore) { bestScore = score; bestMs = cursor; }
   }
   return { action: 'send', sendAt: new Date(bestMs), deferredBy: bestMs === nowMs ? 'none' : bestMs === earliest ? 'quiet_hours' : 'energy_pattern' };

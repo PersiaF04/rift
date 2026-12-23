@@ -23,6 +23,9 @@ export interface AntiAbuseStore {
 export const DEFAULT_MAX_HAMMING_DISTANCE = 8;
 export const DEFAULT_MAX_CLOCK_SKEW_MS = 60_000;
 
+/** In-bounds read of the fixed 9x8 grid; `?? 0` only satisfies the index type. */
+const cell = (grid: Float64Array, i: number): number => grid[i] ?? 0;
+
 /** 64-bit difference hash (dHash) over a 9x8 fractional area-averaged grayscale grid. */
 export function dhash64({ width, height, pixels }: GrayscaleImage): bigint {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 2 || height < 1 || pixels.length !== width * height) {
@@ -36,13 +39,13 @@ export function dhash64({ width, height, pixels }: GrayscaleImage): bigint {
       let sum = 0;
       for (let py = Math.floor(fy0); py < Math.ceil(fy1); py++) {
         const wy = Math.min(fy1, py + 1) - Math.max(fy0, py);
-        for (let px = Math.floor(fx0); px < Math.ceil(fx1); px++) sum += pixels[py * width + px] * wy * (Math.min(fx1, px + 1) - Math.max(fx0, px));
+        for (let px = Math.floor(fx0); px < Math.ceil(fx1); px++) sum += (pixels[py * width + px] ?? 0) * wy * (Math.min(fx1, px + 1) - Math.max(fx0, px));
       }
       grid[y * 9 + x] = sum / ((fx1 - fx0) * (fy1 - fy0));
     }
   }
   let hash = 0n;
-  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) hash = (hash << 1n) | (grid[y * 9 + x] > grid[y * 9 + x + 1] ? 1n : 0n);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) hash = (hash << 1n) | (cell(grid, y * 9 + x) > cell(grid, y * 9 + x + 1) ? 1n : 0n);
   return hash;
 }
 

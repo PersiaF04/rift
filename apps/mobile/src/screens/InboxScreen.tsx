@@ -7,6 +7,7 @@ import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { routeForTarget } from '../notifications/deepLinks.ts';
+import { inboxRowLabel, kindLabel, resolveSelection, unreadSummary } from '../notifications/inbox.ts';
 import { provider } from '../providers/index.ts';
 import { appealStatusLine, topAppealProofId } from '../result/inbox.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -22,6 +23,7 @@ export function InboxScreen({ navigation, route: nav }: NativeStackScreenProps<P
   const { state, retry } = useScreen('Inbox', nav.params?.state, nav.params);
   const [items, setItems] = useState<InboxItem[]>([]);
   const [appeals, setAppeals] = useState<AppealItem[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   useEffect(() => {
     if (state.kind !== 'ready') return;
     provider.getInbox().then((r) => r.ok && setItems(r.value));
@@ -29,20 +31,26 @@ export function InboxScreen({ navigation, route: nav }: NativeStackScreenProps<P
   }, [state.kind]);
 
   const open = (item: InboxItem) => { const d = routeForTarget(item.target); navigation.push(d.name, d.params); };
-  const lead = items.find((i) => !i.read) ?? items[0];
+  const currentId = resolveSelection(items, selectedId);
+  const lead = items.find((i) => i.id === currentId);
   const topProofId = topAppealProofId(appeals);
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('Inbox')} onAction={retry} /> : (
         <View style={styles.list}>
-          {items.map((item) => (
-            <Pressable key={item.id} onPress={() => open(item)} accessibilityRole="button"
-              accessibilityLabel={t(item.read ? 'inbox.itemLabel' : 'inbox.itemLabelUnread', { title: item.title, body: item.body })}
-              style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}>
-              <Text variant="label">{item.read ? item.title : t('inbox.unread', { title: item.title })}</Text>
-              <Text muted>{item.body}</Text>
-            </Pressable>
-          ))}
+          {items.length > 0 ? <Text variant="caption" muted>{unreadSummary(items)}</Text> : null}
+          {items.map((item) => {
+            const selected = item.id === currentId;
+            return (
+              <Pressable key={item.id} onPress={() => setSelectedId(item.id)} accessibilityRole="button"
+                accessibilityLabel={inboxRowLabel(item, selected)} accessibilityState={{ selected }}
+                style={[styles.card, { backgroundColor: color.surface, borderColor: selected ? color.action : color.border, borderWidth: selected ? border.thick : border.thin }]}>
+                <Text variant="caption" muted>{kindLabel(item.kind)}</Text>
+                <Text variant="label">{item.read ? item.title : t('inbox.unread', { title: item.title })}</Text>
+                <Text muted>{item.body}</Text>
+              </Pressable>
+            );
+          })}
           {appeals.map((appeal) => {
             const line = appealStatusLine(appeal);
             return (

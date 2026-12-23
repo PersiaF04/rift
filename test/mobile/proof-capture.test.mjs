@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
-import { captureStep, captureSummary, createMemoryQueue, flushQueue, judgingParams, sealAndSend } from "../../apps/mobile/src/lens/capture.ts";
+import { captureStep, captureSummary, createMemoryQueue, flushedJudgingParams, flushQueue, judgingParams, sealAndSend } from "../../apps/mobile/src/lens/capture.ts";
+import { destination } from "../../apps/mobile/src/navigation/linking.ts";
+import { route } from "../../apps/mobile/src/navigation/routes.ts";
 import { isRedacted } from "../../apps/mobile/src/lens/redact.ts";
 import { createReplayLens } from "../../apps/mobile/src/providers/replay/ReplayLens.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
@@ -43,6 +46,7 @@ test("offline submit queues the sealed proof and flushQueue sends it with the sa
   assert.deepEqual(await flushQueue(offline.provider, queue), { sent: [], pending: 1, dropped: 0 });
   const flushed = await flushQueue(online.provider, queue);
   assert.equal(flushed.sent.length, 1);
+  assert.equal(flushed.sent[0].riftId, riftId);
   assert.equal(flushed.pending, 0);
   assert.equal(online.calls[0].k, key);
 });
@@ -64,4 +68,34 @@ test("S6 carries the server's proof id to S8, so the appeal targets that proof",
   const params = judgingParams(riftId, res.receipt);
   assert.deepEqual(params, { riftId, proofId: res.receipt.proofId });
   assert.notEqual(params.proofId, "proof-replay");
+});
+
+test("a flush pairs each sent receipt with its own Rift, so S7 never shows one Rift's proof under another", async () => {
+  const offline = spy("offline"), online = spy("normal"), queue = createMemoryQueue();
+  for (const id of ["rift-sink", "rift-desk"]) {
+    const [b, a] = [await captureStep(lens), await captureStep(lens)];
+    await sealAndSend({ riftId: id, before: b.frame, after: a.frame, provider: offline.provider, queue, key: randomUUID(), nonce: (await online.provider.getProofNonce(id)).value });
+  }
+  const { sent } = await flushQueue(online.provider, queue);
+  assert.deepEqual(sent.map((s) => s.riftId), ["rift-sink", "rift-desk"]);
+  assert.deepEqual(flushedJudgingParams(sent, "rift-sink"), { riftId: "rift-sink", proofId: sent[0].receipt.proofId });
+  assert.deepEqual(flushedJudgingParams(sent, "rift-floor"), { riftId: "rift-desk", proofId: sent[1].receipt.proofId });
+  assert.equal(flushedJudgingParams([], riftId), undefined);
+});
+
+test("ProofCaptureScreen routes a flush through flushedJudgingParams, not the last receipt under the screen's Rift", () => {
+  const src = readFileSync("apps/mobile/src/screens/ProofCaptureScreen.tsx", "utf8");
+  assert.match(src, /flushedJudgingParams\(out\.sent, riftId\)/);
+  assert.doesNotMatch(src, /out\.sent\.at\(-1\)/);
+});
+
+test("S7 -> S8 carries the proof id, and the S8 appeal targets that proof under a neutral route title", async () => {
+  const real = createReplayProvider({ scenario: "rejected", sleep: async () => {} });
+  const [b, a] = [await captureStep(lens), await captureStep(lens)];
+  const res = await sealAndSend({ riftId, before: b.frame, after: a.frame, provider: real, queue: createMemoryQueue(), key: randomUUID() });
+  const s8 = destination("Judging", judgingParams(riftId, res.receipt));
+  assert.equal(s8.name, "Result");
+  assert.equal(s8.params.proofId, res.receipt.proofId);
+  assert.equal((await real.appeal(s8.params.proofId, randomUUID())).value.proofId, res.receipt.proofId);
+  assert.equal(route("Result").title, "Result");
 });

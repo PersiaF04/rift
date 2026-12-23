@@ -88,3 +88,10 @@ test('failed verdict delivery holds the job pending and the retry reuses the mes
   assert.deepEqual([retry.kind, rows[0].acked], ['delivered', true]);
   assert.deepEqual(seen, ['j1:verdict', 'j1:verdict']);
 });
+
+test('a replay recording that is absent or holds no verdict answers missing_recording, never undefined', async () => {
+  const [{ vendor }] = selectProofProviders('replay', { p1: undefined });
+  const missing = { approved: false, confidence: 0, reason: 'missing_recording' };
+  assert.deepEqual(await vendor.judge({ proofId: 'p1', taskType: 'chore' }), missing);
+  assert.deepEqual(await vendor.judge({ proofId: 'p2', taskType: 'chore' }), missing);
+});

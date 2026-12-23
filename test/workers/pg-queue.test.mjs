@@ -73,3 +73,45 @@ test('judge loop: vendor outage fails the job with backoff, no verdict; retry de
   assert.equal(rows[0].acked, true);
   assert.equal(calls, 2);
 });
+
+test('pg queue: maxAttempts parks a poisoned job un-acked instead of retrying forever', { skip }, async (t) => {
+  const { db, done } = await freshDb(); t.after(done);
+  await seed(db);
+  const clock = { t: Date.parse('2026-01-01T00:00:00Z') };
+  const q = createPgJobQueue(db, { now: () => clock.t, visibilityMs: 1000, maxAttempts: 2 });
+  await q.enqueue(job(1));
+  const first = await q.claim();
+  assert.equal(await q.fail('j1', first.leaseToken, 10), true);
+  clock.t += 10;
+  const second = await q.claim();
+  assert.equal(second.attempts, 2);
+  assert.equal(await q.fail('j1', second.leaseToken, 10), true);
+  clock.t += 100_000;
+  assert.equal(await q.claim(), null);
+  const { rows } = await db.query('SELECT attempts, acked_at FROM jobs WHERE id = $1', ['j1']);
+  assert.equal(Number(rows[0].attempts), 2);
+  assert.equal(rows[0].acked_at, null);
+});
+
+test('memory queue: maxAttempts parks the job once its cap is spent', async () => {
+  const clock = { t: 0 };
+  const { queue, rows } = createMemoryJobQueue({ now: () => clock.t, visibilityMs: 10, maxAttempts: 1 });
+  await queue.enqueue(job(1));
+  const c = await queue.claim();
+  await queue.fail('j1', c.leaseToken, 0);
+  clock.t += 1000;
+  assert.equal(await queue.claim(), null);
+  assert.equal(rows[0].acked, false);
+});
+
+test('judge loop: a job that throws is reported pending and the loop judges the next one', async () => {
+  const { queue, rows } = createMemoryJobQueue({ now: () => 0, visibilityMs: 5000 });
+  await queue.enqueue({ ...job(1), onDeviceScore: 0.99 });
+  await queue.enqueue({ ...job(2), onDeviceScore: 0.99 });
+  let acks = 0;
+  const flaky = { ...queue, async ack(id, lease) { if (++acks === 1) throw new Error('db down'); return queue.ack(id, lease); } };
+  const deps = { queue: flaky, router: { async route() { throw new Error('unused'); } }, sink: { async deliver() {} } };
+  const out = await runJudgeLoop(deps);
+  assert.deepEqual(out, [{ kind: 'pending', reason: 'judge_error' }, { kind: 'delivered', vendorId: 'on_device', approved: true }]);
+  assert.deepEqual(rows.map((r) => r.acked), [false, true]);
+});

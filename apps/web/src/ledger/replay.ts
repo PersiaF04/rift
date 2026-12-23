@@ -1,4 +1,5 @@
 import type { ReportReceipt, SharedLedger, SharedLedgerProvider, SharedLedgerScenario, SharedLedgerViewState } from "./types.ts";
+import { isReplayMode } from "./scenario.ts";
 
 const RECORDED_LEDGERS: Record<string, SharedLedger> = {
   "week-2026-w49-solo": {
@@ -45,7 +46,6 @@ export function createReplayLedgerProvider(defaultScenario: SharedLedgerScenario
 }
 
 export function selectLedgerProvider(env: Record<string, string | undefined> = process.env): SharedLedgerProvider {
-  const mode = (env.RIFT_PROVIDERS ?? "replay").toLowerCase();
-  if (mode === "replay") return createReplayLedgerProvider();
-  throw new Error(`Unsupported RIFT_PROVIDERS mode for shared Ledger: ${mode}`);
+  if (isReplayMode(env)) return createReplayLedgerProvider();
+  throw new Error(`Unsupported RIFT_PROVIDERS mode for shared Ledger: ${env.RIFT_PROVIDERS}`);
 }
