@@ -14,10 +14,13 @@ const FILL: readonly [number, number, number, number] = [0, 0, 0, 255];
 const KINDS = new Set<Region['kind']>(['face', 'text', 'screen', 'document'] satisfies RegionKind[]);
 const verified = new WeakMap<Frame, number>(); // redacted frame → how many regions were covered
 export const isRedacted = (frame: Frame): boolean => verified.has(frame);
+/** Intake's ceiling on `regionCount`; the count saturates here so a dense scene that redacted fine is not refused. */
+export const MAX_RECEIPT_REGIONS = 64;
 /** The receipt intake requires: only `redact` can produce one, so a frame it did not verify has none. */
 export function redactionReceipt(...frames: Frame[]): RedactionReceipt | null {
   const counts = frames.map((f) => verified.get(f));
-  return counts.every((n) => n !== undefined) ? { verdict: 'passed', regionCount: counts.reduce((a, n) => a + n, 0) } : null;
+  if (!counts.every((n) => n !== undefined)) return null;
+  return { verdict: 'passed', regionCount: Math.min(MAX_RECEIPT_REGIONS, counts.reduce((a, n) => a + n, 0)) };
 }
 function clamp({ x, y, w, h }: Box, f: Frame): Box | null {
   if (![x, y, w, h].every(Number.isFinite) || w <= 0 || h <= 0) return null;

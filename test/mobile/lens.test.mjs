@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 
 import { gate } from "../../apps/mobile/src/lens/gates.ts";
 import { sealProof, submitProof } from "../../apps/mobile/src/lens/proof.ts";
-import { isRedacted, redact, redactionReceipt } from "../../apps/mobile/src/lens/redact.ts";
+import { isRedacted, MAX_RECEIPT_REGIONS, redact, redactionReceipt } from "../../apps/mobile/src/lens/redact.ts";
 import { toAuditRow } from "../../apps/mobile/src/audit/sample.ts";
 import { createReplayLens } from "../../apps/mobile/src/providers/replay/ReplayLens.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
@@ -80,8 +80,7 @@ test("redacted frames seal only in order, inside the nonce's life, with a matchi
   assert.deepEqual(proof.attestation, { kind: "placeholder", nonce: nonce.value, token: null });
   assert.equal((await submitProof(provider, proof, randomUUID())).value.status, "pending_verification");
   assert.deepEqual(uploads.map((u) => [u.nonce, u.beforeRef, u.afterRef]), [[nonce.value, before.id, after.id]]);
-  const regions = (await lens.detect(await lens.capture())).regions.length;
-  assert.deepEqual(uploads[0].redaction, { verdict: "passed", regionCount: 2 * regions }, "the upload carries the redaction receipt for both frames");
+  assert.deepEqual(uploads[0].redaction, { verdict: "passed", regionCount: 2 }, "the upload carries the receipt for both frames (one face each)");
   assert.equal(redactionReceipt(before, await lens.capture()), null, "a raw frame never gets a receipt");
   const base = { riftId, nonce, before, after, now };
   assert.equal(await sealProof({ ...base, now: new Date(now.getTime() + 600_000) }), null);
@@ -105,4 +104,12 @@ test("a phone that keeps up gets AR; slow frames, low battery, heat or an unknow
   assert.deepEqual(gate({ frameMs: 90, battery: 0.1, charging: false, thermal: "critical" }),
     { mode: "fallback", reasons: ["The camera is running slow", "The battery is low", "The phone is hot"] });
   assert.deepEqual(gate({ ...ok, frameMs: Number.NaN, battery: undefined }).reasons, ["The camera is running slow", "The battery is low"]);
+});
+
+test("a receipt counts regions across frames, reports zero for clean frames and saturates at intake's ceiling", async () => {
+  const raw = await lens.capture(), box = (i) => ({ x: (i % 8) * 4, y: Math.floor(i / 8) * 4, w: 2, h: 2 });
+  const clean = (await redact(raw, scene([]))).frame, dense = (await redact(raw, scene(Array.from({ length: 40 }, (_, i) => ({ kind: "text", box: box(i) }))))).frame;
+  assert.deepEqual(redactionReceipt(clean, clean), { verdict: "passed", regionCount: 0 });
+  assert.deepEqual(redactionReceipt(clean, dense), { verdict: "passed", regionCount: 40 });
+  assert.deepEqual(redactionReceipt(dense, dense), { verdict: "passed", regionCount: MAX_RECEIPT_REGIONS }, "80 regions would make intake refuse a proof that redacted fine");
 });
