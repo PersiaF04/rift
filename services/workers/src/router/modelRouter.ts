@@ -3,7 +3,7 @@ import type { VendorConfig, VendorRequest, VendorVerdict, VisionVendor } from '.
 
 export type RouterVendor = { vendor: VisionVendor; config: VendorConfig };
 export type RouterResult =
-  | { kind: 'verdict'; vendorId: string; approved: boolean; confidence: number; reason?: string }
+  | { kind: 'verdict'; vendorId: string; approved: boolean; confidence: number; reason?: string | undefined }
   | { kind: 'unavailable'; reason: string };
 
 export type RouterOpts = { vendors: RouterVendor[]; confidenceThreshold: number; now: () => number };
