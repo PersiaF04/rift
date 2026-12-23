@@ -56,5 +56,12 @@ test('rank is the latest passed trial; open trials and the expiry cooldown are r
     stats: { discipline: 0, focus: 0, order: 0, knowledge: 0, vitality: 0 },
   });
   await db.query("UPDATE rank_trials SET expires_at = $1 WHERE id = 't3'", [ts(NOW - 1)]);
-  assert.equal((await reader.read('p1')).openTrial, false);
+  const lapsed = await reader.read('p1');
+  assert.deepEqual([lapsed.openTrial, lapsed.cooldownUntil], [false, retryAllowedAt(NOW - 1)]);
+}));
+
+test('a lapsed open trial nothing has swept yet still starts the cooldown', { skip }, () => withReader(async (db, reader) => {
+  await trial(db, 't1', 'open', 'D', NOW - 1000);
+  const p = await reader.read('p1');
+  assert.deepEqual([p.openTrial, p.cooldownUntil], [false, retryAllowedAt(NOW - 1000)]);
 }));
