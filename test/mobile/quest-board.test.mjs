@@ -48,7 +48,7 @@ test("HomeScreen makes every quest row tappable, uses clean XP readouts, and lin
   assert.match(en, /'home\.kicker':\s*'QUEST BOARD'/);
   assert.match(home, /onPress=\{\(\) => openRift\(r\.id\)\}/);
   assert.match(home, /t\('board\.xp'/);
-  for (const dest of ["'Status'", "'Household'", "'Ledger'", "'Settings'"]) {
+  for (const dest of ["'Status'", "'Household'", "'Ledger'", "'Inbox'", "'Settings'"]) {
     assert.ok(home.includes(dest), `HomeScreen missing quick link to ${dest}`);
   }
 });

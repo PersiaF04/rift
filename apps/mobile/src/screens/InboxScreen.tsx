@@ -1,68 +1,72 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import type { AppealItem, InboxItem } from '../api/types.ts';
+import type { AppealItem, Household, InboxItem } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
-import type { ParamList } from '../navigation/linking.ts';
+import { opener, type ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
-import { routeForTarget } from '../notifications/deepLinks.ts';
 import { provider } from '../providers/index.ts';
-import { appealStatusLine, topAppealProofId } from '../result/inbox.ts';
+import { groupInboxRows, type InboxRow } from '../result/inbox.ts';
 import { StateView } from '../states/StateView.tsx';
-import { border, radius, space, touchTarget } from '../theme/tokens.ts';
+import { space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
-import { Button } from '../ui/Button.tsx';
+import { Button, PrimaryButton } from '../ui/Button.tsx';
+import { ListRow } from '../ui/ListRow.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { useScreen } from './useScreen.ts';
 
-// S21: push-mirror inbox (E11.R1, E11.R4) and appeal status list (#35).
+// S21: Keeper Inbox with grouped actionable rows (spot-checks, rota swaps, appeals, notices).
 export function InboxScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
   const { color } = useTheme();
   const { state, retry } = useScreen('Inbox', nav.params?.state, nav.params);
   const [items, setItems] = useState<InboxItem[]>([]);
   const [appeals, setAppeals] = useState<AppealItem[]>([]);
+  const [household, setHousehold] = useState<Household | null>(null);
   useEffect(() => {
     if (state.kind !== 'ready') return;
-    provider.getInbox().then((r) => r.ok && setItems(r.value));
-    provider.getAppeals().then((r) => r.ok && setAppeals(r.value));
+    let live = true;
+    provider.getInbox().then((r) => live && r.ok && setItems(r.value));
+    provider.getAppeals().then((r) => live && r.ok && setAppeals(r.value));
+    provider.getHousehold().then((r) => live && r.ok && setHousehold(r.value));
+    return () => { live = false; };
   }, [state.kind]);
 
-  const open = (item: InboxItem) => { const d = routeForTarget(item.target); navigation.push(d.name, d.params); };
-  const lead = items.find((i) => !i.read) ?? items[0];
-  const topProofId = topAppealProofId(appeals);
+  const groups = groupInboxRows(items, appeals, household);
+  const lead = groups[0]?.rows[0];
+  const open = (row: InboxRow) => opener(navigation).push(row.target.name, row.target.params);
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('Inbox')} onAction={retry} /> : (
-        <View style={styles.list}>
-          {items.map((item) => (
-            <Pressable key={item.id} onPress={() => open(item)} accessibilityRole="button"
-              accessibilityLabel={t(item.read ? 'inbox.itemLabel' : 'inbox.itemLabelUnread', { title: item.title, body: item.body })}
-              style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}>
-              <Text variant="label">{item.read ? item.title : t('inbox.unread', { title: item.title })}</Text>
-              <Text muted>{item.body}</Text>
-            </Pressable>
-          ))}
-          {appeals.map((appeal) => {
-            const line = appealStatusLine(appeal);
-            return (
-              <Pressable key={appeal.appealId} onPress={() => navigation.push('Result', { proofId: appeal.proofId })}
-                accessibilityRole="button" accessibilityLabel={line}
-                style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}>
-                <Text>{line}</Text>
-              </Pressable>
-            );
-          })}
-          {lead ? <Button label={t('route.Inbox.primary')} onPress={() => open(lead)} />
-            : topProofId ? <Button label={t('route.Inbox.primary')} onPress={() => navigation.push('Result', { proofId: topProofId })} /> : null}
-          <Button label={t('inbox.settings')} variant="secondary" onPress={() => navigation.push('NotificationSettings')} />
-        </View>
-      )}
+      <SystemPanel kicker={t('inbox.kicker')} accent={state.kind === 'ready'}>
+        {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('Inbox')} onAction={retry} /> : (
+          <View style={styles.groups}>
+            {groups.map((group) => (
+              <View key={group.id} style={styles.group}>
+                <Text variant="caption" muted accessibilityRole="header">{group.title}</Text>
+                {group.rows.map((row) => (
+                  <ListRow
+                    key={row.id}
+                    title={row.title}
+                    subtitle={row.subtitle}
+                    trailingLabel={row.actionLabel}
+                    onPress={() => open(row)}
+                    trailing={<Text variant="label" style={{ color: color.action }}>{row.actionLabel}</Text>}
+                  />
+                ))}
+              </View>
+            ))}
+          </View>
+        )}
+      </SystemPanel>
+      {state.kind === 'ready' && lead ? <PrimaryButton label={lead.actionLabel} onPress={() => open(lead)} /> : null}
+      <Button label={t('inbox.settings')} variant="secondary" onPress={() => navigation.push('NotificationSettings')} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: space[4], padding: space[4] }, list: { gap: space[3] },
-  card: { minHeight: touchTarget, minWidth: touchTarget, padding: space[3], gap: space[1], borderWidth: border.thin, borderRadius: radius.sm },
+  content: { flexGrow: 1, gap: space[4], padding: space[4], paddingBottom: space[6] },
+  groups: { gap: space[4] },
+  group: { gap: space[2] },
 });

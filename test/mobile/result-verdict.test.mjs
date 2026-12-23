@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, resultTitle, verdictLines, verdictView } from "../../apps/mobile/src/result/verdict.ts";
 import { proofSealSpec } from "../../apps/mobile/src/moments/specs.ts";
 import { sealMotion, triggerSealFeedback } from "../../apps/mobile/src/result/seal.ts";
-import { appealStatusLine, inboxLines, topAppealProofId } from "../../apps/mobile/src/result/inbox.ts";
+import { appealStatusLine, groupInboxRows, inboxLines, topAppealProofId } from "../../apps/mobile/src/result/inbox.ts";
 
 const rejected = { proofId: "p1", status: "rejected", reason: "Wrong desk.", appealable: true };
 
@@ -109,4 +109,26 @@ test("the S8 title follows the verdict", () => {
   assert.equal(resultTitle({ proofId: "p", status: "approved", xpAwarded: 5 }), "Proof sealed");
   assert.equal(resultTitle(rejected), "Not approved");
   assert.equal(resultTitle({ proofId: "p", status: "pending_verification" }), "Pending verification");
+});
+
+test("S21 Keeper Inbox groups spot-checks, rota swaps, appeals and notices with deep links and SystemPanel framing", () => {
+  const groups = groupInboxRows(
+    [{ id: "n1", kind: "proof_judged", title: "Proof sealed", body: "40 XP", createdAt: "2026-12-05T09:00:00Z", read: false, target: { kind: "proof_judged", proofId: "p1" } }],
+    [{ appealId: "a1", proofId: "p2", riftTitle: "Empty the sink", status: "overturned", xpAwarded: 60, updatedAt: "2026-12-05T10:00:00Z" }],
+    {
+      name: "Flat 3", me: "m1", chores: ["Floors"], chatOptIn: false, claims: [],
+      members: [{ id: "m1", name: "Persia" }, { id: "m2", name: "Sam" }],
+      invite: { code: "F3", expiresAt: "2026-12-12T00:00:00Z", expired: false },
+      spotChecks: [{ proofId: "p3", chore: "Floors", by: "Ali" }, { proofId: "p4", chore: "Dishes", by: "Sam", confirmedBy: "Jo" }],
+      swaps: [{ id: "sw1", day: 1, fromMemberId: "m2", toMemberId: "m1", status: "pending" }],
+    },
+  );
+  assert.deepEqual(groups.map((g) => g.id), ["spotChecks", "swaps", "appeals", "notices"]);
+  assert.deepEqual(groups[0].rows.map((r) => r.target), [{ name: "SpotCheck", params: { proofId: "p3" } }]);
+  assert.deepEqual(groups[1].rows[0].target, { name: "RotaWeek", params: { day: 1 } });
+  assert.deepEqual(groups[2].rows[0].target, { name: "Result", params: { proofId: "p2", appealId: "a1" } });
+  assert.deepEqual(groupInboxRows([], [], null), []);
+  const screen = readFileSync("apps/mobile/src/screens/InboxScreen.tsx", "utf8");
+  assert.match(screen, /<SystemPanel kicker=\{t\('inbox\.kicker'\)\}/);
+  assert.match(readFileSync("apps/mobile/src/i18n/en.ts", "utf8"), /'inbox\.kicker':\s*'KEEPER INBOX'/);
 });
