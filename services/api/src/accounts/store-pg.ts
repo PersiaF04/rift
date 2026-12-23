@@ -35,8 +35,17 @@ function accountTx(q: Queryable): AccountTx {
          ON CONFLICT (id) DO UPDATE SET status = $2, account_key = $3, merged_into = $4, xp = $5, household_id = $6, claimed_at = $8`,
         [p.id, p.status, p.accountKey, p.mergedInto, p.xp, p.householdId, at(p.createdAt), at(p.claimedAt)],
       );
-      // A merge hands the anonymous player's proofs to the owner; the proofs row is the source of truth.
-      if (p.proofIds.length) await q.query('UPDATE proofs SET player_id = $1 WHERE id = ANY($2) AND player_id <> $1', [p.id, p.proofIds]);
+      // A merge hands the anonymous player's proofs to the owner; the proofs row is the source of truth. A moved
+      // proof whose client key the owner already used keeps both proofs: its key gets the old owner's id appended.
+      if (p.proofIds.length) {
+        await q.query(
+          `UPDATE proofs f SET player_id = $1, idempotency_key = CASE WHEN EXISTS (
+             SELECT 1 FROM proofs o WHERE o.player_id = $1 AND o.idempotency_key = f.idempotency_key
+           ) THEN f.idempotency_key || ':merged:' || f.player_id ELSE f.idempotency_key END
+           WHERE f.id = ANY($2) AND f.player_id <> $1`,
+          [p.id, p.proofIds],
+        );
+      }
     },
     async getClaim(key) {
       const r = await q.query(`SELECT *, ${ms('claimed_at')} AS claimed_ms FROM account_claims WHERE idempotency_key = $1`, [key]);

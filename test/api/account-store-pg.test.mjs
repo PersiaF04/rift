@@ -10,8 +10,8 @@ async function withStore(fn) {
   const store = createPgAccountStore(db);
   const deps = { store, now: () => (t += 1000), newId: () => `p${++n}` };
   const load = (id) => store.tx((tx) => tx.getPlayer(id), { isolation: 'SERIALIZABLE' });
-  const proof = (id, player) => db.query(
-    "INSERT INTO proofs (id, player_id, rift_id, task_type, effort, idempotency_key) VALUES ($1, $2, 'r1', 'chore', 1, $1)", [id, player],
+  const proof = (id, player, key = id) => db.query(
+    "INSERT INTO proofs (id, player_id, rift_id, task_type, effort, idempotency_key) VALUES ($1, $2, 'r1', 'chore', 1, $3)", [id, player, key],
   );
   try { await fn({ db, store, deps, load, proof }); } finally { await done(); }
 }
@@ -53,4 +53,18 @@ test('two players racing for one account: one claims, the other merges', { skip 
   const winner = rs.find((r) => r.mode === 'claimed').targetPlayerId;
   assert.deepEqual(rs.map((r) => r.targetPlayerId), [winner, winner]);
   assert.equal((await load(winner)).accountKey, 'apple:race');
+}));
+
+test('a merge keeps both proofs when the two players used the same client key', { skip }, () => withStore(async ({ db, deps, load, proof }) => {
+  const owner = await createAnonymousPlayer(deps);
+  await claimAccount(deps, { anonPlayerId: owner.id, accountKey: 'apple:dup', idempotencyKey: 'k1' });
+  const anon = await createAnonymousPlayer(deps);
+  await proof('pf-o', owner.id, 'same-key');
+  await proof('pf-a', anon.id, 'same-key');
+  await proof('pf-b', anon.id, 'own-key');
+  const r = await claimAccount(deps, { anonPlayerId: anon.id, accountKey: 'apple:dup', idempotencyKey: 'k2' });
+  assert.deepEqual([r.mode, r.proofsTransferred], ['merged', 2]);
+  assert.deepEqual((await load(owner.id)).proofIds, ['pf-a', 'pf-b', 'pf-o']);
+  const keys = (await db.query('SELECT id, idempotency_key FROM proofs ORDER BY id')).rows.map((x) => [x.id, x.idempotency_key]);
+  assert.deepEqual(keys, [['pf-a', `same-key:merged:${anon.id}`], ['pf-b', 'own-key'], ['pf-o', 'same-key']]);
 }));
