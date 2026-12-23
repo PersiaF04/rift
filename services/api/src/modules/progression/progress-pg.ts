@@ -7,7 +7,8 @@ const ms = (col: string) => `round(extract(epoch from ${col}) * 1000)::float8`;
 
 /**
  * Postgres ProgressReader. XP is the `xp_grants` ledger (one grant per proof); stats come from the paid proofs'
- * task type and effort; rank only moves through a passed Rank Trial. All reads share one REPEATABLE READ snapshot.
+ * task type and effort; rank only moves through a passed Rank Trial. An open trial past its deadline counts as
+ * expired before any sweep marks it, so its cooldown applies at once. All reads share one REPEATABLE READ snapshot.
  */
 export function createPgProgressReader(db: Db, now: () => number): ProgressReader {
   return {
@@ -23,7 +24,8 @@ export function createPgProgressReader(db: Db, now: () => number): ProgressReade
         `SELECT
            (SELECT target_rank FROM rank_trials WHERE player_id = $1 AND status = 'passed' ORDER BY passed_at DESC LIMIT 1) AS rank,
            EXISTS (SELECT 1 FROM rank_trials WHERE player_id = $1 AND status = 'open' AND expires_at > to_timestamp($2::float8 / 1000)) AS open,
-           (SELECT ${ms('max(expires_at)')} FROM rank_trials WHERE player_id = $1 AND status = 'expired') AS expired_ms`,
+           (SELECT ${ms('max(expires_at)')} FROM rank_trials WHERE player_id = $1
+              AND (status = 'expired' OR (status = 'open' AND expires_at <= to_timestamp($2::float8 / 1000)))) AS expired_ms`,
         [playerId, now()],
       );
       const t = trials.rows[0];
