@@ -10,6 +10,7 @@ export type { AttestationVerifier, AttestationResult, AttestationMode, Attestati
 export { createMemoryRateLimiter } from './rate-limit.ts';
 export type { RateLimiter, RateLimitResult } from './rate-limit.ts';
 export { submitProof, createMemoryIntakeStore } from './submit.ts';
+export { stripImageMetadata, hasImageMetadata } from './metadata.ts';
 export { createPgProofIntake } from './pg-intake.ts';
 export type { ProofIntakeStore, SubmitDeps, SubmitResult, SubmitError, OutboxRow } from './submit.ts';
 export type { ProofNonce, Attestation, ProofReceipt, ProofStatus, ProofSubmission, ProofRecord, JudgeJob, AppealReceipt } from './types.ts';
