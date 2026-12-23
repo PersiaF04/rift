@@ -188,7 +188,7 @@ export const en = {
   'inbox.unread': '{title} · Unread', 'inbox.itemLabel': '{title}. {body}', 'inbox.itemLabelUnread': '{title}. {body}. Unread', 'inbox.settings': 'Notification settings',
   'inbox.selected': '{label}. Selected', 'inbox.allRead': 'All read', 'inbox.unreadCount': '{count} unread',
   'notify.quietHours': 'Quiet hours', 'notify.hours': '{start}–{end}', 'notify.smartSend': 'Smart send time', 'notify.smartSendNote': 'Match your usual energy pattern',
-  'notify.weeklyCap': 'Weekly cap: {cap}', 'notify.saved': 'Saved.', 'notify.saveFailed': "That didn't save. Try again.",
+  'notify.weeklyCap': 'Weekly cap: {cap}', 'notify.saved': 'Saved.', 'notify.offline': "You're offline. Changes weren't saved.", 'notify.saveFailed': "That didn't save. Try again.",
   'keeper.tone': 'Keeper tone', 'keeper.quietHours': 'Quiet hours', 'keeper.silent': 'Silent {start} to {end}', 'keeper.off': 'Off',
   'keeper.start': 'Start: {hour}', 'keeper.end': 'End: {hour}', 'keeper.earlierStart': 'Earlier start', 'keeper.earlierEnd': 'Earlier end', 'keeper.laterStart': 'Later start', 'keeper.laterEnd': 'Later end',
   'keeper.toneKicker': 'KEEPER // VOICE', 'keeper.quietKicker': 'KEEPER // QUIET HOURS', 'keeper.quietTitle': 'When the Keeper stays silent',
