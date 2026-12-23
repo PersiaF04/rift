@@ -1,23 +1,17 @@
 import type { ApiError, ApiResult, Ledger, LedgerPanel, LedgerShare } from '../api/types.ts';
 import type { ScreenState } from '../states/screenState.ts';
 import { motion } from '../theme/tokens.ts';
+import { formatDate, t } from '../i18n/index.ts';
 
 export type PanelMotion = { opacity: number; translateY: number; duration: number; easing: readonly number[] };
 export type ShareState = { kind: 'idle' } | { kind: 'sharing' } | { kind: 'shared'; share: LedgerShare } | { kind: 'failed'; error: ApiError };
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
-
+// A real calendar date ("2026-02-30" is not) reads as "Dec 1, 2026"; anything else is shown as sent.
 export function formatWeekOf(weekOf: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(weekOf.trim());
-  if (!m) return `Week of ${weekOf}`;
-  const [, year, month, day] = m;
-  const monthIdx = Number(month) - 1;
-  const dayNum = Number(day);
-  const check = new Date(Date.UTC(Number(year), monthIdx, dayNum));
-  if (monthIdx < 0 || monthIdx > 11 || check.getUTCFullYear() !== Number(year) || check.getUTCMonth() !== monthIdx || check.getUTCDate() !== dayNum) {
-    return `Week of ${weekOf}`;
-  }
-  return `Week of ${MONTHS[monthIdx]} ${dayNum}, ${year}`;
+  const iso = weekOf.trim();
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00Z`) : null;
+  const real = d !== null && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso);
+  return t('ledger.weekOf', { date: real ? formatDate(d) : weekOf });
 }
 
 export function biggestMomentIndex(panels: readonly LedgerPanel[]): number {

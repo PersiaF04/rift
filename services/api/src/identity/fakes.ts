@@ -29,17 +29,23 @@ export function createFakeIdentityVerifier(opts: { fail?: AuthErrorCode } = {}):
 /** Offline replay verifier: resolves recorded passkey, Apple and Google tokens with zero network I/O. */
 export function createReplayIdentityVerifier(fixtures: ReplayFixtures): IdentityVerifier {
   const passkeys = toMap(fixtures.passkey);
+  const counts = new Map<string, number>();
   const oauth = { apple: toMap(fixtures.apple), google: toMap(fixtures.google) };
   return {
     async verifyPasskeyRegister(req, ch) {
       if (req.challenge !== ch.challenge) return { ok: false, code: 'invalid_challenge' };
       const rec = passkeys.get(req.credentialId);
-      return rec && rec.publicKey === req.publicKey ? { ok: true, value: { credentialId: req.credentialId, publicKey: rec.publicKey, signCount: rec.signCount } } : { ok: false, code: 'invalid_credential' };
+      if (!rec || rec.publicKey !== req.publicKey) return { ok: false, code: 'invalid_credential' };
+      counts.set(req.credentialId, rec.signCount);
+      return { ok: true, value: { credentialId: req.credentialId, publicKey: rec.publicKey, signCount: rec.signCount } };
     },
     async verifyPasskeyAssert(req, ch, storedPublicKey) {
       if (req.challenge !== ch.challenge) return { ok: false, code: 'invalid_challenge' };
       const rec = passkeys.get(req.credentialId);
-      return rec && rec.publicKey === storedPublicKey ? { ok: true, value: { credentialId: req.credentialId, signCount: rec.signCount } } : { ok: false, code: 'invalid_credential' };
+      if (!rec || rec.publicKey !== storedPublicKey) return { ok: false, code: 'invalid_credential' };
+      const next = (counts.get(req.credentialId) ?? rec.signCount) + 1;
+      counts.set(req.credentialId, next);
+      return { ok: true, value: { credentialId: req.credentialId, signCount: next } };
     },
     async verifyOAuthToken(req) {
       const rec = oauth[req.provider].get(req.idToken);

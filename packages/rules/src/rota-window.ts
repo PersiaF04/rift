@@ -1,3 +1,4 @@
+import { addTo, tally } from './record.ts';
 import type { Chore } from './rota.ts';
 
 /** A completed week for one member: post-swap/post-cover effort and the days they were available (0..7). */
@@ -36,21 +37,21 @@ export function planWindowWeek(a: { weekIndex: number; members: readonly WindowM
 
   const roundedTargets: Record<string, number> = Object.fromEntries(order.map((m) => [m.id, Math.floor((E * P(m.id).avail) / A)]));
   const extra = E - Object.values(roundedTargets).reduce((s, v) => s + v, 0);
-  [...order].sort((x, y) => ((E * P(y.id).avail) % A) - ((E * P(x.id).avail) % A)).slice(0, extra).forEach((m) => { roundedTargets[m.id] += 1; });
+  [...order].sort((x, y) => ((E * P(y.id).avail) % A) - ((E * P(x.id).avail) % A)).slice(0, extra).forEach((m) => addTo(roundedTargets, m.id, 1));
 
   const loadsAfter: Record<string, number> = Object.fromEntries(order.map((m) => [m.id, P(m.id).load]));
   const weekLoad: Record<string, number> = Object.fromEntries(order.map((m) => [m.id, 0]));
   const assignments: Record<string, string> = {};
   const unassigned: string[] = [];
   for (const c of [...chores].sort((x, y) => y.effort - x.effort || cmp(x.id, y.id))) {
-    const eligible = order.filter((m) => m.availableDays > 0 && (m.maxEffort === undefined || weekLoad[m.id] + c.effort <= m.maxEffort));
+    const eligible = order.filter((m) => m.availableDays > 0 && (m.maxEffort === undefined || tally(weekLoad, m.id) + c.effort <= m.maxEffort));
     if (eligible.length === 0) { unassigned.push(c.id); continue; }
-    const deficit = (m: WindowMember) => loadsAfter[m.id] * A - E * P(m.id).avail;
-    eligible.sort((x, y) => deficit(x) - deficit(y) || weekLoad[x.id] - weekLoad[y.id]); // stable: rotated order is the last tie-break
-    const pick = eligible[0].id;
+    const deficit = (m: WindowMember) => tally(loadsAfter, m.id) * A - E * P(m.id).avail;
+    eligible.sort((x, y) => deficit(x) - deficit(y) || tally(weekLoad, x.id) - tally(weekLoad, y.id)); // stable: rotated order is the last tie-break
+    const pick = eligible[0]!.id; // eligible is non-empty here
     assignments[c.id] = pick;
-    loadsAfter[pick] += c.effort;
-    weekLoad[pick] += c.effort;
+    addTo(loadsAfter, pick, c.effort);
+    addTo(weekLoad, pick, c.effort);
   }
   if (unassigned.length > 0) return { status: 'infeasible', reason: 'capacity_exceeded', unassigned, assignments: {} };
   return { status: 'ok', roundedTargets, assignments, loadsAfter };

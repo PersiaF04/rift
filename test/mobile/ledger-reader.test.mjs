@@ -17,6 +17,7 @@ test("formatWeekOf renders ISO dates in human-readable form and falls back safel
   assert.equal(formatWeekOf("2026-01-15"), "Week of Jan 15, 2026");
   assert.equal(formatWeekOf("2026-02-30"), "Week of 2026-02-30");
   assert.equal(formatWeekOf("this week"), "Week of this week");
+  assert.equal(formatWeekOf(" 2026-12-07 "), "Week of Dec 7, 2026");
 });
 
 test("biggestMomentIndex picks impact lettering, then rank_up, then the last panel", () => {

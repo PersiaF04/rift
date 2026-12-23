@@ -1,15 +1,17 @@
 import type { Surface } from '../api/types.ts';
+import type { RegionKind } from '../audit/sample.ts';
 import type { DeviceReading } from './gates.ts';
 
-// Lens pipeline: detect → solid-fill faces/documents, pixelate screens → verify. Any failure is null; null never uploads.
+// Lens pipeline: detect → solid-fill faces/text/documents, pixelate screens → verify. Any failure is null; null never uploads.
 export type Box = { x: number; y: number; w: number; h: number };
-export type Region = { kind: 'face' | 'screen' | 'document'; box: Box };
+// One kind list with the redaction audit, so a `text` region (whiteboard, note, label) is never dropped on either side.
+export type Region = { kind: RegionKind; box: Box };
 export type Frame = { id: string; width: number; height: number; rgba: Uint8ClampedArray; capturedAt: string };
 export type Detector = (frame: Frame) => Promise<{ surface?: Surface; confidence?: number; regions: Region[] }>;
 export type LensDevice = { readDevice(): Promise<DeviceReading>; capture(): Promise<Frame>; detect: Detector };
 
 const FILL: readonly [number, number, number, number] = [0, 0, 0, 255];
-const KINDS = new Set<Region['kind']>(['face', 'screen', 'document']);
+const KINDS = new Set<Region['kind']>(['face', 'text', 'screen', 'document'] satisfies RegionKind[]);
 const verified = new WeakSet<Frame>();
 export const isRedacted = (frame: Frame): boolean => verified.has(frame);
 function clamp({ x, y, w, h }: Box, f: Frame): Box | null {
@@ -38,7 +40,7 @@ function pixelate(rgba: Uint8ClampedArray, width: number, c: Box): boolean {
   }
   return at.every((p) => [0, 1, 2, 3].every((ch) => rgba[p + ch] === rgba[at[0] + ch]));
 }
-// Overwrites faces and documents with an opaque constant fill so no skin tone or glyph leaks.
+// Overwrites faces, text and documents with an opaque constant fill so no skin tone or glyph leaks.
 function solidFill(rgba: Uint8ClampedArray, width: number, b: Box): boolean {
   const at = offsets(width, b);
   for (const p of at) for (let ch = 0; ch < 4; ch++) rgba[p + ch] = FILL[ch];
