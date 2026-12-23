@@ -68,42 +68,57 @@ export function utcHourOf(at: string): number {
   return Math.floor((((minutes % 1440) + 1440) % 1440) / 60);
 }
 
-function matches(e: PlayEvent, f: EventFilter): boolean {
-  if (f.kind !== undefined && e.kind !== f.kind) return false;
-  if (f.taskType !== undefined && e.taskType !== f.taskType) return false;
-  if (f.proofKind !== undefined && e.proofKind !== f.proofKind) return false;
-  if (f.minEffort !== undefined && (e.effort === undefined || e.effort < f.minEffort)) return false;
-  if (f.hourFrom !== undefined || f.hourTo !== undefined) {
-    const h = e.localHour ?? utcHourOf(e.at);
-    if (Number.isNaN(h) || (f.hourFrom !== undefined && h < f.hourFrom) || (f.hourTo !== undefined && h >= f.hourTo)) return false;
-  }
-  return true;
+const differs = <T>(want: T | undefined, got: T | undefined): boolean => want !== undefined && got !== want;
+
+function inHourWindow(e: PlayEvent, f: EventFilter): boolean {
+  if (f.hourFrom === undefined && f.hourTo === undefined) return true;
+  const h = e.localHour ?? utcHourOf(e.at);
+  if (Number.isNaN(h)) return false;
+  return (f.hourFrom === undefined || h >= f.hourFrom) && (f.hourTo === undefined || h < f.hourTo);
 }
 
-export function evaluateEcho(def: EchoDefinition, history: readonly PlayEvent[]): EarnedEcho | null {
-  const { rule } = def;
-  const hits = history.filter((e) => matches(e, rule.filter));
-  if (rule.kind === 'count') {
-    return hits.length >= rule.min ? { id: def.id, momentIds: hits.slice(0, rule.min).map((e) => e.id) } : null;
+function matches(e: PlayEvent, f: EventFilter): boolean {
+  if (differs(f.kind, e.kind) || differs(f.taskType, e.taskType) || differs(f.proofKind, e.proofKind)) return false;
+  if (f.minEffort !== undefined && (e.effort === undefined || e.effort < f.minEffort)) return false;
+  return inHourWindow(e, f);
+}
+
+/** The first `min` hits with distinct keys (a UTC day or a field value); hits without a key are skipped. */
+function firstDistinct(hits: readonly PlayEvent[], min: number, keyOf: (e: PlayEvent) => string | undefined): string[] | null {
+  const seen = new Map<string, string>();
+  for (const e of hits) {
+    const key = keyOf(e);
+    if (key !== undefined && !seen.has(key)) seen.set(key, e.id);
+    if (seen.size >= min) return [...seen.values()];
   }
-  if (rule.kind === 'distinct_days' || rule.kind === 'distinct_field') {
-    const seen = new Map<string, string>();
-    for (const e of hits) {
-      const key = rule.kind === 'distinct_field' ? e[rule.field] : e.at.slice(0, 10);
-      if (key !== undefined && !seen.has(key)) seen.set(key, e.id);
-      if (seen.size >= rule.min) return { id: def.id, momentIds: [...seen.values()] };
-    }
-    return null;
-  }
+  return null;
+}
+
+/** The first UTC day that reaches `min` hits, as that day's hit ids. */
+function firstFullDay(hits: readonly PlayEvent[], min: number): string[] | null {
   const perDay = new Map<string, string[]>();
   for (const e of hits) {
     const day = e.at.slice(0, 10);
     const ids = perDay.get(day) ?? [];
     ids.push(e.id);
     perDay.set(day, ids);
-    if (ids.length >= rule.min) return { id: def.id, momentIds: ids };
+    if (ids.length >= min) return ids;
   }
   return null;
+}
+
+function momentsFor(rule: EchoRule, hits: readonly PlayEvent[]): readonly string[] | null {
+  switch (rule.kind) {
+    case 'count': return hits.length >= rule.min ? hits.slice(0, rule.min).map((e) => e.id) : null;
+    case 'distinct_days': return firstDistinct(hits, rule.min, (e) => e.at.slice(0, 10));
+    case 'distinct_field': return firstDistinct(hits, rule.min, (e) => e[rule.field]);
+    default: return firstFullDay(hits, rule.min);
+  }
+}
+
+export function evaluateEcho(def: EchoDefinition, history: readonly PlayEvent[]): EarnedEcho | null {
+  const momentIds = momentsFor(def.rule, history.filter((e) => matches(e, def.rule.filter)));
+  return momentIds === null ? null : { id: def.id, momentIds };
 }
 
 export function evaluateEchoes(history: readonly PlayEvent[], defs: readonly EchoDefinition[] = ECHOES): EarnedEcho[] {
