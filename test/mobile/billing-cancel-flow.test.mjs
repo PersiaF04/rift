@@ -47,3 +47,12 @@ test("canCancel and entitlementSummary cover every entitlement status plainly", 
   }
   assert.match(entitlementSummary({ ...base, status: "grace" }), /2026-12-28/);
 });
+
+test("entitlementSummary names the store an active plan renews through", () => {
+  const base = { status: "active", productId: "rift_pro_monthly", renewsAt: null, graceUntil: null, cancelAtPeriodEnd: false, manageUrl: null };
+  assert.equal(entitlementSummary({ ...base, store: "storekit" }), "RIFT Pro active via App Store.");
+  assert.equal(entitlementSummary({ ...base, store: "play" }), "RIFT Pro active via Google Play.");
+  assert.equal(entitlementSummary({ ...base, store: "stripe" }), "RIFT Pro active via web.");
+  assert.equal(entitlementSummary({ ...base, store: null }), "RIFT Pro active.");
+  assert.equal(entitlementSummary({ ...base, status: "grace", store: "play" }), "Payment grace period. Update billing in your store.");
+});
