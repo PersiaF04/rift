@@ -56,14 +56,14 @@ test('ESLint enforces complexity 10, max-lines 400 (no skip), and no-explicit-an
 });
 
 // #157: ratchet for the stricter checks left out of tsconfig.base.json. Workspaces that
-// typecheck cleanly with them opt in here; apps/mobile and services/api's
-// noUncheckedIndexedAccess still have errors and are tracked on the issue.
+// typecheck cleanly with them opt in here; apps/mobile still has errors and is
+// tracked on the issue.
 test('workspaces that pass them resolve noUncheckedIndexedAccess and exactOptionalPropertyTypes', () => {
   const cases = [
     ['apps/web/tsconfig.json', true, true],
     ['packages/contracts/tsconfig.json', true, true],
     ['packages/rules/tsconfig.json', true, true],
-    ['services/api/tsconfig.json', undefined, true],
+    ['services/api/tsconfig.json', true, true],
     ['services/notifier/tsconfig.json', true, true],
     ['services/realtime/tsconfig.json', true, true],
     ['services/workers/tsconfig.json', true, true],
