@@ -1,3 +1,4 @@
+import { decisionError } from '../../services/api/src/modules/proof/appeals.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { xpFor } from '@rift/rules';
@@ -70,4 +71,16 @@ test('council uphold awards zero XP and explains reason; unknown appeal returns 
   assert.match((await explainAppeal(deps, id)).summary, /upheld by the model council: After photo is blurry\./);
   assert.equal(await explainAppeal(deps, 'missing'), null);
   assert.deepEqual(await decideAppeal(deps, { appealId: 'missing', outcome: 'upheld', deciderId: 'c1', deciderKind: 'council', reason: 'x' }), { ok: false, error: 'not_found' });
+});
+
+test('decisionError guards the transition, the route and housemate self-decisions for both stores', () => {
+  const open = { appealId: 'a1', proofId: 'pr1', playerId: 'p1', idempotencyKey: 'k', route: 'housemate', householdId: 'h1', taskType: 'chore', effort: 1, status: 'open', createdAt: 0, xpAwarded: 0 };
+  const by = (deciderKind, deciderId = 'p2', outcome = 'overturned') => ({ outcome, deciderId, deciderKind });
+  assert.equal(decisionError(open, by('housemate')), null);
+  assert.equal(decisionError(open, by('housemate', 'p2', 'upheld')), null);
+  assert.equal(decisionError(open, by('housemate', 'p1')), 'self_decision');
+  assert.equal(decisionError(open, by('council')), 'route_mismatch');
+  assert.equal(decisionError({ ...open, route: 'council' }, by('council', 'p1')), null);
+  assert.equal(decisionError({ ...open, status: 'upheld' }, by('housemate', 'p1')), 'already_decided');
+  assert.equal(decisionError(open, by('housemate', 'p2', 'open')), 'already_decided');
 });

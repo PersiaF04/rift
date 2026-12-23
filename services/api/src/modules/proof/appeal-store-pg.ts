@@ -2,7 +2,7 @@ import { xpFor } from '@rift/rules';
 import type { Effort, TaskType } from '@rift/rules';
 import type { Db, Isolation, Row } from '../../db/ports.ts';
 import { grantOnce } from '../progression/index.ts';
-import { canTransition } from './appeals.ts';
+import { decisionError } from './appeals.ts';
 import type { AppealRecord, AppealRoute, AppealStatus, AppealStore, XpAward } from './appeals.ts';
 import { onlyRow } from '../../db/rows.ts';
 
@@ -66,9 +66,8 @@ export function createPgAppealStore(db: Db): AppealStore {
         const cur = await tx.query(`SELECT ${COLS} FROM appeals WHERE appeal_id = $1 FOR UPDATE`, [appealId]);
         if (!cur.rows[0]) return { ok: false, error: 'not_found' };
         const a = toRecord(cur.rows[0]);
-        if (!canTransition(a.status, outcome)) return { ok: false, error: 'already_decided' };
-        if (a.route !== deciderKind) return { ok: false, error: 'route_mismatch' };
-        if (deciderKind === 'housemate' && deciderId === a.playerId) return { ok: false, error: 'self_decision' };
+        const error = decisionError(a, { outcome, deciderId, deciderKind });
+        if (error) return { ok: false, error };
         let xpAward: XpAward | null = null;
         // The proof's single XP grant is shared with the verdict path: an overturn pays only if nothing has paid yet.
         if (outcome === 'overturned' && await grantOnce(tx, { proofId: a.proofId, playerId: a.playerId, xp: xpFor(a.taskType, a.effort), source: 'appeal', now })) {
