@@ -226,6 +226,12 @@ export const en = {
   'questEditor.titleLabel': 'Quest title', 'questEditor.title_required': 'Give your quest a title.',
   'questEditor.title_too_long': 'Keep the title to 80 characters or fewer.', 'questEditor.proof_kind_not_allowed': 'Pick a proof that fits this quest.',
   'questEditor.saveFailed': "Couldn't save that quest. Try again.", 'questEditor.writeOwn': 'Write your own',
+  'questEditor.kicker': 'KEEPER // NEW QUEST', 'questEditor.titleHint': 'Water the plants',
+  'questEditor.field.kind': 'Type', 'questEditor.field.effort': 'Effort', 'questEditor.field.cadence': 'Repeats', 'questEditor.field.proofKind': 'Proof',
+  'questEditor.kind.chore': 'Chore', 'questEditor.kind.coding': 'Coding', 'questEditor.kind.reading': 'Reading',
+  'questEditor.effort.1': 'Light', 'questEditor.effort.2': 'Steady', 'questEditor.effort.3': 'Heavy',
+  'questEditor.cadence.daily': 'Daily', 'questEditor.cadence.weekly': 'Weekly',
+  'questEditor.proofKind.housemate': 'Housemate confirms', 'questEditor.proofKind.linked_service': 'Linked service', 'questEditor.proofKind.recall': 'Recall check',
   'questLibrary.addFailed': "Couldn't add that quest. Try again.",
 } as const satisfies Record<string, string | PluralForms>;
 
