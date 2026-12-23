@@ -30,7 +30,11 @@ test('register accepts a valid frame (0 sign count) and rejects each bad check',
   }
   const ed = pem(generateKeyPairSync('ed25519').publicKey);
   const p384 = pem(generateKeyPairSync('ec', { namedCurve: 'P-384' }).publicKey);
-  for (const pk of ['not-a-key', ed, p384]) assert.equal((await verifier.verifyPasskeyRegister(mkReg({ pk }), c)).code, 'invalid_credential');
+  const rsa1024 = pem(generateKeyPairSync('rsa', { modulusLength: 1024 }).publicKey);
+  for (const pk of ['not-a-key', ed, p384, rsa1024]) assert.equal((await verifier.verifyPasskeyRegister(mkReg({ pk }), c)).code, 'invalid_credential');
+  for (const clientDataJSON of ['!!!not-base64url!!!', b64u('not-json')]) {
+    assert.equal((await verifier.verifyPasskeyRegister({ ...mkReg(), clientDataJSON }, c)).code, 'invalid_challenge');
+  }
   assert.equal((await verifier.verifyPasskeyRegister(mkReg(), { ...c, rpId: 'evil.app' })).code, 'invalid_challenge');
 });
 
