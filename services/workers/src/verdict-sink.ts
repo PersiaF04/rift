@@ -4,7 +4,8 @@ import { grantOnce } from '../../api/src/modules/progression/ledger.ts';
 import type { VerdictMessage, VerdictSink } from './judge.ts';
 
 /** Postgres verdict consumer, run after the model call. One SERIALIZABLE tx moves the proof out of `pending_verification`,
- *  pays XP once via `xp_grants` when approved and appends a `proof.verdict` outbox row (leaderboards, realtime).
+ *  pays XP once via `xp_grants` when approved and appends a `proof.verdict` outbox row for future consumers
+ *  (no consumer reads it in this repo yet; the outbox is append-only, so the row is harmless).
  *  The conditional UPDATE dedupes redelivery: a proof that already left pending is a no-op, so the job still acks. */
 export function createPgVerdictSink(db: Db, now: () => number = Date.now): VerdictSink {
   return {

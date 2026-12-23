@@ -77,3 +77,18 @@ test('pg workers: approved pays XP once with a proof.verdict outbox row; rejecte
   const outbox = (await db.query(`SELECT payload FROM outbox WHERE topic = 'proof.verdict' ORDER BY pos`)).rows.map((r) => [r.payload.proofId, r.payload.xpAwarded]);
   assert.deepEqual(outbox, [['p3', 0], ['p1', 25]], 'redelivery of p1 writes nothing new');
 });
+
+test('workers module: checkReady fails after 3 consecutive failed drains and recovers on a good drain', async () => {
+  const f = fakes();
+  let fail = true;
+  const queue = { ...f.queue, async claim() { if (fail) throw new Error('db down'); return null; } };
+  const mod = createWorkersModule(noDb, {}, { judge: { ...f.judge, queue }, intervalMs: 3_600_000, checkDb: async () => {}, onError: () => {} });
+  try {
+    for (let i = 0; i < 2; i++) { await mod.tick(); await mod.checkReady(); }
+    await mod.tick();
+    await assert.rejects(mod.checkReady(), /3 drains failed/);
+    fail = false;
+    await mod.tick();
+    await mod.checkReady();
+  } finally { await mod.stop(); }
+});
