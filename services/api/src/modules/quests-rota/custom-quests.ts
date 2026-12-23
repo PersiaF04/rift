@@ -56,18 +56,27 @@ export type CustomQuest = Omit<CreateCustomQuestInput, 'idempotencyKey'> & { id:
 export type ValidationResult = { ok: true; value: CreateCustomQuestInput } | { ok: false; reason: CustomQuestErrorReason };
 export type CreateCustomQuestResult = { ok: true; quest: CustomQuest } | { ok: false; reason: CustomQuestErrorReason };
 
+const trimmed = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const isEffort = (v: unknown): v is Effort => v === 1 || v === 2 || v === 3;
+
+/** Camera needs the verification gate for this task type; any other kind must be on the allowed list. */
+function proofKindError(taskType: TaskType, proofKind: ProofKind, gate: VerificationGate): CustomQuestErrorReason | null {
+  if (proofKind === 'camera' && !gate.allowsCamera(taskType)) return 'camera_not_gated';
+  return allowedProofKinds(taskType, gate).includes(proofKind) ? null : 'proof_kind_not_allowed';
+}
+
 export function validateCustomQuest(input: CreateCustomQuestInput, gate: VerificationGate): ValidationResult {
-  const playerId = typeof input.playerId === 'string' ? input.playerId.trim() : '';
+  const playerId = trimmed(input.playerId);
   if (!playerId) return { ok: false, reason: 'invalid_player_id' };
-  const title = typeof input.title === 'string' ? input.title.trim() : '';
+  const title = trimmed(input.title);
   if (!title || title.length > MAX_TITLE_LENGTH) return { ok: false, reason: 'invalid_title' };
   if (!isTaskType(input.taskType)) return { ok: false, reason: 'invalid_task_type' };
-  if (input.effort !== 1 && input.effort !== 2 && input.effort !== 3) return { ok: false, reason: 'invalid_effort' };
+  if (!isEffort(input.effort)) return { ok: false, reason: 'invalid_effort' };
   if (!isProofKind(input.proofKind)) return { ok: false, reason: 'invalid_proof_kind' };
-  const idempotencyKey = typeof input.idempotencyKey === 'string' ? input.idempotencyKey.trim() : '';
+  const idempotencyKey = trimmed(input.idempotencyKey);
   if (!idempotencyKey) return { ok: false, reason: 'invalid_idempotency_key' };
-  if (input.proofKind === 'camera' && !gate.allowsCamera(input.taskType)) return { ok: false, reason: 'camera_not_gated' };
-  if (!allowedProofKinds(input.taskType, gate).includes(input.proofKind)) return { ok: false, reason: 'proof_kind_not_allowed' };
+  const proofError = proofKindError(input.taskType, input.proofKind, gate);
+  if (proofError) return { ok: false, reason: proofError };
   return { ok: true, value: { playerId, title, taskType: input.taskType, effort: input.effort, proofKind: input.proofKind, idempotencyKey } };
 }
 

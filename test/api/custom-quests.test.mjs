@@ -64,6 +64,15 @@ test('rejects disallowed proof kinds for a task type and invalid fields', () => 
   for (const [over, reason] of cases) assert.deepEqual(validateCustomQuest(base(over), gate), { ok: false, reason });
 });
 
+test('validation trims text fields and rejects non-string or non-integer values', () => {
+  const gate = createVerificationGate();
+  assert.deepEqual(validateCustomQuest(base({ playerId: ' p1 ', title: '  Dust shelves ', idempotencyKey: ' k ', effort: 3 }), gate),
+    { ok: true, value: { playerId: 'p1', title: 'Dust shelves', taskType: 'chore', effort: 3, proofKind: 'housemate', idempotencyKey: 'k' } });
+  assert.deepEqual(validateCustomQuest(base({ title: ' '.repeat(3) + 'x'.repeat(MAX_TITLE_LENGTH) + ' ' }), gate).ok, true);
+  const cases = [[{ playerId: 7 }, 'invalid_player_id'], [{ title: null }, 'invalid_title'], [{ effort: '2' }, 'invalid_effort'], [{ effort: 1.5 }, 'invalid_effort'], [{ idempotencyKey: 1 }, 'invalid_idempotency_key'], [{ proofKind: 'camera' }, 'camera_not_gated']];
+  for (const [over, reason] of cases) assert.deepEqual(validateCustomQuest(base(over), gate), { ok: false, reason });
+});
+
 test('idempotent create returns the first quest on retry without duplicating', async () => {
   const { deps, store } = mk();
   const a = await createCustomQuest(deps, base({ title: '  Read chapter 4  ', taskType: 'reading', proofKind: 'recall', idempotencyKey: 'k1' }));
