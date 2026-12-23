@@ -23,3 +23,9 @@ test("720p frames stay within the 15 fps budget and docs/perf records the report
   assert.match(doc, /49 \/ 50/);
   assert.match(doc, /15 fps/);
 });
+
+test('evaluateSceneFixtures reports p95 and a non-negative fps on an empty set', () => {
+  const empty = evaluateSceneFixtures([]);
+  assert.deepEqual([empty.total, empty.correct, empty.accuracy, empty.avgFrameMs, empty.p95FrameMs, empty.misses.length], [0, 0, 0, 0, 0, 0]);
+  assert.equal(empty.fps, Number.POSITIVE_INFINITY);
+});
