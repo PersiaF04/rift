@@ -71,7 +71,8 @@ export function CameraPrimingScreen({ navigation, route: nav }: Props) {
 }
 
 // One primary per screen: the view's main action leads, the way out stays secondary.
-function PrimingActions({ view, busy, run }: { view: PrimingView; busy: boolean; run: (a: PrimingAction) => Promise<void> }) {
+type PrimingActionsProps = { view: PrimingView; busy: boolean; run: (action: PrimingAction) => void };
+function PrimingActions({ view, busy, run }: PrimingActionsProps) {
   const { primary, secondary } = view;
   return (
     <ActionFooter>
