@@ -64,3 +64,13 @@ test('rejects invalid timezone, quietHours, energyPattern or negative cap', () =
   assert.throws(() => scheduleNotification({ now, kind: 'rota_turn', prefs: { timeZone: 'UTC', weeklyCap: 5, quietHours: { startMinute: 0, endMinute: 1440 } }, sentThisWeek: 0 }), RangeError);
   assert.throws(() => scheduleNotification({ now, kind: 'rota_turn', prefs: { timeZone: 'UTC', weeklyCap: 5, energyPattern: [1, 2] }, sentThisWeek: 0 }), RangeError);
 });
+
+test('names the bad field for an invalid now, sentThisWeek or windowHours', () => {
+  const prefs = { timeZone: 'UTC', weeklyCap: 5 };
+  const now = new Date('2026-06-10T12:00:00Z');
+  assert.throws(() => scheduleNotification({ now: new Date(NaN), kind: 'rota_turn', prefs, sentThisWeek: 0 }), /now must be a valid Date/);
+  assert.throws(() => scheduleNotification({ now, kind: 'rota_turn', prefs, sentThisWeek: -1 }), /sentThisWeek must be >= 0/);
+  assert.throws(() => scheduleNotification({ now, kind: 'rota_turn', prefs, sentThisWeek: Infinity }), /sentThisWeek must be >= 0/);
+  assert.throws(() => scheduleNotification({ now, kind: 'rota_turn', prefs, sentThisWeek: 0, windowHours: 0 }), /windowHours must be > 0/);
+  assert.throws(() => scheduleNotification({ now, kind: 'rota_turn', prefs: { ...prefs, energyPattern: Array(24).fill(NaN) }, sentThisWeek: 0 }), /energyPattern must have 24 finite numbers/);
+});
