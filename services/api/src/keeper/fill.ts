@@ -1,8 +1,8 @@
 import { checkSafeText } from './guard.ts';
-import { interpolate, renderPlain } from './templates.ts';
+import { dataFacts, interpolate, renderPlain } from './templates.ts';
 import type { KeeperFacts, KeeperTemplate } from './templates.ts';
 
-export type SlotFillRequest = { templateId: string; safeSlots: readonly string[]; facts: KeeperFacts; context?: string };
+export type SlotFillRequest = { templateId: string; safeSlots: readonly string[]; facts: KeeperFacts; context?: string | undefined };
 export interface KeeperModel { fillSlots(req: SlotFillRequest, signal: AbortSignal): Promise<Record<string, string>>; }
 export type FallbackReason = 'no_model_slots' | 'unsafe_prompt' | 'model_error' | 'timeout' | 'invalid_slot' | 'unsafe_output';
 export type KeeperMessage = { text: string; usedModel: boolean; fallbackReason?: FallbackReason };
@@ -52,10 +52,7 @@ export async function composeKeeperMessage(
     if (!safeSet.has(key)) return fallback(plain, 'invalid_slot');
   }
 
-  const values: Record<string, string | number> = Object.create(null);
-  for (const [k, s] of Object.entries(template.slots)) {
-    if (s.kind === 'data' && Object.hasOwn(facts, k)) values[k] = facts[k];
-  }
+  const values = dataFacts(template, facts);
   for (const slot of safeSlots) {
     if (!Object.hasOwn(filled, slot) || typeof filled[slot] !== 'string') return fallback(plain, 'invalid_slot');
     const clean = filled[slot].trim();

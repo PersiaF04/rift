@@ -7,7 +7,7 @@ import { createHousehold, createHouseholdInvite as createInvite, revokeHousehold
 const T0 = Date.UTC(2026, 0, 5);
 const k = () => randomUUID();
 
-async function player(db, handle) {
+async function player(db, _handle) {
   const id = randomUUID();
   await db.query("INSERT INTO players (id, status, created_at) VALUES ($1, 'anonymous', now())", [id]);
   return id;

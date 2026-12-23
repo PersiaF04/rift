@@ -1,3 +1,4 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Camera } from 'expo-camera';
 import Constants from 'expo-constants';
 import { Linking } from 'react-native';
@@ -11,6 +12,7 @@ import {
 } from '../lens/cameraPermission.ts';
 import { createMemoryQueue, type UploadQueue } from '../lens/capture.ts';
 import type { LensDevice } from '../lens/redact.ts';
+import { keyValueBoardStorage, type BoardStorage } from '../quests/boardCache.ts';
 import type { RiftProvider } from './RiftProvider.ts';
 import { createReplayLens, createReplayTracker } from './replay/ReplayLens.ts';
 import { selectProvider } from './select.ts';
@@ -29,6 +31,7 @@ const runtime = createArRuntime({
 export const lens: LensDevice = { ...replayLens, readDevice: runtime.readDevice };
 export const arTracker: ArTracker = runtime.tracker;
 export const proofQueue: UploadQueue = createMemoryQueue();
+export const boardStorage: BoardStorage = keyValueBoardStorage(AsyncStorage);
 const override = parsePermission(extra.cameraPermission);
 export const cameraPermission: CameraPermissionPort = override
   ? { ...createReplayCameraPermission(override), openSettings }

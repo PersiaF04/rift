@@ -73,7 +73,11 @@ export function createRedactionAuditWorker(deps: {
     }
     const sanitized: AuditRow[] = [];
     let rejected = 0;
-    for (const item of job.rows) { const row = sanitizeAuditRow(item); row ? sanitized.push(row) : rejected++; }
+    for (const item of job.rows) {
+      const row = sanitizeAuditRow(item);
+      if (row) sanitized.push(row);
+      else rejected++;
+    }
     if (rejected > 0) {
       await queue.nack(job.messageId, 'rejected_invalid_or_leaky_row');
       return { messageId: job.messageId, accepted: 0, inserted: 0, duplicates: 0, rejected, failedVerdicts: 0 };
@@ -102,7 +106,11 @@ export function createMemoryAuditStore(): AuditStore & { listRows(from: Date, to
   return {
     async commitRows(rows) {
       let inserted = 0; let duplicates = 0;
-      for (const row of rows) byId.has(row.proofId) ? duplicates++ : (byId.set(row.proofId, row), inserted++);
+      for (const row of rows) {
+        if (byId.has(row.proofId)) { duplicates++; continue; }
+        byId.set(row.proofId, row);
+        inserted++;
+      }
       return { inserted, duplicates };
     },
     async listRows(from, to) {

@@ -29,13 +29,19 @@ function checkPasskeyFrame(clientDataJSON: string, authenticatorData: string, ex
   if (!safeEq(Buffer.from(cd.challenge), Buffer.from(challenge)) || !origins.has(cd.origin)) return null;
   const authBuf = Buffer.from(authenticatorData, 'base64url');
   if (authBuf.length < 37) return null;
-  if (!safeEq(authBuf.subarray(0, 32), sha256(rpId)) || (authBuf[32] & 0x01) === 0) return null;
+  if (!safeEq(authBuf.subarray(0, 32), sha256(rpId)) || (authBuf.readUInt8(32) & 0x01) === 0) return null;
   return { cdBuf, authBuf, signCount: authBuf.readUInt32BE(33) };
 }
 
-function parseJwt(token: string) {
+/** A compact JWS has exactly three dot-separated parts. */
+function jwsParts(token: string): [string, string, string] | null {
   const parts = token.split('.');
-  if (parts.length !== 3) return null;
+  return parts.length === 3 ? (parts as [string, string, string]) : null;
+}
+
+function parseJwt(token: string) {
+  const parts = jwsParts(token);
+  if (!parts) return null;
   const [h, p, s] = parts;
   const hdr = b64uJson(h);
   const claims = b64uJson(p);

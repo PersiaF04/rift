@@ -3,7 +3,8 @@ import { PRIVATE_FIELD, scrubPrivate } from './log.ts';
 type Env = Record<string, string | undefined>;
 type OtlpValue = { stringValue: string } | { boolValue: boolean } | { intValue: string } | { doubleValue: number };
 
-const SEVERITY: Record<string, [number, string]> = { debug: [5, 'DEBUG'], info: [9, 'INFO'], warn: [13, 'WARN'], error: [17, 'ERROR'] };
+const INFO: [number, string] = [9, 'INFO'];
+const SEVERITY: Record<string, [number, string]> = { debug: [5, 'DEBUG'], info: INFO, warn: [13, 'WARN'], error: [17, 'ERROR'] };
 const RESERVED = new Set(['at', 'level', 'msg', 'trace_id', 'span_id']);
 
 export function otlpLogsUrl(env: Env): string {
@@ -34,7 +35,7 @@ export function toOtlpLogRecord(line: string): Record<string, unknown> | undefin
   let parsed: Record<string, unknown>;
   try { parsed = JSON.parse(line) as Record<string, unknown>; } catch { return undefined; }
   const ms = typeof parsed.at === 'string' ? Date.parse(parsed.at) : NaN;
-  const [severityNumber, severityText] = SEVERITY[String(parsed.level ?? 'info')] ?? SEVERITY.info;
+  const [severityNumber, severityText] = SEVERITY[String(parsed.level ?? 'info')] ?? INFO;
   const attributes = Object.entries(parsed)
     .filter(([k, v]) => !RESERVED.has(k) && v !== undefined && !PRIVATE_FIELD.test(k))
     .map(([key, value]) => ({ key, value: toAnyValue(scrubPrivate(value)) }));
@@ -50,7 +51,7 @@ export function toOtlpLogRecord(line: string): Record<string, unknown> | undefin
 }
 
 export interface OtlpLogExporterDeps {
-  env: Env; serviceName: string; fetch?: typeof globalThis.fetch;
+  env: Env; serviceName: string; fetch?: typeof globalThis.fetch | undefined;
   maxBatchSize?: number; maxQueueSize?: number; flushIntervalMs?: number; onError?: (err: unknown) => void;
 }
 

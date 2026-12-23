@@ -52,11 +52,12 @@ function compile(route: Route) {
     const segs = path.split('/');
     if (method !== route.method || segs.length !== parts.length) return undefined;
     const params: Record<string, string> = {};
-    for (let i = 0; i < parts.length; i++) {
-      if (parts[i].startsWith(':')) {
-        if (!segs[i]) return undefined;
-        try { params[parts[i].slice(1)] = decodeURIComponent(segs[i]); } catch { return undefined; }
-      } else if (parts[i] !== segs[i]) return undefined;
+    for (const [i, part] of parts.entries()) {
+      const seg = segs[i];
+      if (part.startsWith(':')) {
+        if (!seg) return undefined;
+        try { params[part.slice(1)] = decodeURIComponent(seg); } catch { return undefined; }
+      } else if (part !== seg) return undefined;
     }
     return params;
   };
@@ -74,7 +75,7 @@ async function dispatch(route: Route, params: Record<string, string>, req: Incom
 export function createRouter(routes: Route[], deps: { idempotency: Idempotency }): Router {
   const table = routes.map((r) => ({ route: r, match: compile(r) }));
   const find = (req: IncomingMessage) => {
-    const path = (req.url ?? '').split('?')[0];
+    const [path = ''] = (req.url ?? '').split('?');
     for (const { route, match } of table) {
       const params = match(req.method ?? 'GET', path);
       if (params) return { route, params };

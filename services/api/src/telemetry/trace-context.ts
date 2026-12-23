@@ -8,9 +8,9 @@ const ZERO_SPAN = /^0{16}$/;
 /** Parse a W3C traceparent header, returning undefined when malformed or all-zero. */
 export function parseTraceparent(header: string | undefined): SpanContext | undefined {
   if (!header) return undefined;
-  const m = TRACEPARENT.exec(header.trim());
-  if (!m || ZERO_TRACE.test(m[1]) || ZERO_SPAN.test(m[2])) return undefined;
-  return { traceId: m[1], spanId: m[2], traceFlags: parseInt(m[3], 16), isRemote: true };
+  const [, traceId, spanId, flags] = TRACEPARENT.exec(header.trim()) ?? [];
+  if (!traceId || !spanId || !flags || ZERO_TRACE.test(traceId) || ZERO_SPAN.test(spanId)) return undefined;
+  return { traceId, spanId, traceFlags: parseInt(flags, 16), isRemote: true };
 }
 
 export function formatTraceparent(ctx: Pick<SpanContext, 'traceId' | 'spanId' | 'traceFlags'>): string {

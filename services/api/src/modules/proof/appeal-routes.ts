@@ -48,7 +48,7 @@ export function appealRoutes(deps: AppealRouteDeps): Route[] {
       path: '/v1/appeals/:appealId',
       async handle(ctx) {
         const playerId = playerOf(ctx);
-        const appeal = await deps.appeals.store.get(ctx.params.appealId);
+        const appeal = await deps.appeals.store.get(ctx.params.appealId ?? '');
         // Strangers get 404, never a hint that the appeal exists.
         if (!appeal || appeal.playerId !== playerId) return fail('not_found');
         return { status: 200, body: await explainAppeal(deps.appeals, appeal.appealId) };

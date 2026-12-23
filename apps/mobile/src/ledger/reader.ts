@@ -1,9 +1,18 @@
 import type { ApiError, ApiResult, Ledger, LedgerPanel, LedgerShare } from '../api/types.ts';
 import type { ScreenState } from '../states/screenState.ts';
 import { motion } from '../theme/tokens.ts';
+import { formatDate, t } from '../i18n/index.ts';
 
 export type PanelMotion = { opacity: number; translateY: number; duration: number; easing: readonly number[] };
 export type ShareState = { kind: 'idle' } | { kind: 'sharing' } | { kind: 'shared'; share: LedgerShare } | { kind: 'failed'; error: ApiError };
+
+// A real calendar date ("2026-02-30" is not) reads as "Dec 1, 2026"; anything else is shown as sent.
+export function formatWeekOf(weekOf: string): string {
+  const iso = weekOf.trim();
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T00:00:00Z`) : null;
+  const real = d !== null && !Number.isNaN(d.getTime()) && d.toISOString().startsWith(iso);
+  return t('ledger.weekOf', { date: real ? formatDate(d) : weekOf });
+}
 
 export function biggestMomentIndex(panels: readonly LedgerPanel[]): number {
   if (!panels.length) return -1;
