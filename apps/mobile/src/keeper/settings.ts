@@ -19,6 +19,9 @@ export const toneCopy: Record<KeeperTone, { label: string; sample: string }> = {
   strict: { label: 'Strict', sample: 'A Rift has opened. Clear the desk.' },
   encouraging: { label: 'Encouraging', sample: 'A Rift has opened. One small clear and you are moving.' },
 };
+// The tone radio group in screen order: each option keeps its sample line so the choice is heard before it is saved.
+export const toneOptions = (selected: KeeperTone) =>
+  (Object.keys(toneCopy) as KeeperTone[]).map((tone) => ({ tone, ...toneCopy[tone], checked: tone === selected }));
 export const createMemoryStorage = (): SettingsStorage => { let v: string | null = null; return { get: async () => v, set: async (n) => { v = n; } }; };
 // Durable adapter over any async key-value store (AsyncStorage on native and web), injected by the screen.
 export type KeyValueStore = { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void> };
