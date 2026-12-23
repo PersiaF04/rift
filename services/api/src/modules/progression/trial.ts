@@ -55,33 +55,45 @@ export function recordTrialProof(
   return deps.store.tx(playerId, async (): Promise<RecordProofResult> => {
     const trial = await deps.store.findById(trialId);
     if (!trial || trial.playerId !== playerId) return { ok: false, reason: 'not_found' };
-    const task = trial.tasks.find((t) => t.id === taskId);
-    if (trial.status === 'passed' && task?.proofId === proofId) return { ok: true, trial, promoted: false };
-    if (trial.status !== 'open') return { ok: false, reason: 'not_open' };
     const now = deps.now();
-    if (evaluateTrial(trial.tasks, trial.expiresAt, now) === 'expired') {
-      await deps.store.saveTrial({ ...trial, status: 'expired' });
-      return { ok: false, reason: 'expired' };
-    }
-    if (!task) return { ok: false, reason: 'unknown_task' };
-    if (task.proofId === proofId) return { ok: true, trial, promoted: false };
-    if (trial.tasks.some((t) => t.proofId === proofId && t.id !== taskId)) return { ok: false, reason: 'proof_reused' };
+    const check = checkProof(trial, taskId, proofId, now);
+    if (check === 'expired') await deps.store.saveTrial({ ...trial, status: 'expired' });
+    if (check !== 'record') return typeof check === 'string' ? { ok: false, reason: check } : check;
+    return approveTask(deps, playerId, trial, taskId, proofId, now);
+  });
+}
 
-    const tasks = trial.tasks.map((t) => (t.id === taskId ? { ...t, status: 'approved' as const, proofId } : t));
-    const status = evaluateTrial(tasks, trial.expiresAt, now);
-    const updated: TrialRecord = { ...trial, tasks, status, passedAt: status === 'passed' ? now : null };
-    if (status === 'passed') {
-      const player = await deps.store.getPlayer(playerId);
-      if (!player) return { ok: false, reason: 'not_found' };
-      const promoted = applyTrialPass(player, trial.targetRank);
-      if (promoted.rank === player.rank) return { ok: false, reason: 'not_open' };
-      await deps.store.commitPass(updated, promoted, {
-        kind: 'progression.rank_promoted', playerId, trialId: trial.id,
-        fromRank: trial.fromRank, toRank: promoted.rank, at: now,
-      });
-      return { ok: true, trial: updated, promoted: true };
-    }
+type ProofCheck = 'record' | Exclude<Extract<RecordProofResult, { ok: false }>['reason'], 'not_found'> | Extract<RecordProofResult, { ok: true }>;
+
+// Order matters: an exact retry on a passed trial is idempotent before the open/expiry checks.
+function checkProof(trial: TrialRecord, taskId: string, proofId: string, now: number): ProofCheck {
+  const task = trial.tasks.find((t) => t.id === taskId);
+  if (trial.status === 'passed' && task?.proofId === proofId) return { ok: true, trial, promoted: false };
+  if (trial.status !== 'open') return 'not_open';
+  if (evaluateTrial(trial.tasks, trial.expiresAt, now) === 'expired') return 'expired';
+  if (!task) return 'unknown_task';
+  if (task.proofId === proofId) return { ok: true, trial, promoted: false };
+  if (trial.tasks.some((t) => t.proofId === proofId && t.id !== taskId)) return 'proof_reused';
+  return 'record';
+}
+
+async function approveTask(
+  deps: TrialDeps, playerId: string, trial: TrialRecord, taskId: string, proofId: string, now: number,
+): Promise<RecordProofResult> {
+  const tasks = trial.tasks.map((t) => (t.id === taskId ? { ...t, status: 'approved' as const, proofId } : t));
+  const status = evaluateTrial(tasks, trial.expiresAt, now);
+  const updated: TrialRecord = { ...trial, tasks, status, passedAt: status === 'passed' ? now : null };
+  if (status !== 'passed') {
     await deps.store.saveTrial(updated);
     return { ok: true, trial: updated, promoted: false };
+  }
+  const player = await deps.store.getPlayer(playerId);
+  if (!player) return { ok: false, reason: 'not_found' };
+  const promoted = applyTrialPass(player, trial.targetRank);
+  if (promoted.rank === player.rank) return { ok: false, reason: 'not_open' };
+  await deps.store.commitPass(updated, promoted, {
+    kind: 'progression.rank_promoted', playerId, trialId: trial.id,
+    fromRank: trial.fromRank, toRank: promoted.rank, at: now,
   });
+  return { ok: true, trial: updated, promoted: true };
 }
