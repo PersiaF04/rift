@@ -119,8 +119,8 @@ const defaultGit = (args, cwd) => execFileSync("git", args, { cwd, encoding: "ut
 function readContractsAt(ref, git, cwd) {
   let rawPkg, version = null, list = [];
   try { rawPkg = git(["show", `${ref}:packages/contracts/package.json`], cwd); } catch { return { exists: false, version: null, files: {} }; }
-  try { version = JSON.parse(rawPkg).version ?? null; } catch {}
-  try { list = git(["ls-tree", "-r", "--name-only", ref, "packages/contracts/src"], cwd).split("\n").filter((f) => f.endsWith(".ts")); } catch {}
+  try { version = JSON.parse(rawPkg).version ?? null; } catch { /* unparsable package.json: version stays null */ }
+  try { list = git(["ls-tree", "-r", "--name-only", ref, "packages/contracts/src"], cwd).split("\n").filter((f) => f.endsWith(".ts")); } catch { /* no contracts src at this ref: no files */ }
   return { exists: true, version, files: Object.fromEntries(list.map((f) => [f.replace(/^packages\/contracts\/src\//, ""), git(["show", `${ref}:${f}`], cwd)])) };
 }
 export function runContractsCheck({ baseRef, cwd = process.cwd(), git = defaultGit } = {}) {

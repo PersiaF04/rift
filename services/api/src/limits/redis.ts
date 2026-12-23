@@ -55,7 +55,9 @@ export function createRedisClient(url: string): RedisClient {
     for (let r = parse(buf); r; r = parse(buf)) {
       buf = buf.subarray(r.next);
       const q = queue.shift();
-      if (q) r.val instanceof Error ? q.err(r.val) : q.ok(r.val);
+      if (!q) continue;
+      if (r.val instanceof Error) q.err(r.val);
+      else q.ok(r.val);
     }
   });
   sock.on('error', (e) => { while (queue.length) queue.shift()!.err(e); });

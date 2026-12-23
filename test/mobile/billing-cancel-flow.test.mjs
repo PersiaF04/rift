@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 import { createKeyFactory } from "../../apps/mobile/src/api/idempotency.ts";
 import { afterCancel, canCancel, cancelView, dismissCancel, entitlementSummary, tapCancel } from "../../apps/mobile/src/billing/cancelFlow.ts";
-import { createPlayBillingSandbox, createReplayEntitlementClient, createStoreKitSandbox } from "../../apps/mobile/src/billing/sandboxes.ts";
+import { createReplayEntitlementClient, createStoreKitSandbox } from "../../apps/mobile/src/billing/sandboxes.ts";
 import { createSubscriptionLayer } from "../../apps/mobile/src/billing/subscriptionLayer.ts";
 
 const newKey = createKeyFactory(randomUUID);

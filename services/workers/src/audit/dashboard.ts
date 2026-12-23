@@ -63,13 +63,15 @@ export function computeAuditMetrics(
 
   let passed = 0; let failed = 0; let totalRegions = 0;
   for (const row of rows) {
-    row.verdict === 'failed' ? failed++ : passed++;
+    if (row.verdict === 'failed') failed++;
+    else passed++;
     totalRegions += row.regionCount;
     for (const k of KINDS) regionTotals[k] += row.regionKinds[k] ?? 0;
     const key = bucketKey(row.ts, bucket);
     const b = byBucket.get(key) ?? { total: 0, passed: 0, failed: 0 };
     b.total++;
-    row.verdict === 'failed' ? b.failed++ : b.passed++;
+    if (row.verdict === 'failed') b.failed++;
+    else b.passed++;
     byBucket.set(key, b);
   }
 
