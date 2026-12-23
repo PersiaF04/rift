@@ -24,47 +24,67 @@ export function classifyBump(base, head) {
   return "none";
 }
 
-function splitTopLevel(src, sep = ",") {
-  const parts = [];
-  let depth = 0, quote = "", start = 0;
+const QUOTES = new Set(['"', "'", "`"]);
+const OPENERS = new Set(["(", "{", "["]);
+const CLOSERS = new Set([")", "}", "]"]);
+
+/** Index of the quote that closes the string opened at i (backslash escapes skip a char), or src.length. */
+function stringEnd(src, i) {
+  for (let j = i + 1; j < src.length; j++) {
+    if (src[j] === "\\") j++;
+    else if (src[j] === src[i]) return j;
+  }
+  return src.length;
+}
+
+/** Visits every char outside string literals with the bracket depth before it and +1/-1/0 for opener/closer/other. */
+function walkCode(src, visit) {
+  let depth = 0;
   for (let i = 0; i < src.length; i++) {
     const ch = src[i];
-    if (quote) { if (ch === "\\") i++; else if (ch === quote) quote = ""; continue; }
-    if (ch === '"' || ch === "'" || ch === "`") { quote = ch; continue; }
-    if ("({[".includes(ch)) depth++;
-    else if (")}]".includes(ch)) depth--;
-    else if (depth === 0 && (ch === sep || (sep === ";" && ch === "\n" && !/=\s*$/.test(src.slice(start, i)) && /^(?:export|const|type|interface|function)\b/.test(src.slice(i + 1).trimStart())))) {
-      const part = src.slice(start, i).trim(); if (part) parts.push(part); start = i + 1;
-    }
+    if (QUOTES.has(ch)) { i = stringEnd(src, i); continue; }
+    const step = OPENERS.has(ch) ? 1 : CLOSERS.has(ch) ? -1 : 0;
+    visit(ch, i, depth, step);
+    depth += step;
   }
+}
+
+/** A newline ends a statement when the next line starts a declaration and this one is not an unfinished `=`. */
+const isStatementBreak = (src, start, i) =>
+  !/=\s*$/.test(src.slice(start, i)) && /^(?:export|const|type|interface|function)\b/.test(src.slice(i + 1).trimStart());
+
+function splitTopLevel(src, sep = ",") {
+  const parts = [];
+  let start = 0;
+  walkCode(src, (ch, i, depth, step) => {
+    if (step !== 0 || depth !== 0) return;
+    if (ch !== sep && !(sep === ";" && ch === "\n" && isStatementBreak(src, start, i))) return;
+    const part = src.slice(start, i).trim(); if (part) parts.push(part); start = i + 1;
+  });
   const tail = src.slice(start).trim();
   return tail ? [...parts, tail] : parts;
+}
+
+/** Records one top-level statement: a declaration, an `export *` re-export, or a named export list. */
+function addStatement(map, file, stmt) {
+  const m = /^(export\s+)?(const|type|interface|function)\s+(\w+)\b([\s\S]*)$/.exec(stmt);
+  if (m) { map.set(`${file}:${m[1] ? "" : "internal:"}${m[3]}`, norm(`${m[2]} ${m[3]}${m[4]}`)); return; }
+  const re = /^export\s+\*\s+from\s+["']([^"']+)["']$/.exec(stmt);
+  if (re) { map.set(`${file}:*:${re[1]}`, norm(stmt)); return; }
+  const named = /^export\s+(?:type\s+)?\{([^}]*)\}(?:\s+from\s+["']([^"']+)["'])?$/.exec(stmt);
+  if (named) for (const s of splitTopLevel(named[1])) map.set(`${file}:export:${norm(s)}`, `${norm(s)}:${named[2] ?? ""}`);
 }
 
 export function extractDeclarations(files) {
   const map = new Map();
   for (const [file, raw] of Object.entries(files)) {
-    for (const stmt of splitTopLevel(stripComments(raw), ";")) {
-      const m = /^(export\s+)?(const|type|interface|function)\s+(\w+)\b([\s\S]*)$/.exec(stmt);
-      const re = !m && /^export\s+\*\s+from\s+["']([^"']+)["']$/.exec(stmt);
-      const named = !m && !re && /^export\s+(?:type\s+)?\{([^}]*)\}(?:\s+from\s+["']([^"']+)["'])?$/.exec(stmt);
-      if (m) map.set(`${file}:${m[1] ? "" : "internal:"}${m[3]}`, norm(`${m[2]} ${m[3]}${m[4]}`));
-      else if (re) map.set(`${file}:*:${re[1]}`, norm(stmt));
-      else if (named) for (const s of splitTopLevel(named[1])) map.set(`${file}:export:${norm(s)}`, `${norm(s)}:${named[2] ?? ""}`);
-    }
+    for (const stmt of splitTopLevel(stripComments(raw), ";")) addStatement(map, file, stmt);
   }
   return map;
 }
 function isTopLevelOptional(expr) {
-  let depth = 0, quote = "", top = "";
-  for (let i = 0; i < expr.length; i++) {
-    const ch = expr[i];
-    if (quote) { if (ch === "\\") i++; else if (ch === quote) quote = ""; continue; }
-    if (ch === '"' || ch === "'" || ch === "`") { quote = ch; continue; }
-    if ("({[".includes(ch)) { if (depth++ === 0) top += ch; }
-    else if (")}]".includes(ch)) { if (--depth === 0) top += ch; }
-    else if (depth === 0) top += ch;
-  }
+  let top = "";
+  walkCode(expr, (ch, _i, depth, step) => { if ((step === -1 ? depth - 1 : depth) === 0) top += ch; });
   return OPTIONAL_RE.test(top);
 }
 function isAdditiveObject(baseBody, headBody) {
@@ -98,20 +118,34 @@ export function diffContracts(baseFiles, headFiles) {
   return { breaking, additive };
 }
 
+const requiredBumpFor = ({ breaking, additive }) => (breaking.length > 0 ? "major" : additive.length > 0 ? "minor" : "none");
+
+/** A contracts PR must not also touch apps, services or other packages. */
+function laneReason(changedFiles) {
+  const otherLane = changedFiles.filter((f) => OTHER_LANE_RE.test(f));
+  if (!changedFiles.some((f) => f.startsWith("packages/contracts/")) || otherLane.length === 0) return null;
+  return `contracts PR must not mix other lanes (${otherLane.slice(0, 3).join(", ")})`;
+}
+
+/** Breaking changes need a major bump and additive ones at least a minor; downgrades are never valid. */
+function bumpReason({ actualBump, requiredBump, baseVersion, headVersion, breaking, additive }) {
+  const change = `${baseVersion} -> ${headVersion}`;
+  if (actualBump === "downgrade" || actualBump === "invalid") return `invalid version change (${change})`;
+  if (requiredBump === "major" && actualBump !== "major") return `breaking change requires a major version bump (${change}): ${breaking.join("; ")}`;
+  const minorMet = actualBump === "minor" || actualBump === "major";
+  if (requiredBump === "minor" && !minorMet) return `additive change requires at least a minor version bump (${change}): ${additive.join("; ")}`;
+  return null;
+}
+
 export function checkContracts({ baseVersion, headVersion, baseExists = Boolean(baseVersion), headExists = Boolean(headVersion), baseFiles = {}, headFiles = {}, changedFiles = [] }) {
   if (!baseExists && !headExists) return { ok: true, requiredBump: "none", actualBump: "none", reasons: [] };
   const headVer = parseSemver(headVersion);
   if (!headVer) return { ok: false, requiredBump: "none", actualBump: "invalid", reasons: ["packages/contracts/package.json must declare a valid semver version"] };
   if (!baseExists) return { ok: true, requiredBump: "none", actualBump: "initial", reasons: [] };
   const actualBump = classifyBump(parseSemver(baseVersion), headVer);
-  const reasons = [];
-  const otherLane = changedFiles.filter((f) => OTHER_LANE_RE.test(f));
-  if (changedFiles.some((f) => f.startsWith("packages/contracts/")) && otherLane.length > 0) reasons.push(`contracts PR must not mix other lanes (${otherLane.slice(0, 3).join(", ")})`);
-  const { breaking, additive } = diffContracts(baseFiles, headFiles);
-  const requiredBump = breaking.length > 0 ? "major" : additive.length > 0 ? "minor" : "none";
-  if (actualBump === "downgrade" || actualBump === "invalid") reasons.push(`invalid version change (${baseVersion} -> ${headVersion})`);
-  else if (requiredBump === "major" && actualBump !== "major") reasons.push(`breaking change requires a major version bump (${baseVersion} -> ${headVersion}): ${breaking.join("; ")}`);
-  else if (requiredBump === "minor" && actualBump !== "minor" && actualBump !== "major") reasons.push(`additive change requires at least a minor version bump (${baseVersion} -> ${headVersion}): ${additive.join("; ")}`);
+  const diff = diffContracts(baseFiles, headFiles);
+  const requiredBump = requiredBumpFor(diff);
+  const reasons = [laneReason(changedFiles), bumpReason({ actualBump, requiredBump, baseVersion, headVersion, ...diff })].filter(Boolean);
   return { ok: reasons.length === 0, requiredBump, actualBump, reasons };
 }
 
