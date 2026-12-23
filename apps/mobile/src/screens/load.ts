@@ -12,6 +12,7 @@ import { dataSummaryLines } from '../privacy/data.ts';
 import { redact, type LensDevice } from '../lens/redact.ts';
 import type { RiftProvider } from '../providers/RiftProvider.ts';
 import { riftLine, sampleRifts } from '../quests/board.ts';
+import { loadBoardWithCache, readCachedRift, type BoardStorage } from '../quests/boardCache.ts';
 import { inboxLines } from '../result/inbox.ts';
 import { judgingLoading, resultProofId, verdictLines } from '../result/verdict.ts';
 import { serviceLine } from '../services/linked.ts';
@@ -20,8 +21,8 @@ import type { ScreenState } from '../states/screenState.ts';
 
 export type HomeRiftItem = { id: string; title: string; xpLabel: string; sample: boolean; isTop: boolean };
 export type HouseholdSummary = { name: string; memberCount: number; roster: string; conflict?: string };
-export type Loaded = { lines: string[]; surface?: Surface; rifts?: Rift[]; riftId?: string; home?: HomeRiftItem[]; household?: HouseholdSummary };
-type Loader = (p: RiftProvider, lens: LensDevice, params?: Params) => Promise<ApiResult<Loaded | null>>;
+export type Loaded = { lines: string[]; surface?: Surface; rifts?: Rift[]; riftId?: string; home?: HomeRiftItem[]; household?: HouseholdSummary; cached?: boolean; savedAt?: string };
+type Loader = (p: RiftProvider, lens: LensDevice, params?: Params, storage?: BoardStorage) => Promise<ApiResult<Loaded | null>>;
 
 const house = async (p: RiftProvider, f: (h: Household) => Loaded | null) => map(await p.getHousehold(), (h) => (h ? f(h) : null));
 const conflictLine = (h: Household, c = claimConflict(rotaWeek(h.members, h.chores, h.claims), h.me)) =>
@@ -35,6 +36,14 @@ const riftWindow = (r: Rift): Loaded => ({
   surface: r.surface,
   lines: [r.title, t('load.effort', { effort: r.effort, max: 3 }), t('load.aboutXp', { xp: r.xpPreview }), ...(r.proofKind !== 'camera' ? [proofLabel(r.proofKind)] : [])],
 });
+
+async function loadRiftById(p: RiftProvider, riftId: string, storage?: BoardStorage): Promise<ApiResult<Loaded | null>> {
+  const sample = sampleRifts.find((r) => r.id === riftId);
+  if (sample) return { ok: true, value: riftWindow(sample) };
+  const res = await p.getRift(riftId);
+  const cached = !res.ok && res.error.kind === 'offline' && storage ? await readCachedRift(storage, riftId) : null;
+  return cached ? { ok: true, value: riftWindow(cached) } : map(res, riftWindow);
+}
 
 // Offline, the tutorial Rift plays from the replay recordings on this phone instead of failing.
 export async function readTutorialRift(online: RiftProvider, phone: RiftProvider = createReplayProvider()) {
@@ -61,22 +70,21 @@ export const loaders: Partial<Record<RouteName, Loader>> = {
       scan.redacted.length ? t('load.lensRedacted', { kinds: scan.redacted.map((r) => r.kind).join(', ') }) : t('load.lensClean'),
       mode === 'ar' ? t('load.lensAr') : t('load.lensFlat', { reasons: reasons.join(', ') })] } : null };
   },
-  Home: async (p, _l, params) => map(await p.getQuestBoard(), (b) => {
-    const list = boardRifts(b.rifts, params?.noCamera);
-    return list.length ? {
-      riftId: list[0].id,
-      lines: list.map(riftLine),
-      rifts: list,
+  Home: async (p, _l, params, storage) => {
+    const res = await loadBoardWithCache(p, storage);
+    if (!res.ok) return res;
+    const list = boardRifts(res.value.board.rifts, params?.noCamera);
+    if (!list.length) return res.value.cached ? { ok: false, error: { kind: 'offline' } } : { ok: true, value: null };
+    return { ok: true, value: {
+      riftId: list[0].id, lines: list.map(riftLine), rifts: list,
       home: list.map((r, i) => ({ id: r.id, title: r.title, xpLabel: t('load.aboutXp', { xp: r.xpPreview }), sample: r.sample, isTop: i === 0 })),
-    } : null;
-  }),
-  RiftWindow: async (p, _lens, params) => {
-    if (params?.riftId) {
-      const sample = sampleRifts.find((r) => r.id === params.riftId);
-      return sample ? { ok: true, value: riftWindow(sample) } : map(await p.getRift(params.riftId), riftWindow);
-    }
-    return map(await p.getQuestBoard(), (b) => {
-      const r = selectRift(b.rifts, params);
+      ...(res.value.cached ? { cached: true, savedAt: res.value.savedAt } : {}),
+    } };
+  },
+  RiftWindow: async (p, _lens, params, storage) => {
+    if (params?.riftId) return loadRiftById(p, params.riftId, storage);
+    return map(await loadBoardWithCache(p, storage), ({ board }) => {
+      const r = selectRift(board.rifts, params);
       return r ? riftWindow(r) : null;
     });
   },
@@ -134,10 +142,10 @@ export function toState<T>(result: ApiResult<T | null>): ScreenState<T> {
 const errorState = (e: ApiError): ScreenState<never> =>
   e.kind === 'offline' ? { kind: 'offline' } : { kind: 'error', retryable: e.kind === 'unavailable' || e.kind === 'rate_limited' };
 
-export async function loadScreen(name: RouteName, provider: RiftProvider, lens: LensDevice, paramsOrRiftId?: Params | string): Promise<ScreenState<Loaded>> {
+export async function loadScreen(name: RouteName, provider: RiftProvider, lens: LensDevice, paramsOrRiftId?: Params | string, storage?: BoardStorage): Promise<ScreenState<Loaded>> {
   const loader = loaders[name];
   const params: Params = typeof paramsOrRiftId === 'string' ? { riftId: paramsOrRiftId } : paramsOrRiftId;
-  return loader ? toState(await loader(provider, lens, params)) : { kind: 'ready', data: { lines: [] } };
+  return loader ? toState(await loader(provider, lens, params, storage)) : { kind: 'ready', data: { lines: [] } };
 }
 
 const previews: Record<string, ScreenState<never>> = {

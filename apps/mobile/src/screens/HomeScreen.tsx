@@ -8,6 +8,8 @@ import { t } from '../i18n/index.ts';
 import { opener, type ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { questBoard } from '../quests/board.ts';
+import { savedBoardStatus } from '../quests/boardCache.ts';
+import type { ScreenState } from '../states/screenState.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
@@ -16,7 +18,23 @@ import { ListRow } from '../ui/ListRow.tsx';
 import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { VoiceBar } from '../voice/VoiceBar.tsx';
+import { type Loaded } from './load.ts';
 import { useScreen } from './useScreen.ts';
+
+const cachedNote = (state: ScreenState<Loaded>) =>
+  state.kind === 'ready' && state.data.cached && state.data.savedAt ? savedBoardStatus(state.data.savedAt) : undefined;
+const announceText = (loaded: boolean, cached?: string, note?: string) => (loaded ? cached ?? note : undefined);
+
+function CachedBanner({ status }: { status?: string }) {
+  const { color } = useTheme();
+  if (!status) return null;
+  return (
+    <View accessible accessibilityRole="text" accessibilityLiveRegion="polite"
+      style={[styles.cachedBanner, { borderColor: color.border, backgroundColor: color.ground }]}>
+      <Text variant="caption">{status}</Text>
+    </View>
+  );
+}
 
 const cadences: readonly Cadence[] = ['daily', 'weekly'];
 const energies: readonly Energy[] = ['low', 'medium', 'high'];
@@ -35,8 +53,9 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
   const [energy, setEnergy] = useState<Energy>('medium');
   useEffect(() => navigation.addListener('focus', retry), [navigation, retry]);
   const loaded = state.kind === 'ready' || state.kind === 'empty';
+  const cachedStatus = cachedNote(state);
   const { rifts, note } = questBoard((state.kind === 'ready' && state.data.rifts) || [], cadence, energy);
-  useAnnounce(loaded ? note : undefined);
+  useAnnounce(announceText(loaded, cachedStatus, note));
   const openRift = (id: string) => navigation.push('RiftWindow', { riftId: id, ...(nav.params?.noCamera ? { noCamera: true } : {}) });
   const openTop = () => openRift(rifts[0].id);
   return (
@@ -44,6 +63,7 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
       <SystemPanel kicker={t('home.kicker')} accent={loaded}>
         {loaded ? (
           <>
+            <CachedBanner status={cachedStatus} />
             <Choice label={t('board.cadence')} options={cadences} value={cadence} onChange={setCadence} />
             <Choice label={t('board.energy')} options={energies} value={energy} onChange={setEnergy} />
             {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
@@ -111,6 +131,7 @@ function Choice<T extends Cadence | Energy>({ label, options, value, onChange }:
 
 const styles = StyleSheet.create({
   content: { flexGrow: 1, gap: space[4], padding: space[4], paddingBottom: space[6] },
+  cachedBanner: { borderWidth: border.thin, borderRadius: radius.sm, paddingHorizontal: space[2], paddingVertical: space[1], alignSelf: 'flex-start' },
   choice: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   choiceLabel: { width: '100%' },
   option: { flex: 1, minHeight: touchTarget, minWidth: touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
