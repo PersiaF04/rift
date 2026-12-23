@@ -3,7 +3,7 @@ import type { RouterResult } from './router/modelRouter.ts';
 import type { VendorRequest } from './router/vendors.ts';
 
 export type VerdictMessage = {
-  messageId: string; proofId: string; approved: boolean; confidence: number; vendorId: string; reason?: string;
+  messageId: string; proofId: string; approved: boolean; confidence: number; vendorId: string; reason?: string | undefined;
 };
 export interface VerdictSink { deliver(msg: VerdictMessage): Promise<void>; }
 export type JudgeDeps = {

@@ -53,7 +53,7 @@ export function bucketKey(isoTs: string, bucket: BucketSize): string {
 
 export function computeAuditMetrics(
   rows: readonly AuditRow[],
-  opts: { bucket?: BucketSize; warnRate?: number; alertRate?: number } = {},
+  opts: { bucket?: BucketSize | undefined; warnRate?: number; alertRate?: number } = {},
 ): AuditMetrics {
   const bucket = opts.bucket ?? 'hour';
   const warnRate = opts.warnRate ?? DEFAULT_WARN_RATE;

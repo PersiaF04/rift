@@ -8,6 +8,8 @@ export type Attestation = {
   /** Hex SHA-256 the device signed; see `clientDataHash` in attestation.ts. */
   clientDataHash?: string;
 };
+/** The phone's statement that redaction passed on these frames; intake rejects a proof without one. */
+export type RedactionReceipt = { verdict: 'passed'; regionCount: number; beforeSha256?: string; afterSha256?: string };
 export type ProofReceipt = { proofId: string; status: 'pending_verification' };
 export type ProofStatus = 'pending_verification' | 'awaiting_confirmation' | 'approved' | 'rejected' | 'appealed';
 export type AppealReceipt = { appealId: string; proofId: string };
@@ -17,9 +19,10 @@ export type ProofSubmission = {
   beforeRef?: string; afterRef?: string; onDeviceScore?: number;
   /** Lowercase hex SHA-256 of each redacted frame, bound into the attestation. */
   beforeSha256?: string; afterSha256?: string;
+  redaction?: RedactionReceipt;
 };
 
-export type ProofRecord = Omit<ProofSubmission, 'nonce' | 'attestation'> & {
+export type ProofRecord = Omit<ProofSubmission, 'nonce' | 'attestation' | 'redaction'> & {
   id: string; playerId: string; idempotencyKey: string; status: ProofStatus; createdAt: number;
 };
 

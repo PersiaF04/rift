@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { proofSealSpec, rankUpSpec, riftOpeningSpec } from "../../apps/mobile/src/moments/specs.ts";
-import { createMomentFeedback, rollupStats } from "../../apps/mobile/src/moments/playback.ts";
+import { createMomentFeedback, rollupProgress, rollupStats } from "../../apps/mobile/src/moments/playback.ts";
 
 const allSpecs = (reduced) => [riftOpeningSpec("desk", reduced), proofSealSpec(40, reduced), rankUpSpec("E", "D", reduced)];
 
@@ -74,4 +74,21 @@ test("moment feedback dispatches sound and haptics, respects mute flags, and ret
   createMomentFeedback({ ...ports, systemMuted: true }).onFrame(impact);
   assert.deepEqual(calls, [["haptics", "heavy"], ["haptics", "heavy"]]);
   assert.doesNotThrow(() => createMomentFeedback().onFrame(impact));
+});
+
+test("rollupProgress holds stats before the rollup frame, follows it during, and settles after", () => {
+  const spec = rankUpSpec("E", "D", false);
+  assert.equal(rollupProgress(spec, "beat", 0.9), 0);
+  assert.equal(rollupProgress(spec, "reveal", 1), 0);
+  assert.equal(rollupProgress(spec, "rollup", 0), 0);
+  assert.equal(rollupProgress(spec, "rollup", 0.4), 0.4);
+  assert.equal(rollupProgress(spec, "rollup", 1.5), 1);
+  assert.equal(rollupProgress(spec, "sting", 0), 1);
+  const mid = rollupStats({ order: 4 }, { order: 7 }, rollupProgress(spec, "rollup", 0.5), false);
+  assert.equal(mid[0].current, 6);
+});
+
+test("rollupProgress is settled for a reduced-motion spec that has no rollup frame", () => {
+  const spec = rankUpSpec("E", "D", true);
+  assert.equal(rollupProgress(spec, spec.frames[0].id, 0), 1);
 });
