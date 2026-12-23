@@ -12,6 +12,28 @@ export function previewDirName(number) {
 
 const defaultGit = (args, cwd) => execFileSync('git', args, { cwd, stdio: 'pipe' }).toString('utf8');
 
+/** One fetch, rm, commit and push on a fresh gh-pages worktree; null when the push lost a race and can be retried. */
+function attemptRemoval({ number, dir, cwd, git, exists, makeTempDir, removeTempDir }, isLastAttempt) {
+  git(['fetch', '--depth=1', 'origin', 'gh-pages'], cwd);
+  const work = makeTempDir();
+  try {
+    git(['worktree', 'add', '--detach', work, 'FETCH_HEAD'], cwd);
+    if (!exists(join(work, dir))) return { removed: false, reason: 'not-found' };
+    git(['rm', '-rf', '--', dir], work);
+    git(['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', 'commit', '-m', `chore: remove web preview for closed PR #${number}`], work);
+    try {
+      git(['push', 'origin', 'HEAD:gh-pages'], work);
+      return { removed: true, dir };
+    } catch (err) {
+      if (isLastAttempt) throw err;
+      return null;
+    }
+  } finally {
+    try { git(['worktree', 'remove', '--force', work], cwd); } catch { /* worktree already gone; removeTempDir cleans up */ }
+    removeTempDir(work);
+  }
+}
+
 export function removePreviewDir({
   number, cwd = process.cwd(), maxAttempts = 3, git = defaultGit, exists = existsSync,
   makeTempDir = () => mkdtempSync(join(tmpdir(), 'rift-gh-pages-')),
@@ -19,23 +41,9 @@ export function removePreviewDir({
 }) {
   const dir = previewDirName(number);
   if (!git(['ls-remote', '--heads', 'origin', 'gh-pages'], cwd).trim()) return { removed: false, reason: 'no-gh-pages' };
+  const opts = { number, dir, cwd, git, exists, makeTempDir, removeTempDir };
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    git(['fetch', '--depth=1', 'origin', 'gh-pages'], cwd);
-    const work = makeTempDir();
-    try {
-      git(['worktree', 'add', '--detach', work, 'FETCH_HEAD'], cwd);
-      if (!exists(join(work, dir))) return { removed: false, reason: 'not-found' };
-      git(['rm', '-rf', '--', dir], work);
-      git(['-c', 'user.name=github-actions[bot]', '-c', 'user.email=41898282+github-actions[bot]@users.noreply.github.com', 'commit', '-m', `chore: remove web preview for closed PR #${number}`], work);
-      try {
-        git(['push', 'origin', 'HEAD:gh-pages'], work);
-        return { removed: true, dir };
-      } catch (err) {
-        if (attempt === maxAttempts) throw err;
-      }
-    } finally {
-      try { git(['worktree', 'remove', '--force', work], cwd); } catch { /* worktree already gone; removeTempDir cleans up */ }
-      removeTempDir(work);
-    }
+    const result = attemptRemoval(opts, attempt === maxAttempts);
+    if (result) return result;
   }
 }
