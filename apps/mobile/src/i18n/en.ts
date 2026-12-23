@@ -228,7 +228,7 @@ export const en = {
   'route.ReportProblem.title': 'Report a problem', 'route.ReportProblem.primary': 'Send report', 'route.ReportProblem.emptyTitle': 'Describe what went wrong', 'route.ReportProblem.emptyBody': 'Screenshots are redacted on this phone before anything leaves it.', 'route.ReportProblem.loading': 'Sending report', 'route.ReportProblem.errorTitle': "Your report didn't send", 'route.ReportProblem.offlineBody': "Your report didn't send. Try again when you are back online.",
   'report.kicker': 'KEEPER // REPORT', 'report.shotKicker': 'KEEPER // SCREENSHOT', 'report.shotTitle': 'Screenshot (optional)',
   'report.prompt': 'What went wrong?', 'report.inputLabel': 'Describe the problem', 'report.inputPlaceholder': 'Tell us what happened', 'report.removeShot': 'Remove screenshot', 'report.done': 'Done', 'report.backHome': 'Back to RIFT',
-  'echo.open': 'Open an Echo',
+  'echo.open': 'Open an Echo', 'echo.kicker': 'KEEPER // ECHOES', 'echo.detailKicker': 'ECHO // RECORD',
   'route.QuestLibrary.title': 'Quest library', 'route.QuestLibrary.primary': 'Add quest',
   'route.QuestLibrary.loading': 'Loading quests', 'route.QuestLibrary.offlineBody': 'Showing the quest library saved on this phone.',
   'route.QuestEditor.title': 'Write your own quest', 'route.QuestEditor.primary': 'Save quest',
