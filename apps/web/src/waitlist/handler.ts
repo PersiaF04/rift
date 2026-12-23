@@ -10,6 +10,7 @@ const ERRORS: Record<WaitlistError["code"], [number, string]> = { invalid_input:
 type Reply = { status: number; outcome: string; body: unknown; headers?: Record<string, string> };
 const invalid = (outcome: string, problems: string[]): Reply => ({ status: 400, outcome, body: { error: "invalid_input", problems } });
 const UNAVAILABLE = (outcome: string): Reply => ({ status: 503, outcome, body: { error: "unavailable" } });
+const TOO_LARGE: Reply = { status: 413, outcome: "too_large", body: { error: "payload_too_large" } };
 const NOT_JSON = Symbol("not-json");
 const parseJson = (text: string): unknown => { try { return JSON.parse(text); } catch { return NOT_JSON; } };
 
@@ -26,7 +27,7 @@ function fieldProblems(body: unknown, key: string): { email: string; problems: s
 }
 
 function readInput(text: string, key: string): { email: string } | Reply {
-  if (new TextEncoder().encode(text).length > WAITLIST_MAX_BODY) return { status: 413, outcome: "too_large", body: { error: "payload_too_large" } };
+  if (new TextEncoder().encode(text).length > WAITLIST_MAX_BODY) return TOO_LARGE;
   const body = parseJson(text);
   if (body === NOT_JSON) return invalid("bad_json", ["Body must be JSON."]);
   const { email, problems } = fieldProblems(body, key);
@@ -51,6 +52,8 @@ async function submit(pick: WaitlistDeps["provider"], email: string, key: string
 async function decide(req: Request, deps: WaitlistDeps): Promise<Reply> {
   // Replay keeps entries in memory only, so production must not accept real sign-ups with it.
   if (deps.env.VERCEL_ENV === "production" && (deps.env.RIFT_PROVIDERS ?? "replay") === "replay") return UNAVAILABLE("closed");
+  // Refuse a declared oversize body before buffering it; readInput still checks the bytes actually sent.
+  if (Number(req.headers.get("Content-Length") ?? 0) > WAITLIST_MAX_BODY) return TOO_LARGE;
   const key = req.headers.get("Idempotency-Key") ?? "";
   const input = readInput(await req.text(), key);
   return "email" in input ? submit(deps.provider, input.email, key) : input;

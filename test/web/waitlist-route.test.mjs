@@ -49,6 +49,10 @@ test("waitlist route: 400 lists every problem, 413 for big bodies, provider neve
     [post({}), ["Enter an email address to join the waitlist."]],
   ]) assert.deepEqual(await h.send(req), { status: 400, json: { error: "invalid_input", problems }, replayed: null, retryAfter: null });
   assert.equal((await h.send(post({ email: EMAIL, pad: "x".repeat(WAITLIST_MAX_BODY) }))).status, 413);
+  const declaredBig = post({ email: EMAIL });
+  declaredBig.headers.set("Content-Length", String(WAITLIST_MAX_BODY + 1));
+  assert.equal((await h.send(declaredBig)).status, 413);
+  assert.equal(declaredBig.bodyUsed, false);
   assert.equal(h.calls, 0);
 });
 
