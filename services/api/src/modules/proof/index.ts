@@ -12,7 +12,7 @@ export type { RateLimiter, RateLimitResult } from './rate-limit.ts';
 export { submitProof, createMemoryIntakeStore } from './submit.ts';
 export { stripImageMetadata, hasImageMetadata } from './metadata.ts';
 export { createPgProofIntake } from './pg-intake.ts';
-export type { ProofIntakeStore, SubmitDeps, SubmitResult, SubmitError, OutboxRow } from './submit.ts';
+export type { ProofIntakeStore, SubmitDeps, SubmitDevice, SubmitResult, SubmitError, OutboxRow } from './submit.ts';
 export type { ProofNonce, Attestation, ProofReceipt, ProofStatus, ProofSubmission, ProofRecord, JudgeJob, AppealReceipt } from './types.ts';
 export { LINKED_SERVICE_PROVIDERS, MIN_RECALL_PROMPTS, PROOF_STRENGTH_FACTOR, strengthFactorFor, effectiveXpForKind, validateNonCameraSubmission } from './kinds.ts';
 export type { NonCameraProofKind, LinkedServiceProvider, LinkedServiceProof, HousemateTapProof, SpokenRecallProof, NonCameraProofInput, NonCameraSubmission, NonCameraProofReceipt, ValidationResult } from './kinds.ts';
