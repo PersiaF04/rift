@@ -12,16 +12,22 @@ export interface RateLimitResponse {
   body: RateLimitedBody;
 }
 
-export function rateLimitGuard(deps: PolicyDeps): (req: RouteRequest) => Promise<RateLimitResponse | undefined> {
+export type RateLimitGuard = (req: RouteRequest) => Promise<RateLimitResponse | undefined>;
+
+/** The single source of the 429 response; Retry-After is a whole number of seconds, at least 1. */
+export function rateLimitedResponse(retryAfterSec: number): RateLimitResponse {
+  const retryAfterSeconds = Math.max(1, Math.ceil(retryAfterSec));
+  return {
+    status: 429,
+    headers: { 'retry-after': String(retryAfterSeconds), 'content-type': 'application/json' },
+    body: { code: 'rate_limited', message: 'Too many requests', retryAfterSeconds },
+  };
+}
+
+export function rateLimitGuard(deps: PolicyDeps): RateLimitGuard {
   return async (req) => {
     const r = await checkAiRoute(deps, req);
-    if (r.allowed) return undefined;
-    const retryAfterSeconds = Math.max(1, Math.ceil(r.retryAfterSec));
-    return {
-      status: 429,
-      headers: { 'retry-after': String(retryAfterSeconds), 'content-type': 'application/json' },
-      body: { code: 'rate_limited', message: 'Too many requests', retryAfterSeconds },
-    };
+    return r.allowed ? undefined : rateLimitedResponse(r.retryAfterSec);
   };
 }
 

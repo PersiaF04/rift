@@ -6,6 +6,7 @@ import type { AppealItem, Household, InboxItem } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import { opener, type ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
+import { unreadSummary } from '../notifications/inbox.ts';
 import { provider } from '../providers/index.ts';
 import { groupInboxRows, type InboxRow } from '../result/inbox.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -41,6 +42,7 @@ export function InboxScreen({ navigation, route: nav }: NativeStackScreenProps<P
       <SystemPanel kicker={t('inbox.kicker')} accent={state.kind === 'ready'}>
         {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('Inbox')} onAction={retry} /> : (
           <View style={styles.groups}>
+            {items.length > 0 ? <Text variant="caption" muted>{unreadSummary(items)}</Text> : null}
             {groups.map((group) => (
               <View key={group.id} style={styles.group}>
                 <Text variant="caption" muted accessibilityRole="header">{group.title}</Text>

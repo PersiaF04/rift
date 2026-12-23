@@ -1,5 +1,5 @@
 import type { Stat } from '../api/types.ts';
-import type { HapticPattern, Keyframe, SoundCue } from './specs.ts';
+import type { HapticPattern, Keyframe, MomentSpec, SoundCue } from './specs.ts';
 
 export type StatRollup = { stat: Stat; from: number; to: number; current: number };
 
@@ -18,6 +18,16 @@ export function rollupStats(
     const to = after[stat]!;
     return { stat, from, to, current: Math.round(from + (to - from) * t) };
   });
+}
+
+// Roll-up progress for the frame now playing: 0 before the rollup frame, its eased fraction during it,
+// and 1 after it; a spec without a rollup frame (reduced motion) is already settled.
+export function rollupProgress(spec: MomentSpec, frameId: string, fraction: number): number {
+  const ids = spec.frames.map((f) => f.id);
+  const rollup = ids.indexOf('rollup'), current = ids.indexOf(frameId);
+  if (rollup < 0) return 1;
+  if (current < rollup) return 0;
+  return current > rollup ? 1 : Math.min(1, Math.max(0, fraction));
 }
 
 export type MomentSoundPort = { play(cue: SoundCue): void };
