@@ -183,7 +183,7 @@ export const en = {
   'keeper.tone': 'Keeper tone', 'keeper.selected': '{label} (selected)', 'keeper.quietHours': 'Quiet hours', 'keeper.silent': 'Silent {start} to {end}', 'keeper.off': 'Off',
   'keeper.start': 'Start: {hour}', 'keeper.end': 'End: {hour}', 'keeper.earlierStart': 'Earlier start', 'keeper.earlierEnd': 'Earlier end', 'keeper.laterStart': 'Later start', 'keeper.laterEnd': 'Later end',
   'keeper.saving': 'Saving', 'keeper.savedSynced': 'Saved and synced.', 'keeper.savedLocal': 'Saved on this phone. Will sync when online.', 'keeper.saveFailed': "That didn't save.",
-  'ledger.copied': 'Link copied.', 'ledger.selectLink': 'Select the link above to copy.', 'ledger.redacted': 'Redacted proof frame attached',
+  'ledger.kicker': 'WEEKLY LEDGER', 'ledger.weekOf': 'Week of {date}', 'ledger.copied': 'Link copied.', 'ledger.selectLink': 'Select the link above to copy.', 'ledger.proofTag': 'REDACTED', 'ledger.redacted': 'Privacy-verified proof',
   'subscription.kicker': 'SUBSCRIPTION', 'subscription.title': 'Subscription', 'subscription.subscribe': 'Subscribe', 'subscription.restore': 'Restore purchases',
   'subscription.loading': 'Loading your subscription', 'subscription.errorTitle': 'Store unavailable', 'subscription.errorBody': 'Nothing was charged. Free play keeps working. Try again in a moment.', 'subscription.errorAction': 'Try again',
   'subscription.offlineTitle': "You're offline", 'subscription.offlineBody': 'Reconnect to manage or restore your subscription. Free play keeps working.',
