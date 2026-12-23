@@ -1,4 +1,12 @@
 export const MODULE = 'progression';
 
+export { grantOnce } from './ledger.ts';
+export type { XpGrant } from './ledger.ts';
+
 // Public port of the progression module; other modules import only this file.
-export interface Port {}
+export type Port = Record<string, never>;
+
+export { createMemoryTrialStore } from './trial-store.ts';
+export type { RankPromotedEvent, TrialRecord, TrialStore, TrialTaskRecord } from './trial-store.ts';
+export { DEFAULT_TRIAL_TTL_MS, getActiveTrial, startTrial } from './trial.ts';
+export type { StartTrialResult, TrialDeps } from './trial.ts';

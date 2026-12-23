@@ -1,0 +1,59 @@
+# Signed beta builds for TestFlight (iOS) and Play internal track (Android) (issue #105).
+# Repo secrets: EXPO_TOKEN, EAS_PROJECT_ID. Store signing/submit keys live in EAS credentials.
+# Repo variable: ASC_APP_ID, the app's numeric Apple ID in App Store Connect (needed to submit iOS).
+name: Beta release
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Target platform
+        type: choice
+        default: all
+        options: [all, ios, android]
+      submit:
+        description: Auto-submit to TestFlight and Play internal track
+        type: boolean
+        default: true
+  push:
+    tags:
+      - 'v*-beta.*'
+permissions:
+  contents: read
+concurrency:
+  group: beta-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  eas-beta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_PLATFORM: ${{ inputs.platform || 'all' }}
+      RELEASE_SUBMIT: ${{ inputs.submit != false && 'true' || 'false' }}
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_PROJECT_ID: ${{ secrets.EAS_PROJECT_ID }}
+      ASC_APP_ID: ${{ vars.ASC_APP_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Preflight config and secrets
+        run: node scripts/ci/beta-release-preflight.mjs
+      - name: Set the App Store Connect app id for the iOS submit
+        if: env.RELEASE_SUBMIT == 'true' && env.RELEASE_PLATFORM != 'android'
+        run: node scripts/ci/beta-release-submit-profile.mjs
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - name: Build and submit beta via EAS
+        working-directory: apps/mobile
+        run: |
+          set -o pipefail
+          args=(--platform "$RELEASE_PLATFORM" --profile beta --non-interactive)
+          if [ "$RELEASE_SUBMIT" = "true" ]; then args+=(--auto-submit); fi
+          eas build "${args[@]}" --json | tee "$RUNNER_TEMP/eas-beta.json"
+      - name: Beta build summary
+        if: always()
+        run: node scripts/ci/beta-release-summary.mjs "$RUNNER_TEMP/eas-beta.json"

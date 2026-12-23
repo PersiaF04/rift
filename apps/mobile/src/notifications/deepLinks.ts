@@ -1,93 +1,76 @@
-// Notification kinds (E11.R2) and exact deep links (E11.R4) for Rift, proof, Ledger and house flows.
+import type { NotificationKind, NotificationSettings, NotificationTarget, QuietHours, Rank } from '../api/types.ts';
 
-export const NOTIFICATION_KINDS = [
-  'rota_turn',
-  'rift_waiting',
-  'proof_judged',
-  'appeal_outcome',
-  'rank_up',
-  'ledger_ready',
-  'duel_result',
-] as const;
+export const notificationKinds: readonly { kind: NotificationKind; label: string }[] = [
+  { kind: 'rota_turn', label: 'Rota turn' },
+  { kind: 'rift_waiting', label: 'Rift waiting' },
+  { kind: 'proof_judged', label: 'Proof judged' },
+  { kind: 'appeal_outcome', label: 'Appeal outcome' },
+  { kind: 'rank_up', label: 'Rank up' },
+  { kind: 'ledger_ready', label: 'Ledger ready' },
+  { kind: 'duel_result', label: 'Duel result' },
+];
 
-export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+export type TargetRouteName = 'RotaWeek' | 'RiftWindow' | 'Result' | 'RankUp' | 'Ledger' | 'Friends';
+export type DeepLinkDestination = { name: TargetRouteName; params: Record<string, string | number> };
 
-export const KIND_LABEL: Record<NotificationKind, string> = {
-  rota_turn: 'Rota turns',
-  rift_waiting: 'Rift waiting',
-  proof_judged: 'Proof verdicts',
-  appeal_outcome: 'Appeal outcomes',
-  rank_up: 'Rank-ups',
-  ledger_ready: 'Weekly Ledger',
-  duel_result: 'Duel results',
+const ranks = new Set<Rank>(['E', 'D', 'C', 'B', 'A', 'S']);
+const validId = (v: string | null | undefined): v is string => !!v && /^[A-Za-z0-9._-]+$/.test(v);
+const routePaths: Record<TargetRouteName, string> = {
+  RotaWeek: 'rota-week', RiftWindow: 'rift-window', Result: 'result', RankUp: 'rank-up', Ledger: 'ledger', Friends: 'friends',
 };
 
-export type DeepLinkTarget =
-  | { kind: 'rota_turn'; turnId: string }
-  | { kind: 'rift_waiting'; riftId: string }
-  | { kind: 'proof_judged'; proofId: string }
-  | { kind: 'appeal_outcome'; appealId: string }
-  | { kind: 'rank_up'; rank: string }
-  | { kind: 'ledger_ready'; ledgerId: string }
-  | { kind: 'duel_result'; duelId: string };
-
-export type ScreenDestination =
-  | { screen: 'RotaWeek'; params: { turnId: string } }
-  | { screen: 'ActiveRift'; params: { riftId: string } }
-  | { screen: 'Result'; params: { proofId: string } }
-  | { screen: 'Appeal'; params: { appealId: string } }
-  | { screen: 'RankUp'; params: { rank: string } }
-  | { screen: 'Ledger'; params: { ledgerId: string } }
-  | { screen: 'Friends'; params: { duelId: string } };
-
-const SCHEME = 'rift://';
-
-const encode = (id: string): string => {
-  const trimmed = id.trim();
-  if (!trimmed) throw new Error('Deep link id must be non-empty');
-  return encodeURIComponent(trimmed);
-};
-
-export function deepLinkFor(target: DeepLinkTarget): string {
-  switch (target.kind) {
-    case 'rota_turn': return `${SCHEME}rota/${encode(target.turnId)}`;
-    case 'rift_waiting': return `${SCHEME}rift/${encode(target.riftId)}`;
-    case 'proof_judged': return `${SCHEME}proof/${encode(target.proofId)}`;
-    case 'appeal_outcome': return `${SCHEME}appeal/${encode(target.appealId)}`;
-    case 'rank_up': return `${SCHEME}rank-up/${encode(target.rank)}`;
-    case 'ledger_ready': return `${SCHEME}ledger/${encode(target.ledgerId)}`;
-    case 'duel_result': return `${SCHEME}duel/${encode(target.duelId)}`;
+export function routeForTarget(t: NotificationTarget): DeepLinkDestination {
+  switch (t.kind) {
+    case 'rota_turn': return { name: 'RotaWeek', params: t.day === undefined ? { householdId: t.householdId } : { householdId: t.householdId, day: t.day } };
+    case 'rift_waiting': return { name: 'RiftWindow', params: { riftId: t.riftId } };
+    case 'proof_judged': return { name: 'Result', params: { proofId: t.proofId } };
+    case 'appeal_outcome': return { name: 'Result', params: { proofId: t.proofId, appealId: t.appealId } };
+    case 'rank_up': return { name: 'RankUp', params: { rank: t.rank } };
+    case 'ledger_ready': return { name: 'Ledger', params: { ledgerId: t.ledgerId } };
+    case 'duel_result': return { name: 'Friends', params: { duelId: t.duelId } };
   }
 }
 
-export function parseDeepLink(url: string): DeepLinkTarget | null {
-  if (!url.startsWith(SCHEME)) return null;
-  const body = url.slice(SCHEME.length).split(/[?#]/, 1)[0];
-  const parts = body.split('/');
-  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
-  let id: string;
-  try { id = decodeURIComponent(parts[1]).trim(); } catch { return null; }
-  if (!id) return null;
-  switch (parts[0]) {
-    case 'rota': return { kind: 'rota_turn', turnId: id };
-    case 'rift': return { kind: 'rift_waiting', riftId: id };
-    case 'proof': return { kind: 'proof_judged', proofId: id };
-    case 'appeal': return { kind: 'appeal_outcome', appealId: id };
-    case 'rank-up': return { kind: 'rank_up', rank: id };
-    case 'ledger': return { kind: 'ledger_ready', ledgerId: id };
-    case 'duel': return { kind: 'duel_result', duelId: id };
-    default: return null;
-  }
+export function deepLinkFor(target: NotificationTarget): string {
+  const { name, params } = routeForTarget(target);
+  return `rift://${routePaths[name]}?${new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]))}`;
 }
 
-export function routeForTarget(target: DeepLinkTarget): ScreenDestination {
-  switch (target.kind) {
-    case 'rota_turn': return { screen: 'RotaWeek', params: { turnId: target.turnId } };
-    case 'rift_waiting': return { screen: 'ActiveRift', params: { riftId: target.riftId } };
-    case 'proof_judged': return { screen: 'Result', params: { proofId: target.proofId } };
-    case 'appeal_outcome': return { screen: 'Appeal', params: { appealId: target.appealId } };
-    case 'rank_up': return { screen: 'RankUp', params: { rank: target.rank } };
-    case 'ledger_ready': return { screen: 'Ledger', params: { ledgerId: target.ledgerId } };
-    case 'duel_result': return { screen: 'Friends', params: { duelId: target.duelId } };
+export function parseDeepLink(raw: string): DeepLinkDestination | null {
+  let url: URL;
+  try { url = new URL(raw); } catch { return null; }
+  if (url.protocol !== 'rift:') return null;
+  const host = url.hostname.toLowerCase();
+  const segs = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  const q = (k: string) => url.searchParams.get(k);
+  const id = (short: string, key: string) => (host === short ? segs[0] : segs[0] ?? q(key));
+
+  if (host === 'rift-window' || host === 'rift') { const riftId = id('rift', 'riftId'); return validId(riftId) ? { name: 'RiftWindow', params: { riftId } } : null; }
+  if (host === 'result' || host === 'proof') {
+    const proofId = id('proof', 'proofId'), appealId = q('appealId');
+    return validId(proofId) && (!appealId || validId(appealId)) ? { name: 'Result', params: appealId ? { proofId, appealId } : { proofId } } : null;
   }
+  if (host === 'appeal') return validId(segs[0]) && validId(segs[1]) ? { name: 'Result', params: { proofId: segs[0], appealId: segs[1] } } : null;
+  if (host === 'ledger') { const ledgerId = segs[0] ?? q('ledgerId'); return validId(ledgerId) ? { name: 'Ledger', params: { ledgerId } } : null; }
+  if (host === 'rota-week' || host === 'rota') {
+    const householdId = id('rota', 'householdId'), dayRaw = q('day'), day = dayRaw === null ? undefined : Number(dayRaw);
+    if (!validId(householdId) || (day !== undefined && (!Number.isInteger(day) || day < 0 || day > 6))) return null;
+    return { name: 'RotaWeek', params: day === undefined ? { householdId } : { householdId, day } };
+  }
+  if (host === 'rank-up') { const rank = (segs[0] ?? q('rank') ?? '') as Rank; return ranks.has(rank) ? { name: 'RankUp', params: { rank } } : null; }
+  if (host === 'friends' || host === 'duel') { const duelId = id('duel', 'duelId'); return validId(duelId) ? { name: 'Friends', params: { duelId } } : null; }
+  return null;
+}
+
+export function isQuietHour(hour: number, quiet: QuietHours): boolean {
+  if (!quiet.enabled) return false;
+  if (quiet.startHour === quiet.endHour) return true;
+  return quiet.startHour < quiet.endHour ? hour >= quiet.startHour && hour < quiet.endHour : hour >= quiet.startHour || hour < quiet.endHour;
+}
+
+export function validateNotificationSettings(s: NotificationSettings): string | null {
+  const okHour = (h: number) => Number.isInteger(h) && h >= 0 && h <= 23;
+  if (!okHour(s.quietHours.startHour) || !okHour(s.quietHours.endHour)) return 'Quiet hours must be between 0 and 23.';
+  if (!Number.isInteger(s.weeklyCap) || s.weeklyCap < 0 || s.weeklyCap > 50) return 'Weekly cap must be between 0 and 50.';
+  return null;
 }

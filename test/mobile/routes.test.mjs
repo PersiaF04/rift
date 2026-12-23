@@ -29,10 +29,17 @@ test("every screen has words for loading, error and offline", () => {
 test("screens.md's designed states are on their screens", () => {
   assert.match(copyFor("Lens").empty.title, /desk, sink or floor/);
   assert.match(copyFor("Lens").error.body, /Nothing was uploaded/);
+  assert.equal(copyFor("Judging").loading, "The Keeper is checking");
+  assert.doesNotMatch(copyFor("Judging").loading, /\d|second|minute/);
   assert.match(copyFor("Judging").error.title, /Pending verification/);
   assert.match(copyFor("Result").error.body, /pending verification/);
   assert.match(copyFor("Home").empty.title, /Sample Rifts/);
   assert.match(copyFor("CameraPriming").error.title, /Camera is off/);
+  assert.match(copyFor("Ledger").empty.body, /Preview/);
+  assert.match(copyFor("Ledger").error.title, /Generation pending/);
+  assert.equal(copyFor("LinkedServices").empty.title, "None linked");
+  assert.equal(copyFor("LinkedServices").loading, "Connecting");
+  assert.equal(copyFor("LinkedServices").error.title, "Auth failed");
 });
 
 test("a load error's only action is a retry, never an outcome like Appeal", () => {

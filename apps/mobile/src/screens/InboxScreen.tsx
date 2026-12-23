@@ -1,92 +1,76 @@
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { KIND_LABEL, type DeepLinkTarget } from '../notifications/deepLinks.ts';
-import {
-  inboxCopy, inboxItemTarget, inboxRowLabel, selectDefaultItem, unreadCount,
-  type InboxItem, type InboxState,
-} from '../notifications/inbox.ts';
+import type { AppealItem, InboxItem } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
+import type { ParamList } from '../navigation/linking.ts';
+import { copyFor, type RouteName } from '../navigation/routes.ts';
+import { routeForTarget } from '../notifications/deepLinks.ts';
+import { inboxRowLabel, kindLabel, resolveSelection, unreadSummary } from '../notifications/inbox.ts';
+import { provider } from '../providers/index.ts';
+import { appealStatusLine, topAppealProofId } from '../result/inbox.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
 import { Text } from '../ui/Text.tsx';
+import { useScreen } from './useScreen.ts';
 
-type Props = {
-  state: InboxState;
-  onOpen: (target: DeepLinkTarget, item: InboxItem) => void;
-  onRetry?: () => void;
-};
-
-// S21: Inbox — one primary action ("Open") in a thumb-reachable footer, plus designed
-// empty ("All clear"), loading, error and offline/cached states.
-export function InboxScreen({ state, onOpen, onRetry }: Props) {
+// S21: push-mirror inbox (E11.R1, E11.R4) and appeal status list (#35).
+export function InboxScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
   const { color } = useTheme();
-  const items = state.kind === 'ready' ? state.data : state.kind === 'offline' ? (state.cached ?? []) : [];
-  const [selectedId, setSelectedId] = useState<string | null>(() => selectDefaultItem(items));
-
+  const { state, retry } = useScreen('Inbox', nav.params?.state, nav.params);
+  const [items, setItems] = useState<InboxItem[]>([]);
+  const [appeals, setAppeals] = useState<AppealItem[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   useEffect(() => {
-    if (!selectedId || !items.some((i) => i.eventId === selectedId)) setSelectedId(selectDefaultItem(items));
-  }, [items, selectedId]);
+    if (state.kind !== 'ready') return;
+    provider.getInbox().then((r) => r.ok && setItems(r.value));
+    provider.getAppeals().then((r) => r.ok && setAppeals(r.value));
+  }, [state.kind]);
 
-  const selected = items.find((i) => i.eventId === selectedId) ?? null;
-  const target = selected ? inboxItemTarget(selected) : null;
-  const unread = unreadCount(items);
-  const showList = (state.kind === 'ready' && items.length > 0) || (state.kind === 'offline' && items.length > 0);
-  const stateViewKind = state.kind === 'ready' && items.length === 0 ? ({ kind: 'empty' } as const) : state;
-
+  const open = (item: InboxItem) => { const d = routeForTarget(item.target); navigation.push(d.name, d.params); };
+  const currentId = resolveSelection(items, selectedId);
+  const lead = items.find((i) => i.id === currentId);
+  const topProofId = topAppealProofId(appeals);
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: color.ground }]} edges={['top', 'bottom']}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <View style={styles.header}>
-          <Text variant="title">Inbox</Text>
-          {showList ? <Text variant="caption" muted>{unread === 0 ? 'All read' : `${unread} unread`}</Text> : null}
+    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+      {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('Inbox')} onAction={retry} /> : (
+        <View style={styles.list}>
+          {items.length > 0 ? <Text variant="caption" muted>{unreadSummary(items)}</Text> : null}
+          {items.map((item) => {
+            const selected = item.id === currentId;
+            return (
+              <Pressable key={item.id} onPress={() => setSelectedId(item.id)} accessibilityRole="button"
+                accessibilityLabel={inboxRowLabel(item, selected)} accessibilityState={{ selected }}
+                style={[styles.card, { backgroundColor: color.surface, borderColor: selected ? color.action : color.border, borderWidth: selected ? border.thick : border.thin }]}>
+                <Text variant="caption" muted>{kindLabel(item.kind)}</Text>
+                <Text variant="label">{item.read ? item.title : t('inbox.unread', { title: item.title })}</Text>
+                <Text muted>{item.body}</Text>
+              </Pressable>
+            );
+          })}
+          {appeals.map((appeal) => {
+            const line = appealStatusLine(appeal);
+            return (
+              <Pressable key={appeal.appealId} onPress={() => navigation.push('Result', { proofId: appeal.proofId })}
+                accessibilityRole="button" accessibilityLabel={line}
+                style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}>
+                <Text>{line}</Text>
+              </Pressable>
+            );
+          })}
+          {lead ? <Button label={t('route.Inbox.primary')} onPress={() => open(lead)} />
+            : topProofId ? <Button label={t('route.Inbox.primary')} onPress={() => navigation.push('Result', { proofId: topProofId })} /> : null}
+          <Button label={t('inbox.settings')} variant="secondary" onPress={() => navigation.push('NotificationSettings')} />
         </View>
-        {state.kind === 'offline' && items.length > 0 ? (
-          <View accessible accessibilityRole="alert" style={[styles.banner, { borderColor: color.border, backgroundColor: color.surface }]}>
-            <Text variant="label">{inboxCopy.offline.title}</Text>
-            <Text variant="caption" muted>{inboxCopy.offline.body}</Text>
-          </View>
-        ) : null}
-        {showList ? items.map((item) => {
-          const isSelected = item.eventId === selectedId;
-          return (
-            <Pressable key={item.eventId} accessibilityRole="button" accessibilityLabel={inboxRowLabel(item)}
-              accessibilityState={{ selected: isSelected }} onPress={() => setSelectedId(item.eventId)}
-              style={[styles.row, {
-                backgroundColor: color.surface,
-                borderColor: isSelected ? color.action : color.border,
-                borderWidth: isSelected ? border.thick : border.thin,
-              }]}>
-              <View style={styles.meta}>
-                <Text variant="caption" muted>{KIND_LABEL[item.kind]}</Text>
-                <Text variant="caption" muted>{item.read ? 'Read' : 'Unread'}</Text>
-              </View>
-              <Text variant="label">{item.title}</Text>
-              <Text variant="caption" muted>{item.body}</Text>
-            </Pressable>
-          );
-        }) : stateViewKind.kind !== 'ready' ? (
-          <StateView state={stateViewKind} copy={inboxCopy} onAction={onRetry} />
-        ) : null}
-      </ScrollView>
-      {showList ? (
-        <View style={[styles.footer, { borderTopColor: color.border, backgroundColor: color.ground }]}>
-          <Button label="Open" disabled={!selected || !target}
-            onPress={() => selected && target && onOpen(target, selected)} />
-        </View>
-      ) : null}
-    </SafeAreaView>
+      )}
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1 },
-  content: { gap: space[3], padding: space[4] },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: space[2] },
-  banner: { borderWidth: border.thin, borderRadius: radius.sm, padding: space[3], gap: space[1] },
-  row: { minHeight: touchTarget, minWidth: touchTarget, borderRadius: radius.sm, padding: space[3], gap: space[1] },
-  meta: { flexDirection: 'row', justifyContent: 'space-between', gap: space[2] },
-  footer: { borderTopWidth: border.thin, padding: space[4] },
+  content: { gap: space[4], padding: space[4] }, list: { gap: space[3] },
+  card: { minHeight: touchTarget, minWidth: touchTarget, padding: space[3], gap: space[1], borderWidth: border.thin, borderRadius: radius.sm },
 });

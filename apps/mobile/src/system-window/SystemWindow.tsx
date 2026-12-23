@@ -1,9 +1,11 @@
-import { useEffect, useReducer, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useReducer, useRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
-import { border, radius, space } from '../theme/tokens.ts';
+import { useSfx } from '../sound/useSfx.ts';
+import { border, glow, radius, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
+import { panelTag } from '../ui/primitives.ts';
 import { Text } from '../ui/Text.tsx';
 import { createFeedback, type Feedback } from './feedback.ts';
 import { nextWindowState } from './lifecycle.ts';
@@ -20,12 +22,19 @@ type Props = {
   modal?: boolean;
 };
 
-const defaultFeedback = createFeedback();
 const keys = ['opacity', 'translateY', 'scale'] as const;
 
-export function SystemWindow({ visible, title, kicker, children, feedback = defaultFeedback, onDismissed, modal = true }: Props) {
+export function SystemWindow({ visible, title, kicker, children, feedback, onDismissed, modal = true }: Props) {
   const reducedMotion = useReducedMotion();
-  const { color } = useTheme();
+  const { scheme, color } = useTheme();
+  const { play, muted } = useSfx();
+  const resolvedFeedback = useMemo(
+    () => feedback ?? createFeedback({
+      sound: { play: (cue) => { if (cue === 'window.enter') play('system-open'); } },
+      muted,
+    }),
+    [feedback, play, muted],
+  );
   const [state, dispatch] = useReducer(nextWindowState, 'hidden');
   const pose = useRef({ opacity: new Animated.Value(0), translateY: new Animated.Value(0), scale: new Animated.Value(1) }).current;
 
@@ -34,7 +43,7 @@ export function SystemWindow({ visible, title, kicker, children, feedback = defa
   useEffect(() => {
     if (state === 'hidden') return;
     const spec = windowMotion(state, reducedMotion);
-    feedback.onPhase(state);
+    resolvedFeedback.onPhase(state);
     if (state === 'enter') AccessibilityInfo.announceForAccessibility(kicker ? `${kicker}. ${title}` : title);
     const to = (target: Pose) =>
       Animated.parallel(keys.map((k) => Animated.timing(pose[k], {
@@ -52,17 +61,19 @@ export function SystemWindow({ visible, title, kicker, children, feedback = defa
   }, [state, reducedMotion]);
 
   if (state === 'hidden') return null;
+  const webGlow = Platform.OS === 'web' ? ({ boxShadow: `0 0 18px ${glow[scheme]}` } as object) : undefined;
   return (
     <Animated.View
       accessibilityViewIsModal={modal}
       accessibilityLiveRegion="polite"
       style={[
         styles.window,
-        { backgroundColor: color.surface, borderColor: color.border },
+        { backgroundColor: color.surface, borderColor: color.action },
+        webGlow,
         { opacity: pose.opacity, transform: [{ translateY: pose.translateY }, { scale: pose.scale }] },
       ]}
     >
-      {kicker ? <Text variant="caption" muted>{kicker}</Text> : null}
+      {kicker ? <Text variant="caption" style={{ color: color.action }}>{panelTag(kicker)}</Text> : null}
       <Text variant="title">{title}</Text>
       {children ? <View style={styles.body}>{children}</View> : null}
     </Animated.View>
@@ -71,6 +82,6 @@ export function SystemWindow({ visible, title, kicker, children, feedback = defa
 
 // No fixed height: the window grows with Dynamic Type instead of clipping.
 const styles = StyleSheet.create({
-  window: { alignSelf: 'stretch', borderWidth: border.thick, borderRadius: radius.none, padding: space[4], gap: space[2] },
+  window: { alignSelf: 'stretch', borderWidth: border.thin, borderRadius: radius.md, padding: space[4], gap: space[2] },
   body: { gap: space[3] },
 });

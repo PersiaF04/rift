@@ -1,33 +1,28 @@
-import type { ScreenState, StateCopy } from '../states/screenState.ts';
-import { KIND_LABEL, parseDeepLink, type DeepLinkTarget, type NotificationKind } from './deepLinks.ts';
+import type { InboxItem, NotificationKind } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
+import { notificationKinds } from './deepLinks.ts';
 
-// S21 (E11.R1, E11.R4): in-app inbox mirroring every push, with one primary action ("Open").
+// S21 (E11.R1, E11.R4): selection, unread count and screen-reader labels for the push-mirror inbox.
 
-export type InboxItem = {
-  eventId: string;
-  kind: NotificationKind;
-  title: string;
-  body: string;
-  deepLink: string;
-  createdAt: string;
-  read: boolean;
-};
-
-export type InboxState = ScreenState<readonly InboxItem[]>;
-
-export const inboxCopy: StateCopy = {
-  empty: { title: 'All clear', body: 'No new nudges. When a turn, verdict or Ledger lands, it shows here.' },
-  loading: 'Loading your inbox',
-  error: { title: "Your inbox didn't load", body: 'Nothing was lost.', action: 'Try again' },
-  offline: { title: "You're offline", body: 'Showing cached inbox items saved on this phone.' },
-};
-
-export const inboxItemTarget = (item: InboxItem): DeepLinkTarget | null => parseDeepLink(item.deepLink);
+export const kindLabel = (kind: NotificationKind): string =>
+  notificationKinds.find((k) => k.kind === kind)?.label ?? kind;
 
 export const unreadCount = (items: readonly InboxItem[]): number => items.filter((item) => !item.read).length;
 
+// The first unread item is selected by default so "Open" goes to what is new.
 export const selectDefaultItem = (items: readonly InboxItem[]): string | null =>
-  (items.find((item) => !item.read) ?? items[0])?.eventId ?? null;
+  (items.find((item) => !item.read) ?? items[0])?.id ?? null;
 
-export const inboxRowLabel = (item: InboxItem): string =>
-  `${KIND_LABEL[item.kind]}. ${item.title}. ${item.body}. ${item.read ? 'Read' : 'Unread'}.`;
+// Keeps a still-present selection, otherwise falls back to the default.
+export const resolveSelection = (items: readonly InboxItem[], selectedId: string | null): string | null =>
+  selectedId && items.some((i) => i.id === selectedId) ? selectedId : selectDefaultItem(items);
+
+export function inboxRowLabel(item: InboxItem, selected: boolean): string {
+  const row = `${kindLabel(item.kind)}. ${t(item.read ? 'inbox.itemLabel' : 'inbox.itemLabelUnread', { title: item.title, body: item.body })}`;
+  return selected ? t('inbox.selected', { label: row }) : row;
+}
+
+export const unreadSummary = (items: readonly InboxItem[]): string => {
+  const n = unreadCount(items);
+  return n === 0 ? t('inbox.allRead') : t('inbox.unreadCount', { count: n });
+};

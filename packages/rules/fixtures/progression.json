@@ -1,0 +1,54 @@
+{
+  "xpTable": {
+    "chore": [10, 25, 50],
+    "study": [15, 35, 70],
+    "workout": [15, 35, 65],
+    "reading": [10, 30, 60],
+    "coding": [20, 45, 90]
+  },
+  "proofMultipliers": {
+    "camera": { "gateOpen": 1.0, "gateClosed": 0.5 },
+    "linked_service": { "gateOpen": 1.0, "gateClosed": 1.0 },
+    "recall": { "gateOpen": 1.0, "gateClosed": 1.0 },
+    "housemate": { "gateOpen": 0.8, "gateClosed": 1.0 }
+  },
+  "statMappings": {
+    "chore": { "primary": "Order", "secondary": "Discipline" },
+    "study": { "primary": "Discipline", "secondary": "Knowledge" },
+    "workout": { "primary": "Vitality", "secondary": "Discipline" },
+    "reading": { "primary": "Knowledge", "secondary": "Focus" },
+    "coding": { "primary": "Focus", "secondary": "Knowledge" }
+  },
+  "rankThresholds": { "E": 0, "D": 500, "C": 1500, "B": 4000, "A": 10000, "S": 25000 },
+  "trial": { "windowHours": 72, "retryCooldownHours": 24, "maxOpen": 1, "unlimitedAttempts": true },
+  "rest": { "xp": 10, "maxPerDay": 1, "maxPerIsoWeek": 2 },
+  "returnBonus": { "xp": 25, "minInactiveDays": 3, "cooldownDays": 14 },
+  "appealOverturnCanDemote": false,
+  "examples": {
+    "awards": [
+      { "taskType": "coding", "effort": 2, "proofKind": "linked_service", "gateOpen": false, "expectedXp": 45, "expectedStats": { "Focus": 2, "Knowledge": 1 } },
+      { "taskType": "chore", "effort": 3, "proofKind": "housemate", "gateOpen": false, "expectedXp": 50, "expectedStats": { "Order": 3, "Discipline": 1 } },
+      { "taskType": "chore", "effort": 3, "proofKind": "housemate", "gateOpen": true, "expectedXp": 40, "expectedStats": { "Order": 3, "Discipline": 1 } },
+      { "taskType": "chore", "effort": 2, "proofKind": "camera", "gateOpen": true, "expectedXp": 25, "expectedStats": { "Order": 2, "Discipline": 1 } },
+      { "taskType": "chore", "effort": 2, "proofKind": "camera", "gateOpen": false, "expectedXp": 13, "expectedStats": { "Order": 2, "Discipline": 1 } }
+    ],
+    "trialJourney": {
+      "start": { "rank": "E", "totalXp": 499 },
+      "restXp": 10,
+      "afterRest": { "rank": "E", "totalXp": 509, "eligible": true },
+      "expiredAtHour": 72,
+      "retryAvailableAtHour": 96,
+      "afterPass": { "rank": "D", "totalXp": 509 }
+    },
+    "caps": {
+      "thirdRestInWeekXp": 0,
+      "returnAfter4Days": { "taskType": "chore", "effort": 1, "proofKind": "camera", "gateOpen": true, "inactiveDays": 4, "daysSinceLastReturn": 99, "expectedXp": 35 },
+      "returnBlockedAt7Days": { "inactiveDays": 3, "daysSinceLastReturn": 7, "expectedBonus": 0 }
+    },
+    "overturnedAppeal": {
+      "before": { "rank": "D", "totalXp": 520, "stats": { "Order": 3, "Discipline": 1 } },
+      "revoked": { "xp": 50, "stats": { "Order": 3, "Discipline": 1 } },
+      "after": { "rank": "D", "totalXp": 470, "stats": { "Order": 0, "Discipline": 0 }, "xpToNextRank": 1030 }
+    }
+  }
+}
