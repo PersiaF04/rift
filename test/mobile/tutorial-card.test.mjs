@@ -68,3 +68,13 @@ test("TutorialScreen wires RiftGlyph, quest-accepted SFX + haptic after accept s
   assert.ok(failGuard > 0 && sfxCall > failGuard && hapticCall > failGuard && transition > hapticCall,
     "quest-accepted SFX and haptic must fire only after acceptTutorial succeeds");
 });
+
+test("TutorialScreen frames each step in an accented SystemPanel that carries the step kicker", () => {
+  const src = readFileSync("apps/mobile/src/screens/TutorialScreen.tsx", "utf8");
+  const card = src.slice(src.indexOf("function AssignmentCard"), src.indexOf("export function TutorialScreen"));
+  assert.match(card, /<View accessibilityLiveRegion="polite">\s*<SystemPanel kicker=\{step\.kicker\} accent>/);
+  assert.match(card, /<RiftGlyph\b[\s\S]*<\/SystemPanel>/, "the glyph and step copy sit inside the panel");
+  assert.doesNotMatch(src, /boxShadow|panelTag\(/, "the panel owns the glow and the kicker tag");
+  const progress = src.slice(src.indexOf("function ProgressBar"), src.indexOf("function AssignmentCard"));
+  assert.doesNotMatch(progress, /kicker/, "the progress bar shows only the step count");
+});
