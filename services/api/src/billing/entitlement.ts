@@ -63,22 +63,27 @@ const REACTIVATING_EVENTS: ReadonlySet<SubscriptionEventKind> = new Set([
   'trial_started', 'purchased', 'renewed',
 ]);
 
+function assertSameSubscription(current: SubscriptionRecord, event: SubscriptionEvent): void {
+  if (current.provider !== event.provider || current.originalTransactionId !== event.originalTransactionId) {
+    throw new Error('subscription_identity_mismatch');
+  }
+  if (current.playerId !== event.playerId) throw new Error('receipt_owned_by_another_player');
+}
+
+/** Duplicate or stale events, and non-purchase events on a revoked record, change nothing. */
+function isIgnored(current: SubscriptionRecord, event: SubscriptionEvent): boolean {
+  if (event.eventId === current.lastEventId || event.occurredAt < current.lastEventAt) return true;
+  return current.state === 'revoked' && !REACTIVATING_EVENTS.has(event.kind);
+}
+
 /** Monotonic reducer: ignores duplicate/stale events, keeps revoked terminal against non-purchase events, and rejects cross-player receipt takeover. */
 export function applySubscriptionEvent(
   current: SubscriptionRecord | null,
   event: SubscriptionEvent,
 ): { record: SubscriptionRecord; applied: boolean } {
   if (current) {
-    if (current.provider !== event.provider || current.originalTransactionId !== event.originalTransactionId) {
-      throw new Error('subscription_identity_mismatch');
-    }
-    if (current.playerId !== event.playerId) throw new Error('receipt_owned_by_another_player');
-    if (event.eventId === current.lastEventId || event.occurredAt < current.lastEventAt) {
-      return { record: current, applied: false };
-    }
-    if (current.state === 'revoked' && !REACTIVATING_EVENTS.has(event.kind)) {
-      return { record: current, applied: false };
-    }
+    assertSameSubscription(current, event);
+    if (isIgnored(current, event)) return { record: current, applied: false };
   }
   const state = EVENT_TO_STATE[event.kind];
   const graceEndsAt = state === 'grace_period' ? (event.graceEndsAt ?? null) : null;
