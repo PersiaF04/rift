@@ -13,8 +13,8 @@ type Segment = { marker: number; end: number } | null;
 
 /** Reads the segment at `at`: its marker and where it ends (EOI and SOS end the walk). Null when malformed. */
 function readSegment(bytes: Uint8Array, at: number): Segment {
-  if (bytes[at] !== 0xff || at + 1 >= bytes.length) return null;
   const marker = bytes[at + 1];
+  if (bytes[at] !== 0xff || marker === undefined) return null;
   if (marker === 0xff || marker === SOI || isStandalone(marker)) return null;
   if (marker === EOI) return { marker, end: at + 2 };
   if (marker === SOS) return { marker, end: bytes.length }; // the scan onward is entropy-coded image data, no metadata segments
@@ -24,8 +24,9 @@ function readSegment(bytes: Uint8Array, at: number): Segment {
 
 /** End of a length-prefixed segment; the length counts its own two bytes, so anything under 2 is malformed. */
 function lengthEnd(bytes: Uint8Array, at: number): number | null {
-  if (at + 3 >= bytes.length) return null;
-  const end = at + 2 + ((bytes[at + 2] << 8) | bytes[at + 3]);
+  const hi = bytes[at + 2], lo = bytes[at + 3];
+  if (hi === undefined || lo === undefined) return null;
+  const end = at + 2 + ((hi << 8) | lo);
   return end - at < 4 || end > bytes.length ? null : end;
 }
 
