@@ -26,9 +26,10 @@ export function createReplayWaitlistProvider(scenario: WaitlistScenario = "ok"):
       if (scenario === "offline") throw new WaitlistError("offline", "Reconnect to submit your waitlist entry.");
       if (scenario === "error") throw new WaitlistError("unavailable", "We couldn't reach the waitlist right now.");
 
-      const cached = byKey.get(req.idempotencyKey);
-      if (cached) return cached;
       const email = normalizeEmail(req.email);
+      const cached = byKey.get(req.idempotencyKey);
+      if (cached && cached.email !== email) throw new WaitlistError("invalid_input", "This request was already used for another email.");
+      if (cached) return cached;
       const existing = byEmail.get(email);
       if (existing) {
         const dup: WaitlistReceipt = { ...existing, alreadyJoined: true };

@@ -1,6 +1,6 @@
 "use client";
 import { createElement as h, useState } from "react";
-import { createReplayWaitlistProvider } from "../waitlist/replay.ts";
+import { createHttpWaitlistProvider } from "../waitlist/http.ts";
 import { describeWaitlistState, type WaitlistProvider, type WaitlistState } from "../waitlist/state.ts";
 import { runWaitlistSubmit } from "../waitlist/submit.ts";
 
@@ -11,7 +11,7 @@ export function WaitlistForm({ provider, initialState = { kind: "idle" }, closed
   const [email, setEmail] = useState("");
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [key, setKey] = useState(() => globalThis.crypto.randomUUID());
-  const [client] = useState(() => provider ?? createReplayWaitlistProvider("ok"));
+  const [client] = useState(() => provider ?? createHttpWaitlistProvider());
   const busy = state.kind === "submitting";
   const banner = describeWaitlistState(state);
   const joined = state.kind === "joined";
