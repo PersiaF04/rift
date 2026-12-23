@@ -4,10 +4,22 @@
     "appVersionSource": "remote"
   },
   "build": {
+    "preview": {
+      "distribution": "internal",
+      "channel": "preview",
+      "env": { "EXPO_PUBLIC_API_URL": "https://rift-staging-api.fly.dev" },
+      "ios": {
+        "simulator": true
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "beta": {
       "distribution": "store",
       "channel": "beta",
       "autoIncrement": true,
+      "env": { "EXPO_PUBLIC_API_URL": "https://rift-staging-api.fly.dev" },
       "ios": {
         "resourceClass": "m-medium"
       },

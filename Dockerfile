@@ -12,6 +12,8 @@ COPY services/runtime.ts ./services/runtime.ts
 USER node
 FROM base AS api
 COPY --chown=node:node services/api ./services/api
+COPY --chown=node:node services/notifier ./services/notifier
+COPY --chown=node:node services/realtime ./services/realtime
 ENV PORT=3000
 EXPOSE 3000
 CMD ["node", "--experimental-strip-types", "services/api/src/main.ts"]

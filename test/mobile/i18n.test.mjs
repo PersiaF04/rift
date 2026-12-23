@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { createI18n, formatDate, formatNumber, formatPercent, formatWeekday, plural, t } from "../../apps/mobile/src/i18n/index.ts";
+import { verdictLines } from "../../apps/mobile/src/result/verdict.ts";
+import { loadScreen } from "../../apps/mobile/src/screens/load.ts";
+import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
 
 test("English catalog resolves strings and interpolates parameters", () => {
   assert.equal(t("state.loading"), "Loading");
@@ -57,4 +60,12 @@ test("missing keys in a locale fall back to base language then English, and unkn
   assert.equal(i18n.locale, "en");
   assert.equal(i18n.t("c"), "English C");
   assert.throws(() => i18n.t("missing"), /Missing i18n key/);
+});
+
+test("runtime screens format dates, grouped numbers and singular/plural durations through i18n", async () => {
+  assert.deepEqual(verdictLines({ proofId: "p1", status: "approved", xpAwarded: 1250 }), ["Approved, 1,250 XP"]);
+  assert.match(verdictLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 1 })[1], /about 1 second$/);
+  assert.match(verdictLines({ proofId: "p1", status: "pending_verification", estimateSeconds: 60 })[1], /about 1 minute$/);
+  const invite = await loadScreen("Invite", createReplayProvider({ scenario: "normal", sleep: async () => {} }));
+  assert.match(invite.data.lines[2], /^Expires [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
 });
