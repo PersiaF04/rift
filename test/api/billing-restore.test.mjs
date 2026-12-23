@@ -72,3 +72,19 @@ test('replay mode (RIFT_PROVIDERS=replay, the default) restores deterministic fi
   await assert.rejects(restorePurchases(deps, 'p4', { provider: 'play_billing', receipt: 'replay-active' }), (e) => e.code === 'receipt_owned_by_another_player');
   await assert.rejects(restorePurchases(deps, 'p4', { provider: 'storekit', receipt: 'unknown' }), (e) => e.code === 'invalid_receipt');
 });
+
+test('restorePurchases does not re-grant a refunded receipt', async () => {
+  const { deps } = setup({
+    'storekit:buy': purchase({ eventId: 'e1', kind: 'purchased', occurredAt: 5000 }),
+    'storekit:refund': purchase({ eventId: 'e2', kind: 'revoked', occurredAt: 6000 }),
+    'storekit:restore': purchase({ eventId: 'e3', kind: 'restored', occurredAt: 7000, currentPeriodEnd: 90_000 }),
+  });
+  await restorePurchases(deps, 'p1', { provider: 'storekit', receipt: 'buy' });
+  const revoked = await restorePurchases(deps, 'p1', { provider: 'storekit', receipt: 'refund' });
+  assert.equal(revoked.entitlement.tier, 'free');
+  assert.equal(revoked.entitlement.state, 'revoked');
+  const stale = await restorePurchases(deps, 'p1', { provider: 'storekit', receipt: 'restore' });
+  assert.equal(stale.status, 'stale');
+  assert.equal(stale.entitlement.tier, 'free');
+  assert.equal(stale.entitlement.state, 'revoked');
+});
