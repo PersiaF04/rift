@@ -43,3 +43,5 @@ export function reportView(shot: ScreenshotState, report: ReportState) {
     : { action: 'Try again', note: "Your report didn't send. Nothing was lost." };
   return { shotNote, shotAction, ...status };
 }
+
+export type ReportView = ReturnType<typeof reportView>;
