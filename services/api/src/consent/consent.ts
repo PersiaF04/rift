@@ -64,8 +64,8 @@ export function createMemoryConsentStore(): ConsentStore {
       return { ...copy };
     },
     async latest(playerId) {
-      const list = byPlayer.get(playerId);
-      return list && list.length > 0 ? { ...list[list.length - 1] } : null;
+      const last = byPlayer.get(playerId)?.at(-1);
+      return last ? { ...last } : null;
     },
     async history(playerId) {
       return (byPlayer.get(playerId) ?? []).map((r) => ({ ...r }));

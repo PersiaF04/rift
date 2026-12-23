@@ -97,8 +97,9 @@ export async function maybeSampleProof(deps: SpotCheckDeps, input: SampleInput):
   const rate = await getSampleRate(deps, input.householdId);
   const eligible = [...new Set(input.memberIds)].filter((m) => m !== input.submitterId);
   const rng = deps.random ?? cryptoRandom;
-  if (eligible.length === 0 || rate === 0 || rng() >= rate) return deps.store.recordSkip(input.idempotencyKey, input.proofId);
-  const reviewerId = eligible[Math.floor(rng() * eligible.length) % eligible.length];
+  const sampled = eligible.length > 0 && rate > 0 && rng() < rate;
+  const reviewerId = sampled ? eligible[Math.floor(rng() * eligible.length) % eligible.length] : undefined;
+  if (reviewerId === undefined) return deps.store.recordSkip(input.idempotencyKey, input.proofId);
   return deps.store.insert({
     id: (deps.newId ?? randomUUID)(), householdId: input.householdId, proofId: input.proofId,
     submitterId: input.submitterId, reviewerId, status: 'pending', note: null,
