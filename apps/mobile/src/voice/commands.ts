@@ -191,8 +191,8 @@ export function matchVoiceCommand(name: RouteName, transcript: string, confidenc
 
   const matched = candidateActions(name, text);
   if (matched.length > 1) return { kind: 'ambiguous', transcript };
-  if (matched.length === 0) return { kind: 'unmatched', transcript };
   const [one] = matched;
+  if (!one) return { kind: 'unmatched', transcript };
   return one.mustConfirm || confidence < CONFIRM_BELOW
     ? { kind: 'confirm', action: one.action, label: one.label, transcript }
     : { kind: 'execute', action: one.action, label: one.label };

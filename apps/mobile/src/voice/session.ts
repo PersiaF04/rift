@@ -64,7 +64,8 @@ export function createVoiceSession({
     if (!rift) return say('No active Rift. Say start rift first.', 'empty');
     const questions = recallQuestions(rift), answers: string[] = [];
     for (let i = 0; i < questions.length; i++) {
-      emit({ recallStep: (i + 1) as 1 | 2 }); await say(questions[i]); if (stopped) return state;
+      const question = questions[i]; if (question === undefined) break;
+      emit({ recallStep: (i + 1) as 1 | 2 }); await say(question); if (stopped) return state;
       const heard = await listenOnce(); if (stopped || heard === null) return state;
       const cmd = parseVoiceCommand(heard, 'ActiveRift');
       if (!heard.trim() || cmd.kind === 'repeat') { i--; continue; }
