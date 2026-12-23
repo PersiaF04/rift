@@ -7,7 +7,7 @@ import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, ProofNonce, Rift } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import { proofLabel, selectRift } from '../lens/cameraPermission.ts';
-import { captureStep, captureSummary, flushQueue, judgingParams, sealAndSend, type CapturedFrame } from '../lens/capture.ts';
+import { captureStep, captureSummary, flushQueue, flushedJudgingParams, judgingParams, sealAndSend, type CapturedFrame } from '../lens/capture.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor } from '../navigation/routes.ts';
 import { lens, proofQueue, provider } from '../providers/index.ts';
@@ -99,7 +99,8 @@ function CameraProof({ navigation, route: nav }: Props) {
   const flush = async () => {
     setPhase({ kind: 'loading', progress: 0.5 });
     const out = await flushQueue(provider, proofQueue);
-    if (out.sent.length > 0 && out.pending === 0) { key.current = null; navigation.push('Judging', judgingParams(riftId, out.sent.at(-1))); return; }
+    const target = flushedJudgingParams(out.sent, riftId);
+    if (target && out.pending === 0) { key.current = null; navigation.push('Judging', target); return; }
     setPhase(out.pending > 0 ? { kind: 'offline' } : { kind: 'error', retryable: true });
   };
 

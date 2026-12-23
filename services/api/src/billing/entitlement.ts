@@ -59,7 +59,11 @@ const EVENT_TO_STATE: Readonly<Record<SubscriptionEventKind, SubscriptionState>>
   canceled: 'canceled', expired: 'expired', revoked: 'revoked',
 };
 
-/** Monotonic reducer: ignores duplicate/stale events and rejects cross-player receipt takeover. */
+const REACTIVATING_EVENTS: ReadonlySet<SubscriptionEventKind> = new Set([
+  'trial_started', 'purchased', 'renewed',
+]);
+
+/** Monotonic reducer: ignores duplicate/stale events, keeps revoked terminal against non-purchase events, and rejects cross-player receipt takeover. */
 export function applySubscriptionEvent(
   current: SubscriptionRecord | null,
   event: SubscriptionEvent,
@@ -70,6 +74,9 @@ export function applySubscriptionEvent(
     }
     if (current.playerId !== event.playerId) throw new Error('receipt_owned_by_another_player');
     if (event.eventId === current.lastEventId || event.occurredAt < current.lastEventAt) {
+      return { record: current, applied: false };
+    }
+    if (current.state === 'revoked' && !REACTIVATING_EVENTS.has(event.kind)) {
       return { record: current, applied: false };
     }
   }

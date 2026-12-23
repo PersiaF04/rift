@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { checkAttestation, type AttestationMode, type AttestationVerifier } from './attestation.ts';
+import { rateLimitedResponse, type RateLimitGuard, type RateLimitResponse } from '../../limits/http.ts';
 import type { NonceDeps } from './nonce.ts';
 import { consumeNonce } from './nonce.ts';
 import { checkRedactionReceipt, type RedactionCheck } from './redaction-receipt.ts';
@@ -7,7 +8,7 @@ import type { RateLimiter } from './rate-limit.ts';
 import type { JudgeJob, ProofReceipt, ProofRecord, ProofSubmission } from './types.ts';
 
 export type SubmitError =
-  | { kind: 'rate_limited'; retryAfterSeconds: number }
+  | { kind: 'rate_limited'; retryAfterSeconds: number; response: RateLimitResponse }
   | { kind: 'nonce_invalid' }
   | { kind: 'attestation_failed'; reason: string }
   | { kind: 'duplicate_frame' }
@@ -56,11 +57,27 @@ export function createMemoryIntakeStore() {
   return { store, proofs, jobs, outbox };
 }
 
+/** The device the request came from; the guard keys its per-device bucket on it. */
+export type SubmitDevice = { installId: string; attestedDeviceId?: string };
+
 export type SubmitDeps = {
   intake: ProofIntakeStore; nonces: NonceDeps; verifier: AttestationVerifier;
   /** Defaults to `production`, which rejects placeholder attestations and unbound payloads. */
-  attestationMode?: AttestationMode; rateLimiter: RateLimiter; now: () => number; newId?: () => string;
-};
+  attestationMode?: AttestationMode; now: () => number; newId?: () => string;
+} & (
+  /** Production: the Redis token buckets of `POST /proofs` (limits/policy.ts). */
+  | { guard: RateLimitGuard; rateLimiter?: never }
+  /** In-memory limiter for single-process tests and local runs. */
+  | { rateLimiter: RateLimiter; guard?: never }
+);
+
+const PROOF_ROUTE = 'POST /proofs';
+
+async function checkRate(deps: SubmitDeps, playerId: string, device: SubmitDevice = { installId: playerId }): Promise<RateLimitResponse | undefined> {
+  if (deps.guard) return deps.guard({ route: PROOF_ROUTE, playerId, ...device });
+  const rl = deps.rateLimiter.allow(playerId);
+  return rl.ok ? undefined : rateLimitedResponse(rl.retryAfterSeconds);
+}
 
 /** Checks that need no write, in order: distinct frames, attestation, redaction receipt. The nonce is not spent. */
 async function refuse(deps: SubmitDeps, req: ProofSubmission): Promise<SubmitError | null> {
@@ -74,9 +91,10 @@ async function refuse(deps: SubmitDeps, req: ProofSubmission): Promise<SubmitErr
 
 export async function submitProof(
   deps: SubmitDeps, playerId: string, idempotencyKey: string, req: ProofSubmission,
+  device?: SubmitDevice,
 ): Promise<SubmitResult> {
-  const rl = deps.rateLimiter.allow(playerId);
-  if (!rl.ok) return { ok: false, error: { kind: 'rate_limited', retryAfterSeconds: rl.retryAfterSeconds } };
+  const denied = await checkRate(deps, playerId, device);
+  if (denied) return { ok: false, error: { kind: 'rate_limited', retryAfterSeconds: denied.body.retryAfterSeconds, response: denied } };
   const existing = await deps.intake.findByKey(playerId, idempotencyKey);
   if (existing) return { ok: true, receipt: { proofId: existing.id, status: 'pending_verification' } };
   const refused = await refuse(deps, req);
