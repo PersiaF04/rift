@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { checkAttestation, type AttestationMode, type AttestationVerifier } from './attestation.ts';
 import type { NonceDeps } from './nonce.ts';
 import { consumeNonce } from './nonce.ts';
+import { checkRedactionReceipt, type RedactionCheck } from './redaction-receipt.ts';
 import type { RateLimiter } from './rate-limit.ts';
 import type { JudgeJob, ProofReceipt, ProofRecord, ProofSubmission } from './types.ts';
 
@@ -9,7 +10,8 @@ export type SubmitError =
   | { kind: 'rate_limited'; retryAfterSeconds: number }
   | { kind: 'nonce_invalid' }
   | { kind: 'attestation_failed'; reason: string }
-  | { kind: 'duplicate_frame' };
+  | { kind: 'duplicate_frame' }
+  | { kind: 'redaction_unverified'; reason: Exclude<RedactionCheck, { ok: true }>['reason'] };
 
 export type SubmitResult = { ok: true; receipt: ProofReceipt } | { ok: false; error: SubmitError };
 export type OutboxRow = { topic: string; payload: Record<string, unknown>; createdAt: number };
@@ -60,6 +62,16 @@ export type SubmitDeps = {
   attestationMode?: AttestationMode; rateLimiter: RateLimiter; now: () => number; newId?: () => string;
 };
 
+/** Checks that need no write, in order: distinct frames, attestation, redaction receipt. The nonce is not spent. */
+async function refuse(deps: SubmitDeps, req: ProofSubmission): Promise<SubmitError | null> {
+  const binding = { nonce: req.nonce, riftId: req.riftId, beforeSha256: req.beforeSha256, afterSha256: req.afterSha256 };
+  if (req.beforeSha256 !== undefined && req.beforeSha256 === req.afterSha256) return { kind: 'duplicate_frame' };
+  const att = await checkAttestation({ verifier: deps.verifier, mode: deps.attestationMode ?? 'production' }, req.attestation, binding);
+  if (!att.ok) return { kind: 'attestation_failed', reason: att.reason };
+  const redaction = checkRedactionReceipt(req);
+  return redaction.ok ? null : { kind: 'redaction_unverified', reason: redaction.reason };
+}
+
 export async function submitProof(
   deps: SubmitDeps, playerId: string, idempotencyKey: string, req: ProofSubmission,
 ): Promise<SubmitResult> {
@@ -67,13 +79,11 @@ export async function submitProof(
   if (!rl.ok) return { ok: false, error: { kind: 'rate_limited', retryAfterSeconds: rl.retryAfterSeconds } };
   const existing = await deps.intake.findByKey(playerId, idempotencyKey);
   if (existing) return { ok: true, receipt: { proofId: existing.id, status: 'pending_verification' } };
-  const binding = { nonce: req.nonce, riftId: req.riftId, beforeSha256: req.beforeSha256, afterSha256: req.afterSha256 };
-  if (req.beforeSha256 !== undefined && req.beforeSha256 === req.afterSha256) return { ok: false, error: { kind: 'duplicate_frame' } };
-  const att = await checkAttestation({ verifier: deps.verifier, mode: deps.attestationMode ?? 'production' }, req.attestation, binding);
-  if (!att.ok) return { ok: false, error: { kind: 'attestation_failed', reason: att.reason } };
+  const refused = await refuse(deps, req);
+  if (refused) return { ok: false, error: refused };
 
   const id = (deps.newId ?? randomUUID)(), createdAt = deps.now();
-  const { nonce, attestation: _, ...fields } = req;
+  const { nonce, attestation: _, redaction: _r, ...fields } = req;
   const record: ProofRecord = { ...fields, id, playerId, idempotencyKey, status: 'pending_verification', createdAt };
   const job: JudgeJob = { id: (deps.newId ?? randomUUID)(), proofId: id, skipOnDevice: false, createdAt };
   const res = await deps.intake.commitSubmission(record, job, () => consumeNonce(deps.nonces, playerId, req.riftId, nonce));

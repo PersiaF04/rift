@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   issueNonce, createMemoryNonceStore, createFakeVerifier,
-  createMemoryRateLimiter, createMemoryIntakeStore, submitProof,
+  createMemoryRateLimiter, createMemoryIntakeStore, submitProof, clientDataHash,
 } from '../../services/api/src/modules/proof/index.ts';
 
 const mk = (opts = {}) => {
@@ -21,6 +21,7 @@ const req = (nonce) => ({
   riftId: 'r1', taskType: 'chore', effort: 2, nonce,
   attestation: { kind: 'placeholder', nonce, token: null },
   beforeRef: 'redacted/before.jpg', afterRef: 'redacted/after.jpg', onDeviceScore: 0.5,
+  redaction: { verdict: 'passed', regionCount: 1 },
 });
 
 test('idempotent retry and 5x concurrent submit produce one proof, one job and identical receipts', async () => {
@@ -60,4 +61,26 @@ test('per-user rate limit returns 429 retryAfterSeconds and isolates users', asy
   clock.t += 10_000;
   assert.deepEqual(await submitProof(deps, 'p1', 'k2', req(n1.value)), { ok: false, error: { kind: 'rate_limited', retryAfterSeconds: 50 } });
   assert.equal((await submitProof(deps, 'p2', 'k1', req(n2.value))).ok, true);
+});
+
+test('a camera proof without a passing redaction receipt for its frames is rejected and keeps its nonce', async () => {
+  const { deps, nonces, mem } = mk();
+  const n = await issueNonce(nonces, 'p1', 'r1');
+  const B = 'a'.repeat(64), A = 'b'.repeat(64), bound = { nonce: n.value, riftId: 'r1', beforeSha256: B, afterSha256: A };
+  const framed = { ...req(n.value), ...bound, attestation: { kind: 'app_attest', nonce: n.value, token: 't', clientDataHash: clientDataHash(bound) } };
+  const cases = [
+    [{ ...req(n.value), redaction: undefined }, 'receipt_missing'],
+    [{ ...req(n.value), redaction: { verdict: 'failed', regionCount: 1 } }, 'redaction_not_passed'],
+    [{ ...req(n.value), redaction: { verdict: 'passed', regionCount: -1 } }, 'bad_region_count'],
+    [{ ...req(n.value), redaction: { verdict: 'passed', regionCount: 1.5 } }, 'bad_region_count'],
+    [{ ...framed, redaction: { verdict: 'passed', regionCount: 1, beforeSha256: B, afterSha256: 'c'.repeat(64) } }, 'frame_mismatch'],
+    [{ ...framed, redaction: { verdict: 'passed', regionCount: 1 } }, 'frame_mismatch'],
+  ];
+  for (const [r, reason] of cases) {
+    assert.deepEqual(await submitProof(deps, 'p1', 'k1', r), { ok: false, error: { kind: 'redaction_unverified', reason } });
+  }
+  assert.equal(mem.proofs.size + mem.jobs.length + mem.outbox.length, 0, 'nothing is stored or forwarded');
+  const ok = await submitProof(deps, 'p1', 'k1', { ...framed, redaction: { verdict: 'passed', regionCount: 1, beforeSha256: B, afterSha256: A } });
+  assert.equal(ok.ok, true, 'the same nonce still works once the receipt matches');
+  assert.equal('redaction' in mem.proofs.get('id-1'), false, 'the receipt is checked, not stored on the proof');
 });
