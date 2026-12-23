@@ -28,13 +28,14 @@ export function createPgProgressReader(db: Db, now: () => number): ProgressReade
               AND (status = 'expired' OR (status = 'open' AND expires_at <= to_timestamp($2::float8 / 1000)))) AS expired_ms`,
         [playerId, now()],
       );
-      const t = trials.rows[0];
+      const [t] = trials.rows, [total] = xp.rows;
+      if (!t || !total) throw new Error('progress aggregate returned no row');
       const stats = paid.rows.reduce<Stats>(
         (acc, r) => applyStatDelta(acc, statsForTask(r.task_type as TaskType, Number(r.effort) as Effort)),
         emptyStats(),
       );
       const progress: PlayerProgress = {
-        rank: (t.rank as Rank | null) ?? 'E', totalXp: Number(xp.rows[0].total), stats, openTrial: t.open === true,
+        rank: (t.rank as Rank | null) ?? 'E', totalXp: Number(total.total), stats, openTrial: t.open === true,
       };
       if (t.expired_ms != null) progress.cooldownUntil = retryAllowedAt(Number(t.expired_ms));
       return progress;

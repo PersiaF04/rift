@@ -65,3 +65,9 @@ test('a lapsed open trial nothing has swept yet still starts the cooldown', { sk
   const p = await reader.read('p1');
   assert.deepEqual([p.openTrial, p.cooldownUntil], [false, retryAllowedAt(NOW - 1000)]);
 }));
+
+test('an aggregate query that returns no row fails loudly instead of reading undefined', async () => {
+  const tx = { query: async (sql) => ({ rows: sql.startsWith('SELECT 1 FROM players') ? [{ '?column?': 1 }] : [] }) };
+  const reader = createPgProgressReader({ tx: (fn) => fn(tx) }, () => NOW);
+  await assert.rejects(reader.read('p1'), /progress aggregate returned no row/);
+});
