@@ -23,6 +23,18 @@ export function dataSummaryLines(s: PrivacySummary): string[] {
   ];
 }
 
+export type SummaryRow = { label: string; value: string; note?: string };
+
+// The same facts as dataSummaryLines, split into label and value so the screen can lay them out as a record.
+export function dataSummaryRows(s: PrivacySummary): SummaryRow[] {
+  return [
+    { label: 'Profile', value: s.profile },
+    { label: 'Proofs', value: `${s.redactedProofCount} redacted`, note: 'Unredacted frames never leave this phone.' },
+    { label: 'Household', value: s.householdName ?? 'None' },
+    { label: 'Redaction audit', value: `${s.auditRowCount} rows`, note: 'Metadata only.' },
+  ];
+}
+
 export type ExportState =
   | { kind: 'idle' }
   | { kind: 'exporting'; progress: number }
@@ -52,6 +64,10 @@ export type DeleteState =
   | { kind: 'deleting' }
   | { kind: 'scheduled'; receipt: DeleteReceipt }
   | { kind: 'failed'; typed: string; error: ApiError };
+
+export const typedPhrase = (d: DeleteState): string | null => (d.kind === 'confirming' || d.kind === 'failed' ? d.typed : null);
+// The delete button opens the confirmation when closed, then arms only once the phrase is typed.
+export const canPressDelete = (d: DeleteState): boolean => d.kind === 'closed' || canConfirmDelete(typedPhrase(d) ?? '');
 
 export const afterDelete = (r: ApiResult<DeleteReceipt>, typed: string): DeleteState =>
   r.ok ? { kind: 'scheduled', receipt: r.value } : { kind: 'failed', typed, error: r.error };
