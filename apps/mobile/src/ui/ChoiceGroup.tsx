@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
-import { choiceSpec } from './primitives.ts';
+import { choiceSpec, segmentBasis } from './primitives.ts';
 import { Text } from './Text.tsx';
 
 type Props<T extends string> = {
@@ -18,17 +18,17 @@ export function ChoiceGroup<T extends string>({ label, options, value, labelFor,
       <Text variant="label" style={styles.label}>{label}</Text>
       {note ? <Text variant="caption" muted style={styles.label}>{note}</Text> : null}
       {options.map((o) => (
-        <ChoiceOption key={o} on={o === value} label={labelFor(o)} hint={hintFor?.(o)} onSelect={() => onChange(o)} />
+        <ChoiceOption key={o} on={o === value} label={labelFor(o)} hint={hintFor?.(o)} basis={segmentBasis(options.length)} onSelect={() => onChange(o)} />
       ))}
     </View>
   );
 }
 
-type OptionProps = { on: boolean; label: string; hint?: string; onSelect: () => void };
+type OptionProps = { on: boolean; label: string; hint?: string; basis: number | `${number}%`; onSelect: () => void };
 
-function ChoiceOption({ on, label, hint, onSelect }: OptionProps) {
+function ChoiceOption({ on, label, hint, basis, onSelect }: OptionProps) {
   const { color, scheme } = useTheme();
-  const spec = choiceSpec(on, scheme), segment = { borderColor: on ? color.action : color.border, borderWidth: on ? border.thick : border.thin, backgroundColor: on ? color.ground : color.surface };
+  const spec = choiceSpec(on, scheme), segment = { borderColor: on ? color.action : color.border, borderWidth: on ? border.thick : border.thin, backgroundColor: on ? color.ground : color.surface, flexBasis: basis };
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={hint ? `${label}: ${hint}` : label}
       onPress={onSelect} style={hint ? [styles.row, spec.box] : [styles.option, segment]}>
@@ -44,7 +44,7 @@ const styles = StyleSheet.create({
   list: { gap: space[2] },
   label: { width: '100%' },
   grow: { flexGrow: 1 },
-  option: { flexGrow: 1, flexBasis: 88, minHeight: touchTarget, minWidth: touchTarget, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[2], borderRadius: radius.sm },
+  option: { flexGrow: 1, minHeight: touchTarget, minWidth: touchTarget, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[2], borderRadius: radius.sm },
   row: { minHeight: touchTarget, minWidth: touchTarget, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2], borderRadius: radius.sm },
   marker: { width: space[3], height: space[3], borderWidth: border.thin, borderRadius: radius.none },
 });

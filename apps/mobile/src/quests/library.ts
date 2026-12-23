@@ -19,6 +19,8 @@ export type LibraryFilter = QuestKind | 'all';
 export const libraryFilters: readonly { id: LibraryFilter; label: string }[] = [
   { id: 'all', label: 'All' }, { id: 'chore', label: 'Chores' }, { id: 'coding', label: 'Coding' }, { id: 'reading', label: 'Reading' },
 ];
+export const libraryFilterIds = libraryFilters.map((f) => f.id);
+export const libraryFilterLabel = Object.fromEntries(libraryFilters.map((f) => [f.id, f.label])) as Record<LibraryFilter, string>;
 
 const proofLabel: Record<ProofKind, string> = {
   camera: 'Camera proof', linked_service: 'Linked service', housemate: 'Housemate check', recall: 'Recall check',

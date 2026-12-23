@@ -30,6 +30,8 @@ export function heroRankReveal(reducedMotion: boolean) {
     to: { opacity: 1, scale: 1, translateY: 0 },
   };
 }
+// Segment width for a ChoiceGroup: four options make a 2×2 grid, so a phone never shows three plus one stretched orphan.
+export const segmentBasis = (count: number): number | `${number}%` => (count === 4 ? '40%' : 88);
 export const panelTag = (kicker?: string) => (kicker ? `[ ${kicker.toUpperCase()} ]` : undefined);
 export const alertAnnouncement = (title: string, kicker = 'SYSTEM') => `${kicker}. ${title}`;
 // A picked option shows an accent edge plus a filled marker: solid action fill is kept for the screen's one primary button.
