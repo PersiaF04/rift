@@ -1,6 +1,6 @@
 import type { EnergyPattern, Rank } from '../api/types.ts';
 import type { ScreenState } from '../states/screenState.ts';
-import { border, colors, type Scheme } from '../theme/tokens.ts';
+import { border, colors, space, type Scheme } from '../theme/tokens.ts';
 import { rankTier, type RankTier } from '../ui/meters.ts';
 
 export const ranks: readonly Rank[] = ['E', 'D', 'C', 'B', 'A', 'S'];
@@ -10,6 +10,16 @@ export const energyPatterns: readonly { id: EnergyPattern; label: string; hint: 
   { id: 'evening', label: 'Evening', hint: 'After-work Rifts first' },
   { id: 'night', label: 'Night', hint: 'Late Rifts first' },
 ];
+
+// The pick shows as an accent edge plus a filled marker: solid action fill is kept for the screen's one primary button.
+// Padding gives back what the heavier border takes, so picking never shifts the row.
+export function energyOptionSpec(picked: boolean, scheme: Scheme) {
+  const c = colors[scheme], borderWidth = picked ? border.thick : border.thin;
+  return {
+    box: { backgroundColor: c.ground, borderColor: picked ? c.action : c.border, borderWidth, padding: space[3] - borderWidth },
+    marker: { borderColor: picked ? c.action : c.border, backgroundColor: picked ? c.action : 'transparent' },
+  };
+}
 
 export type FieldCheck = { ok: true; value: string } | { ok: false; message: string };
 
