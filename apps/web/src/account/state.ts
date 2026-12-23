@@ -18,11 +18,15 @@ export function primaryActionFor(state: AccountViewState): string {
   }
 }
 
-/** Maps a provider rejection to a view state so the UI never dead-ends or swallows errors. */
-export function toFailureState(err: unknown, online: boolean): AccountViewState {
+export const GENERIC_FAILURE = "Something went wrong. Try again.";
+
+/**
+ * Maps a provider rejection to a view state so the UI never dead-ends or swallows errors.
+ * The provider's own message is never shown: it may carry server internals once a real HTTP provider exists.
+ */
+export function toFailureState(_err: unknown, online: boolean): AccountViewState {
   if (!online) return { kind: "offline" };
-  const message = err instanceof Error && err.message ? err.message : "Something went wrong. Try again.";
-  return { kind: "error", retryable: true, message };
+  return { kind: "error", retryable: true, message: GENERIC_FAILURE };
 }
 
 export function describeAccountState(state: Exclude<AccountViewState, { kind: "ready" }>): StateBanner {
