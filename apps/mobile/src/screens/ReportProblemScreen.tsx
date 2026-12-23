@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, TextInput } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey } from '../api/types.ts';
-import { canSend, captureScreenshot, reportView, submitProblemReport, type ReportState, type ScreenshotState } from '../feedback/report.ts';
+import { canSend, captureScreenshot, reportView, submitProblemReport, type ReportState, type ReportView, type ScreenshotState } from '../feedback/report.ts';
 import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
@@ -57,7 +57,7 @@ export function ReportProblemScreen({ navigation, route: nav }: NativeStackScree
 }
 
 type FormProps = {
-  description: string; onDescription: (text: string) => void; shot: ScreenshotState; report: ReportState; view: ReturnType<typeof reportView>;
+  description: string; onDescription: (text: string) => void; shot: ScreenshotState; report: ReportState; view: ReportView;
   onShot: () => void; onRemoveShot: () => void; onSend: () => void; doneLabel: string; onDone: () => void;
 };
 
