@@ -33,8 +33,8 @@ export function checkAgeGate(birthDate: string, now: Date): AgeGateResult {
   if (!parsed) return { allowed: false, reason: 'invalid_birth_date' };
   const [y, mo, d] = parsed;
   const [ny, nmo, nd] = [now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate()];
-  if (y > ny || (y === ny && (mo > nmo || (mo === nmo && d > nd)))) return { allowed: false, reason: 'invalid_birth_date' };
-  const age = ny - y - (nmo < mo || (nmo === mo && nd < d) ? 1 : 0);
+  if (y * 10_000 + mo * 100 + d > ny * 10_000 + nmo * 100 + nd) return { allowed: false, reason: 'invalid_birth_date' };
+  const age = ny - y - (nmo * 100 + nd < mo * 100 + d ? 1 : 0);
   return age < MIN_AGE ? { allowed: false, reason: 'under_age' } : { allowed: true, age };
 }
 
