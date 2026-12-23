@@ -10,7 +10,7 @@ export type JudgeInput = { context: RecallContext; questions: [string, string]; 
 export type JudgeVerdict = { verdict: 'pass' | 'fail'; confidence: number };
 export type RecallJudgement =
   | { recallId: string; outcome: 'passed' | 'failed'; reason: 'judged' | 'no_answer' }
-  | { recallId: string; outcome: 'pending'; reason: GuardFailure | 'low_confidence' };
+  | { recallId: string; outcome: 'pending'; reason: GuardFailure | 'low_confidence' | 'bad_output' };
 
 export interface QuestionWriter { write(ctx: RecallContext, signal: AbortSignal): Promise<string[]>; }
 export interface SpeechToText { transcribe(answer: SpokenAnswer, signal: AbortSignal): Promise<string>; }
@@ -34,7 +34,7 @@ export function fallbackQuestions(ctx: RecallContext): [string, string] {
 
 export async function askRecallQuestions(deps: RecallDeps, ctx: RecallContext): Promise<RecallQuestions> {
   const res = await deps.guards.writer.run((signal) => deps.writer.write(ctx, signal));
-  const qs = res.ok ? res.value.map((q) => q.trim()).filter(Boolean) : [];
+  const qs = res.ok && Array.isArray(res.value) ? res.value.filter((q) => typeof q === 'string').map((q) => q.trim()).filter(Boolean) : [];
   if (qs.length >= 2) return { recallId: ctx.recallId, questions: [qs[0], qs[1]], source: 'keeper' };
   return { recallId: ctx.recallId, questions: fallbackQuestions(ctx), source: 'fallback' };
 }
@@ -46,11 +46,13 @@ export async function judgeRecallAnswer(
   if (answer.recallId !== recallId) throw new Error('answer does not belong to this recall');
   const heard = await deps.guards.stt.run((signal) => deps.stt.transcribe(answer, signal));
   if (!heard.ok) return { recallId, outcome: 'pending', reason: heard.reason };
+  if (typeof heard.value !== 'string') return { recallId, outcome: 'pending', reason: 'bad_output' };
   const transcript = heard.value.trim();
   if (!transcript) return { recallId, outcome: 'failed', reason: 'no_answer' };
   const judged = await deps.guards.judge.run((signal) => deps.judge.judge({ context: ctx, questions, transcript }, signal));
   if (!judged.ok) return { recallId, outcome: 'pending', reason: judged.reason };
-  const { verdict, confidence } = judged.value;
+  const { verdict, confidence } = judged.value ?? ({} as Partial<JudgeVerdict>);
+  if ((verdict !== 'pass' && verdict !== 'fail') || typeof confidence !== 'number') return { recallId, outcome: 'pending', reason: 'bad_output' };
   if (!Number.isFinite(confidence) || confidence < (deps.minConfidence ?? 0.7)) return { recallId, outcome: 'pending', reason: 'low_confidence' };
   return { recallId, outcome: verdict === 'pass' ? 'passed' : 'failed', reason: 'judged' };
 }
