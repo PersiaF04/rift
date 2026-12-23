@@ -11,7 +11,7 @@ const post = (body, key = K1) => new Request("https://rift.game/api/waitlist", {
 });
 const assertNoEmailLogged = (lines) => {
   assert.doesNotMatch(lines.join("\n"), /hunter|rift\.example|other/i);
-  for (const line of lines) assert.deepEqual(Object.keys(JSON.parse(line)), ["event", "outcome", "status"]);
+  for (const line of lines) assert.deepEqual(Object.keys(JSON.parse(line)), JSON.parse(line).outcome === "internal" ? ["event", "outcome", "status", "errorClass"] : ["event", "outcome", "status"]);
 };
 
 function harness({ scenario = "ok", env = {}, provider = createReplayWaitlistProvider(scenario), selectFails = false } = {}) {
@@ -50,6 +50,11 @@ test("waitlist route: 400 lists every problem, 413 for big bodies, provider neve
   ]) assert.deepEqual(await h.send(req), { status: 400, json: { error: "invalid_input", problems }, replayed: null, retryAfter: null });
   assert.equal((await h.send(post({ email: EMAIL, pad: "x".repeat(WAITLIST_MAX_BODY) }))).status, 413);
   assert.equal(h.calls, 0);
+  const declared = post({ email: EMAIL });
+  declared.headers.set("Content-Length", String(WAITLIST_MAX_BODY + 1));
+  assert.equal((await h.send(declared)).status, 413);
+  assert.equal(declared.bodyUsed, false);
+  assert.equal(h.calls, 0);
 });
 
 test("waitlist route: 503 + Retry-After for offline, error, no provider and production replay; bare 500 otherwise", async () => {
@@ -62,6 +67,10 @@ test("waitlist route: 503 + Retry-After for offline, error, no provider and prod
   const h = harness({ provider: { submitDetailed: async () => { throw new Error(`db failed for ${EMAIL}`); } } });
   const crash = await h.send(post({ email: EMAIL }));
   assert.deepEqual([crash.status, crash.json], [500, { error: "internal" }]);
+  assert.equal(JSON.parse(h.lines[0]).errorClass, "Error");
+  const odd = harness({ provider: { submitDetailed: async () => { throw "boom"; } } });
+  await odd.send(post({ email: EMAIL }));
+  assert.equal(JSON.parse(odd.lines[0]).errorClass, "string");
 });
 
 test("real POST export works offline in replay mode and answers 503 under RIFT_PROVIDERS=live", async (t) => {

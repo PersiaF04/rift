@@ -7,7 +7,8 @@ export type WaitlistDeps = { provider: () => DetailedWaitlistProvider; env: Reco
 
 const ERRORS: Record<WaitlistError["code"], [number, string]> = { invalid_input: [400, "invalid_input"], key_reused: [422, "idempotency_key_reused"], offline: [503, "unavailable"], unavailable: [503, "unavailable"] };
 
-type Reply = { status: number; outcome: string; body: unknown; headers?: Record<string, string> };
+type Reply = { status: number; outcome: string; body: unknown; headers?: Record<string, string>; errorClass?: string };
+const TOO_LARGE: Reply = { status: 413, outcome: "too_large", body: { error: "payload_too_large" } };
 const invalid = (outcome: string, problems: string[]): Reply => ({ status: 400, outcome, body: { error: "invalid_input", problems } });
 const UNAVAILABLE = (outcome: string): Reply => ({ status: 503, outcome, body: { error: "unavailable" } });
 const NOT_JSON = Symbol("not-json");
@@ -26,7 +27,7 @@ function fieldProblems(body: unknown, key: string): { email: string; problems: s
 }
 
 function readInput(text: string, key: string): { email: string } | Reply {
-  if (new TextEncoder().encode(text).length > WAITLIST_MAX_BODY) return { status: 413, outcome: "too_large", body: { error: "payload_too_large" } };
+  if (new TextEncoder().encode(text).length > WAITLIST_MAX_BODY) return TOO_LARGE;
   const body = parseJson(text);
   if (body === NOT_JSON) return invalid("bad_json", ["Body must be JSON."]);
   const { email, problems } = fieldProblems(body, key);
@@ -42,7 +43,11 @@ async function submit(pick: WaitlistDeps["provider"], email: string, key: string
     // A retry gets the original status and body; only the header marks it as replayed.
     return { status: receipt.alreadyJoined ? 200 : 201, outcome, body: { receipt }, headers: replayed ? { "Idempotent-Replayed": "true" } : {} };
   } catch (e) {
-    if (!(e instanceof WaitlistError)) return { status: 500, outcome: "internal", body: { error: "internal" } };
+    if (!(e instanceof WaitlistError)) {
+      // Class name only: the message could carry the email.
+      const errorClass = typeof e === "object" && e !== null ? e.constructor?.name ?? "Object" : typeof e;
+      return { status: 500, outcome: "internal", body: { error: "internal" }, errorClass };
+    }
     const [status, error] = ERRORS[e.code];
     return { status, outcome: e.code, body: { error, problems: [e.message] } };
   }
@@ -52,13 +57,16 @@ async function decide(req: Request, deps: WaitlistDeps): Promise<Reply> {
   // Replay keeps entries in memory only, so production must not accept real sign-ups with it.
   if (deps.env.VERCEL_ENV === "production" && (deps.env.RIFT_PROVIDERS ?? "replay") === "replay") return UNAVAILABLE("closed");
   const key = req.headers.get("Idempotency-Key") ?? "";
+  // Cheap early reject; a missing or false header is not trusted, so readInput still checks the real bytes.
+  const declared = Number(req.headers.get("Content-Length") ?? "");
+  if (Number.isFinite(declared) && declared > WAITLIST_MAX_BODY) return TOO_LARGE;
   const input = readInput(await req.text(), key);
   return "email" in input ? submit(deps.provider, input.email, key) : input;
 }
 
 export async function handleWaitlistPost(req: Request, deps: WaitlistDeps): Promise<Response> {
-  const { status, outcome, body, headers = {} } = await decide(req, deps);
-  deps.log(JSON.stringify({ event: "waitlist.submit", outcome, status }));
+  const { status, outcome, body, headers = {}, errorClass } = await decide(req, deps);
+  deps.log(JSON.stringify({ event: "waitlist.submit", outcome, status, ...(errorClass ? { errorClass } : {}) }));
   const retry: Record<string, string> = status === 503 ? { "Retry-After": "30" } : {};
   return Response.json(body, { status, headers: { "Cache-Control": "no-store", ...retry, ...headers } });
 }
