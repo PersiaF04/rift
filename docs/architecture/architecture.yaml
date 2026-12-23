@@ -154,6 +154,7 @@ relationships:
   - { from: api, to: media-workers, verb: enqueues Ledger and reel jobs, technology: Postgres queue, async: true }
   - { from: media-workers, to: voice-ai, verb: generates narration and portraits, technology: HTTPS }
   - { from: media-workers, to: media-store, verb: writes kept media, technology: HTTPS }
+  - { from: media-workers, to: db, verb: releases shed reservations, technology: SQL }
 
 views:
   - id: context
@@ -180,7 +181,7 @@ views:
       - { from: player, to: mobile, verb: points the Lens at the room and clears the Rift, technology: camera }
       - { from: mobile, to: identity, verb: attests the capture with a server nonce, technology: App Attest / Play Integrity }
       - { from: mobile, to: api, verb: sends the redacted proof with an idempotency key, technology: HTTPS JSON }
-      - { from: api, to: db, verb: records the proof and enqueues judging in one transaction, technology: SQL }
+      - { from: api, to: db, verb: "records the proof, reserves AI budget (or writes witness confirmation if over ceiling) and enqueues judging in one transaction", technology: SQL }
       - { from: api, to: proof-workers, verb: delivers the job after commit, technology: Postgres queue, async: true }
       - { from: proof-workers, to: vision-ai, verb: asks only when the on-device check is unsure, technology: HTTPS }
       - { from: proof-workers, to: db, verb: records the verdict and the XP award, technology: SQL }

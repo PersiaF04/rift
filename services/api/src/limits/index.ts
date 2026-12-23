@@ -8,3 +8,7 @@ export { rateLimitGuard, writeRateLimit } from './http.ts';
 export type { RateLimitResponse, RateLimitedBody } from './http.ts';
 export { DEFAULT_MONTHLY_CEILING_CENTS, createMemoryBudgetStore, monthKey, reconcile } from './ceiling.ts';
 export type { BudgetSnapshot, BudgetStore, Reservation, ReservationState, ReserveInput, ReserveResult } from './ceiling.ts';
+export { decideJudging } from './judging.ts';
+export type { JudgingDecision, JudgingDeps, JudgingInput } from './judging.ts';
+export { buildMediaJob, shedJob, shedOrder, shouldShed } from './shed.ts';
+export type { AiJob, LoadLevel } from './shed.ts';

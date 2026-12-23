@@ -5,3 +5,10 @@ export type { XpGrant } from './ledger.ts';
 
 // Public port of the progression module; other modules import only this file.
 export type Port = Record<string, never>;
+
+export { createMemoryTrialStore } from './trial-store.ts';
+export type { RankPromotedEvent, TrialRecord, TrialStore, TrialTaskRecord } from './trial-store.ts';
+export { DEFAULT_TRIAL_TTL_MS, getActiveTrial, recordTrialProof, startTrial } from './trial.ts';
+export type { RecordProofResult, StartTrialResult, TrialDeps } from './trial.ts';
+export { statusRoutes } from './status-routes.ts';
+export type { PlayerProgress, ProgressReader, StatusRouteDeps } from './status-routes.ts';

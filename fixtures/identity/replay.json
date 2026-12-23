@@ -1,0 +1,11 @@
+{
+  "passkey": {
+    "cred-replay-1": { "publicKey": "pk-replay-1", "signCount": 1 }
+  },
+  "apple": {
+    "apple-replay-token": { "subject": "apple-sub-001", "nonce": "nonce-apple-1", "emailVerified": true }
+  },
+  "google": {
+    "google-replay-token": { "subject": "google-sub-001", "nonce": "nonce-google-1", "emailVerified": true }
+  }
+}

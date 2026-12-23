@@ -50,6 +50,10 @@ jobs:
       - name: Build and submit beta via EAS
         working-directory: apps/mobile
         run: |
+          set -o pipefail
           args=(--platform "$RELEASE_PLATFORM" --profile beta --non-interactive)
           if [ "$RELEASE_SUBMIT" = "true" ]; then args+=(--auto-submit); fi
-          eas build "${args[@]}"
+          eas build "${args[@]}" --json | tee "$RUNNER_TEMP/eas-beta.json"
+      - name: Beta build summary
+        if: always()
+        run: node scripts/ci/beta-release-summary.mjs "$RUNNER_TEMP/eas-beta.json"

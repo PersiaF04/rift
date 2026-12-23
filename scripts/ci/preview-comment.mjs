@@ -15,7 +15,7 @@ export function previewBody({ url, pagesEnabled, runUrl, sha }) {
     link,
     '',
     `The same build is attached as the \`web-preview\` artifact on [this run](${runUrl}).`,
-    'This is the web build, not a native build: camera, haptics and other native modules are not exercised. EAS builds for iOS and Android are a follow-up (#94).',
+    'This is the web build, not a native build: camera, haptics and other native modules are not exercised. Native Android builds come from the EAS preview comment (preview.yml).',
   ].join('\n');
 }
 

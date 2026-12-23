@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { PlayerStatus } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
@@ -12,9 +12,11 @@ import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
 import { border, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { Button } from '../ui/Button.tsx';
-import { RankBadge } from '../ui/RankBadge.tsx';
-import { StatBar } from '../ui/StatBar.tsx';
+import { RankMark } from '../ui/RankMark.tsx';
+import { StatRow } from '../ui/StatRow.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
@@ -42,58 +44,59 @@ export function StatusScreen({ navigation, route: nav }: NativeStackScreenProps<
 
   if (state.kind !== 'ready') {
     return (
-      <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-        <StateView state={state} copy={copyFor('Status')} onAction={load} />
+      <ActionScroll>
+        <SystemPanel kicker={t('status.kicker')} accent={state.kind === 'empty'}>
+          <StateView state={state} copy={copyFor('Status')} onAction={load} />
+        </SystemPanel>
         {state.kind === 'empty' ? (
-          <View style={styles.section}>
-            <Text variant="label">{t('status.statHelp')}</Text>
+          <SystemPanel kicker={t('status.attributesKicker')} title={t('status.statHelp')}>
             {statGuide().map((g) => (
-              <View key={g.stat} accessible accessibilityLabel={g.accessibilityLabel} style={[styles.card, { borderColor: color.border, backgroundColor: color.surface }]}>
+              <View key={g.stat} accessible accessibilityLabel={g.accessibilityLabel} style={styles.row}>
                 <Text variant="label">{g.name}</Text>
                 <Text variant="caption" muted>{g.meaning}</Text>
               </View>
             ))}
-          </View>
+          </SystemPanel>
         ) : null}
-      </ScrollView>
+      </ActionScroll>
     );
   }
 
   const view = statusView(state.data);
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <View style={styles.header} accessible accessibilityLabel={`Rank ${view.rank}. ${view.xpLine}`}>
-        <RankBadge rank={view.rank} />
-        <View style={styles.headerText}>
-          <Text variant="title">{`Rank ${view.rank}`}</Text>
-          <Text muted>{view.xpLine}</Text>
+    <ActionScroll>
+      <SystemPanel kicker={t('status.kicker')} accent>
+        <View style={styles.header} accessible accessibilityLabel={`Rank ${view.rank}. ${view.xpLine}`}>
+          <RankMark rank={view.rank} glowing />
+          <View style={styles.headerText}>
+            <Text variant="title">{`Rank ${view.rank}`}</Text>
+            <Text muted style={styles.num}>{view.xpLine}</Text>
+          </View>
         </View>
-      </View>
-      <View style={styles.section}>
-        <Text variant="label">{t('status.stats')}</Text>
-        {view.stats.map((s) => <StatBar key={s.stat} name={s.name} value={s.value} max={s.max} accessibilityLabel={s.accessibilityLabel} />)}
-      </View>
-      <View style={styles.section}>
-        <Text variant="label">{t('status.history')}</Text>
-        {view.history.length ? view.history.map((h) => (
-          <View key={h.id} accessible accessibilityLabel={`${h.title}, ${h.detail}, ${h.at}`} style={[styles.card, { borderColor: color.border, backgroundColor: color.surface }]}>
+      </SystemPanel>
+      <SystemPanel kicker={t('status.attributesKicker')}>
+        {view.stats.map((s) => <StatRow key={s.stat} name={s.name} value={s.value} max={s.max} accessibilityLabel={s.accessibilityLabel} />)}
+      </SystemPanel>
+      <SystemPanel kicker={t('status.clearsKicker')}>
+        {view.history.length ? view.history.map((h, i) => (
+          <View key={h.id} accessible accessibilityLabel={`${h.title}, ${h.detail}, ${h.at}`} style={[styles.row, i > 0 && [styles.divided, { borderTopColor: color.border }]]}>
             <Text variant="label">{h.title}</Text>
             <Text variant="caption" muted>{`${h.detail} · ${h.at}`}</Text>
           </View>
         )) : <Text variant="caption" muted>{t('status.noHistory')}</Text>}
-      </View>
-      <View style={styles.section}>
+      </SystemPanel>
+      <ActionFooter>
+        <Text variant="label">{view.trialAction.note}</Text>
         <Button label={view.trialAction.label} disabled={!view.trialAction.enabled || !next} onPress={() => next && opener(navigation).push(next.name, next.params)} />
-        <Text variant="caption" muted>{view.trialAction.note}</Text>
-      </View>
-    </ScrollView>
+      </ActionFooter>
+    </ActionScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: space[6], padding: space[4] },
-  header: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  header: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   headerText: { flex: 1, gap: space[1] },
-  section: { gap: space[3] },
-  card: { borderWidth: border.thin, padding: space[3], gap: space[1] },
+  num: { fontVariant: ['tabular-nums'] },
+  row: { gap: space[1] },
+  divided: { borderTopWidth: border.thin, paddingTop: space[3] },
 });

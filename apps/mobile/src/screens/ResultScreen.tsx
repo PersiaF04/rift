@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
@@ -20,6 +20,7 @@ import type { ScreenState } from '../states/screenState.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, space, type ColorRole } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { GhostButton, PrimaryButton } from '../ui/Button.tsx';
 import { RankBadge } from '../ui/RankBadge.tsx';
 import { SystemPanel } from '../ui/SystemPanel.tsx';
@@ -113,7 +114,7 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
   const appealPrimary = Boolean(view?.action);
   const onContinue = () => state.kind === 'ready' && opener(navigation).push(nextAfterVerdict(state.data));
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+    <ActionScroll>
       <SystemPanel kicker={t('result.kicker')} title={state.kind === 'ready' ? title : undefined} accent={state.kind === 'ready'}>
         {state.kind === 'ready'
           ? <VerdictBody data={state.data} view={view} color={color} onAppeal={sendAppeal}
@@ -122,16 +123,17 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
           : <StateView state={state} copy={copyFor(nav.name)} onAction={load} />}
       </SystemPanel>
       {state.kind === 'ready' && screen.primary ? (
-        appealPrimary
-          ? <GhostButton label={screen.primary.label} onPress={onContinue} />
-          : <PrimaryButton label={screen.primary.label} onPress={onContinue} />
+        <ActionFooter>
+          {appealPrimary
+            ? <GhostButton label={screen.primary.label} onPress={onContinue} />
+            : <PrimaryButton label={screen.primary.label} onPress={onContinue} />}
+        </ActionFooter>
       ) : null}
-    </ScrollView>
+    </ActionScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'space-between', gap: space[4], padding: space[4], paddingBottom: space[6] },
   stack: { gap: space[4] },
   verdict: { gap: space[2] },
   num: { fontVariant: ['tabular-nums'] },

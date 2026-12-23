@@ -1,7 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet } from 'react-native';
 
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
@@ -15,8 +14,7 @@ import { lens, proofQueue, provider } from '../providers/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
-import { space } from '../theme/tokens.ts';
-import { useTheme } from '../theme/useTheme.ts';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { GhostButton, PrimaryButton } from '../ui/Button.tsx';
 import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
@@ -31,7 +29,6 @@ export function ProofCaptureScreen(props: Props) {
 }
 
 function NoCameraProof({ navigation, route: nav }: Props) {
-  const { color } = useTheme();
   const [state, setState] = useState<ScreenState<Rift>>({ kind: 'loading' });
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -59,22 +56,23 @@ function NoCameraProof({ navigation, route: nav }: Props) {
     setNote(res.error.kind === 'offline' ? copyFor('ProofCapture').offline.body : copyFor('ProofCapture').error.body);
   };
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+    <ActionScroll>
       <Text variant="title">{t('proof.noCameraTitle')}</Text>
       {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('ProofCapture')} onAction={load} /> : (
         <>
           <Text>{state.data.title}</Text>
           <Text muted>{`${proofLabel(state.data.proofKind)}. The server records this as pending verification until confirmed.`}</Text>
           {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
-          <PrimaryButton label={t('route.ProofCapture.primary')} disabled={busy} onPress={() => void submit(state.data)} />
+          <ActionFooter>
+            <PrimaryButton label={t('route.ProofCapture.primary')} disabled={busy} onPress={() => void submit(state.data)} />
+          </ActionFooter>
         </>
       )}
-    </ScrollView>
+    </ActionScroll>
   );
 }
 
 function CameraProof({ navigation, route: nav }: Props) {
-  const { color } = useTheme();
   const { play } = useSfx();
   const riftId = nav.params?.riftId ?? defaultRiftId;
   const [before, setBefore] = useState<CapturedFrame | null>(null);
@@ -107,7 +105,7 @@ function CameraProof({ navigation, route: nav }: Props) {
 
   const view = previewState(nav.params?.state) ?? phase;
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+    <ActionScroll>
       <SystemPanel kicker={t('proof.kicker')} accent={view.kind === 'ready'}>
         {view.kind !== 'ready' ? (
           <>
@@ -120,12 +118,12 @@ function CameraProof({ navigation, route: nav }: Props) {
             <GhostButton label={t(before ? 'proof.retakeBefore' : 'proof.captureBefore')} onPress={() => shoot('before')} />
             <Text muted>{captureSummary(after, t('realityDiff.after'))}</Text>
             <GhostButton label={t(after ? 'proof.retakeAfter' : 'proof.captureAfter')} onPress={() => shoot('after')} />
-            <PrimaryButton label={t('route.ProofCapture.primary')} disabled={!before || !after} onPress={seal} />
           </>
         )}
       </SystemPanel>
-    </ScrollView>
+      {view.kind === 'ready' ? (
+        <ActionFooter><PrimaryButton label={t('route.ProofCapture.primary')} disabled={!before || !after} onPress={seal} /></ActionFooter>
+      ) : null}
+    </ActionScroll>
   );
 }
-
-const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] } });

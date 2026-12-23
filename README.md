@@ -104,6 +104,6 @@ npm install
 npm test
 ```
 
-Every PR from this repo gets a web preview: [`cloudflare-pages.yml`](.github/workflows/cloudflare-pages.yml) exports `apps/mobile` for the web, deploys it to Cloudflare Pages (`main` to production, PRs to preview URLs) and comments the link. It is the web build, not a native one. Native EAS previews will read an `EXPO_TOKEN` repository secret (never committed).
+Every PR from this repo gets a web preview: [`cloudflare-pages.yml`](.github/workflows/cloudflare-pages.yml) exports `apps/mobile` for the web, deploys it to Cloudflare Pages (`main` to production, PRs to preview URLs) and comments the link. It is the web build, not a native one. [`preview.yml`](.github/workflows/preview.yml) also builds an installable Android APK with EAS and comments the link; it needs the `EXPO_TOKEN` and `EAS_PROJECT_ID` repository secrets (never committed) and skips cleanly without them. [`api-preview.yml`](.github/workflows/api-preview.yml) deploys a per-PR Fly.io API when the `ENABLE_API_PREVIEWS` variable is `true` or the PR has the `preview:api` label. The APK and web preview use the shared staging API (`https://rift-staging-api.fly.dev`, set in `apps/mobile/eas.json`; the web build honours the `STAGING_API_URL` variable).
 
 [`BRIEF.md`](BRIEF.md) is the build brief, [`AGENTS.md`](AGENTS.md) the working agreement, [`DESIGN.md`](DESIGN.md) the design source and [`docs/decisions.md`](docs/decisions.md) the decision log.

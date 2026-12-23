@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import { destination, opener, type ParamList } from '../navigation/linking.ts';
@@ -9,6 +9,7 @@ import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, radius, space, type ColorRole } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { PrimaryButton } from '../ui/Button.tsx';
 import { RankMark } from '../ui/RankMark.tsx';
 import { StatRow } from '../ui/StatRow.tsx';
@@ -94,7 +95,7 @@ export function StubScreen({ navigation, route: nav, children }: Props) {
     ? { ...next?.params, riftId: state.data.riftId } : next?.params;
   const pushNext = next ? () => opener(navigation).push(next.name, nextParams) : undefined;
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+    <ActionScroll>
       <View style={styles.stack}>
         {step ? <Text variant="caption" muted accessibilityLabel={step.label}>{step.label}</Text> : null}
         <SystemPanel kicker={`${screen.id} // SYSTEM`} title={step?.heading} accent={state.kind === 'ready'}>
@@ -105,17 +106,16 @@ export function StubScreen({ navigation, route: nav, children }: Props) {
         </SystemPanel>
       </View>
       {state.kind === 'ready' ? (
-        <>
-          {screen.primary ? <PrimaryButton label={screen.primary.label} disabled={!pushNext} onPress={() => pushNext?.()} /> : null}
+        <ActionFooter>
           <VoiceBar route={nav.name} onPrimary={pushNext} />
-        </>
+          {screen.primary ? <PrimaryButton label={screen.primary.label} disabled={!pushNext} onPress={() => pushNext?.()} /> : null}
+        </ActionFooter>
       ) : null}
-    </ScrollView>
+    </ActionScroll>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { flexGrow: 1, justifyContent: 'space-between', gap: space[4], padding: space[4], paddingBottom: space[6] },
   stack: { gap: space[3] },
   section: { gap: space[1] },
   row: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: space[2], flexWrap: 'wrap' },

@@ -9,3 +9,5 @@ export type { Role, Invite, InviteRecord, RotaTurn, HouseholdStore, HouseholdDep
 export { systemDeps, type Deps, type Actor } from './deps.ts';
 export { createHousehold, createInvite as createHouseholdInvite, revokeInvite as revokeHouseholdInvite, joinHousehold, leaveHousehold as leaveHouseholdPg } from './household.ts';
 export { DEFAULT_CHORES, generateWeek, claimSlot, type GenerateResult, type ClaimResult } from './rota.ts';
+export { proposeSwap, acceptSwap, SWAP_TTL_MS, type SwapResult } from './swap.ts';
+export { recordConfirmation, type ConfirmResult } from './confirm.ts';
