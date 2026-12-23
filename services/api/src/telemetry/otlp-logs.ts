@@ -50,7 +50,7 @@ export function toOtlpLogRecord(line: string): Record<string, unknown> | undefin
 }
 
 export interface OtlpLogExporterDeps {
-  env: Env; serviceName: string; fetch?: typeof globalThis.fetch;
+  env: Env; serviceName: string; fetch?: typeof globalThis.fetch | undefined;
   maxBatchSize?: number; maxQueueSize?: number; flushIntervalMs?: number; onError?: (err: unknown) => void;
 }
 

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { createKeyFactory } from "../../apps/mobile/src/api/idempotency.ts";
-import { afterShare, biggestMomentIndex, initialRevealCount, ledgerScreenState, nextRevealCount, panelMotion, shareView } from "../../apps/mobile/src/ledger/reader.ts";
+import { afterShare, biggestMomentIndex, formatWeekOf, initialRevealCount, ledgerScreenState, nextRevealCount, panelMotion, shareView } from "../../apps/mobile/src/ledger/reader.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
 
 const fast = { sleep: async () => {} };
@@ -11,6 +11,14 @@ const panels = [
   { id: "p2", kind: "rank_up", title: "Rank D", narration: "Trial sealed.", impact: "RANK UP — D" },
   { id: "p3", kind: "house_win", title: "Rota complete", narration: "No missed turns." },
 ];
+
+test("formatWeekOf renders ISO dates in human-readable form and falls back safely", () => {
+  assert.equal(formatWeekOf("2026-12-01"), "Week of Dec 1, 2026");
+  assert.equal(formatWeekOf("2026-01-15"), "Week of Jan 15, 2026");
+  assert.equal(formatWeekOf("2026-02-30"), "Week of 2026-02-30");
+  assert.equal(formatWeekOf("this week"), "Week of this week");
+  assert.equal(formatWeekOf(" 2026-12-07 "), "Week of Dec 7, 2026");
+});
 
 test("biggestMomentIndex picks impact lettering, then rank_up, then the last panel", () => {
   assert.equal(biggestMomentIndex(panels), 1);

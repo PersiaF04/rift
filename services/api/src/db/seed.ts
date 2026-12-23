@@ -57,11 +57,13 @@ export async function seedPostgres(db: Db, opts: PostgresSeedOptions = {}): Prom
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const num = (k: string) => (process.env[k] ? Number(process.env[k]) : undefined);
+  const defined = <T extends object>(o: T) =>
+    Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as { [K in keyof T]?: Exclude<T[K], undefined> };
   const db = openPgDb(process.env.DATABASE_URL ?? '');
   try {
-    console.log(JSON.stringify(await seedPostgres(db, {
+    console.log(JSON.stringify(await seedPostgres(db, defined({
       players: num('SEED_PLAYERS'), seed: num('SEED_VALUE'), heavyCount: num('SEED_HEAVY_COUNT'),
       heavySize: num('SEED_HEAVY_SIZE'), batchSize: num('SEED_BATCH_SIZE'),
-    })));
+    }))));
   } finally { await db.close(); }
 }

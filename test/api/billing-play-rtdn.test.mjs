@@ -52,3 +52,8 @@ test('a bad envelope or another app\'s notification is rejected after the token 
   }
   assert.equal(verifyPlayRtdnPush(bearer(), body({ ...NOTE, packageName: 'com.other' }), OPTS).reason, 'wrong_package');
 });
+
+test('a JWKS entry with no modulus or exponent verifies nothing', () => {
+  const { n: _n, ...noN } = JWKS[0], { e: _e, ...noE } = JWKS[0];
+  for (const jwk of [noN, noE]) assert.deepEqual(verifyPlayRtdnPush(bearer(), body(), { ...OPTS, jwks: [jwk] }), { ok: false, reason: 'invalid_token' });
+});

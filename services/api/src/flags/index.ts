@@ -8,7 +8,7 @@ export interface FlagDef {
   variants: readonly string[];
   rolloutPct: number;
   fallback: string;
-  overrides?: Readonly<Record<string, string>>;
+  overrides?: Readonly<Record<string, string>> | undefined;
 }
 export interface FlagResult { key: string; enabled: boolean; variant: string; reason: EvalReason }
 export interface FlagStore { load(): Promise<ReadonlyMap<string, FlagDef>> }
