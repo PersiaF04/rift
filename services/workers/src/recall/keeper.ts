@@ -35,7 +35,8 @@ export function fallbackQuestions(ctx: RecallContext): [string, string] {
 export async function askRecallQuestions(deps: RecallDeps, ctx: RecallContext): Promise<RecallQuestions> {
   const res = await deps.guards.writer.run((signal) => deps.writer.write(ctx, signal));
   const qs = res.ok && Array.isArray(res.value) ? res.value.filter((q) => typeof q === 'string').map((q) => q.trim()).filter(Boolean) : [];
-  if (qs.length >= 2) return { recallId: ctx.recallId, questions: [qs[0], qs[1]], source: 'keeper' };
+  const [q1, q2] = qs;
+  if (q1 !== undefined && q2 !== undefined) return { recallId: ctx.recallId, questions: [q1, q2], source: 'keeper' };
   return { recallId: ctx.recallId, questions: fallbackQuestions(ctx), source: 'fallback' };
 }
 

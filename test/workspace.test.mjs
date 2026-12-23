@@ -65,6 +65,7 @@ test('workspaces that pass them resolve noUncheckedIndexedAccess and exactOption
     ['packages/rules/tsconfig.json', true, true],
     ['services/notifier/tsconfig.json', true, true],
     ['services/realtime/tsconfig.json', true, true],
+    ['services/workers/tsconfig.json', true, true],
   ];
   for (const [rel, nuia, eopt] of cases) {
     const opts = resolveTsconfig(rel);
