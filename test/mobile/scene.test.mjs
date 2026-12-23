@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { classifyScene, DEFAULT_MIN_CONFIDENCE, SURFACES } from "../../apps/mobile/src/lens/scene.ts";
+import { classifyScene, DEFAULT_MIN_CONFIDENCE, extractFeatures, SURFACES } from "../../apps/mobile/src/lens/scene.ts";
 
 function makeFrame(width, height, paint) {
   const rgba = new Uint8ClampedArray(width * height * 4);
@@ -67,4 +67,14 @@ test("inference stays well inside the 15 fps frame budget even on 720p frames", 
   const pred = classifyScene(hd);
   assert.equal(pred.surface, "desk");
   assert.ok(pred.elapsedMs < 1000 / 15, `expected < 66.7ms, got ${pred.elapsedMs.toFixed(2)}ms`);
+});
+
+test("a flat frame scores every surface evenly and extractFeatures averages the three bands", () => {
+  const blank = classifyScene(makeFrame(32, 32, () => [30, 30, 30]));
+  assert.equal(blank.confidence, 1 / SURFACES.length);
+  assert.ok(blank.scores.every((s) => s.confidence === 1 / SURFACES.length));
+  // Top 5 grid rows white, rows 5-10 black, rows 11-15 white: band luminance is [1, 0, 1].
+  const banded = extractFeatures(makeFrame(16, 16, (_u, v) => (v < 5 / 16 || v >= 11 / 16 ? [255, 255, 255] : [0, 0, 0])));
+  assert.deepEqual(banded.features.slice(0, 3).map((x) => Math.round(x * 1000) / 1000), [1, 0, 1]);
+  assert.equal(banded.structured, true);
 });
