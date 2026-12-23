@@ -68,16 +68,43 @@ export function utcHourOf(at: string): number {
   return Math.floor((((minutes % 1440) + 1440) % 1440) / 60);
 }
 
+function matchesHour(e: PlayEvent, f: EventFilter): boolean {
+  if (f.hourFrom === undefined && f.hourTo === undefined) return true;
+  const h = e.localHour ?? utcHourOf(e.at);
+  if (Number.isNaN(h)) return false;
+  if (f.hourFrom !== undefined && h < f.hourFrom) return false;
+  if (f.hourTo !== undefined && h >= f.hourTo) return false;
+  return true;
+}
+
 function matches(e: PlayEvent, f: EventFilter): boolean {
   if (f.kind !== undefined && e.kind !== f.kind) return false;
   if (f.taskType !== undefined && e.taskType !== f.taskType) return false;
   if (f.proofKind !== undefined && e.proofKind !== f.proofKind) return false;
   if (f.minEffort !== undefined && (e.effort === undefined || e.effort < f.minEffort)) return false;
-  if (f.hourFrom !== undefined || f.hourTo !== undefined) {
-    const h = e.localHour ?? utcHourOf(e.at);
-    if (Number.isNaN(h) || (f.hourFrom !== undefined && h < f.hourFrom) || (f.hourTo !== undefined && h >= f.hourTo)) return false;
+  return matchesHour(e, f);
+}
+
+function evaluateDistinct(id: string, hits: readonly PlayEvent[], min: number, keyOf: (e: PlayEvent) => string | undefined): EarnedEcho | null {
+  const seen = new Map<string, string>();
+  for (const e of hits) {
+    const key = keyOf(e);
+    if (key !== undefined && !seen.has(key)) seen.set(key, e.id);
+    if (seen.size >= min) return { id, momentIds: [...seen.values()] };
   }
-  return true;
+  return null;
+}
+
+function evaluateSingleDay(id: string, hits: readonly PlayEvent[], min: number): EarnedEcho | null {
+  const perDay = new Map<string, string[]>();
+  for (const e of hits) {
+    const day = e.at.slice(0, 10);
+    const ids = perDay.get(day) ?? [];
+    ids.push(e.id);
+    perDay.set(day, ids);
+    if (ids.length >= min) return { id, momentIds: ids };
+  }
+  return null;
 }
 
 export function evaluateEcho(def: EchoDefinition, history: readonly PlayEvent[]): EarnedEcho | null {
@@ -86,24 +113,9 @@ export function evaluateEcho(def: EchoDefinition, history: readonly PlayEvent[])
   if (rule.kind === 'count') {
     return hits.length >= rule.min ? { id: def.id, momentIds: hits.slice(0, rule.min).map((e) => e.id) } : null;
   }
-  if (rule.kind === 'distinct_days' || rule.kind === 'distinct_field') {
-    const seen = new Map<string, string>();
-    for (const e of hits) {
-      const key = rule.kind === 'distinct_field' ? e[rule.field] : e.at.slice(0, 10);
-      if (key !== undefined && !seen.has(key)) seen.set(key, e.id);
-      if (seen.size >= rule.min) return { id: def.id, momentIds: [...seen.values()] };
-    }
-    return null;
-  }
-  const perDay = new Map<string, string[]>();
-  for (const e of hits) {
-    const day = e.at.slice(0, 10);
-    const ids = perDay.get(day) ?? [];
-    ids.push(e.id);
-    perDay.set(day, ids);
-    if (ids.length >= rule.min) return { id: def.id, momentIds: ids };
-  }
-  return null;
+  if (rule.kind === 'distinct_days') return evaluateDistinct(def.id, hits, rule.min, (e) => e.at.slice(0, 10));
+  if (rule.kind === 'distinct_field') return evaluateDistinct(def.id, hits, rule.min, (e) => e[rule.field]);
+  return evaluateSingleDay(def.id, hits, rule.min);
 }
 
 export function evaluateEchoes(history: readonly PlayEvent[], defs: readonly EchoDefinition[] = ECHOES): EarnedEcho[] {

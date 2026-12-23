@@ -5,20 +5,22 @@ import { seedPostgres } from '../../services/api/src/db/seed.ts';
 
 function fakeDb() {
   const migrations = new Map(), seedRuns = new Map(), players = new Map(), members = new Map(), locks = [], isolations = [];
+  const insertBatch = (sql, params) => {
+    if (sql.startsWith('INSERT INTO players')) {
+      const [ids, xps, hids] = params;
+      for (let i = 0; i < ids.length; i++) if (!players.has(ids[i])) players.set(ids[i], { xp: xps[i], hid: hids[i] });
+    } else if (sql.startsWith('INSERT INTO household_members')) {
+      const [hids, pids, roles] = params;
+      for (let i = 0; i < pids.length; i++) if (!members.has(`${hids[i]}:${pids[i]}`)) members.set(`${hids[i]}:${pids[i]}`, { hid: hids[i], pid: pids[i], role: roles[i] });
+    }
+  };
   const query = async (sql, params = []) => {
     if (sql.includes('pg_advisory_xact_lock')) { locks.push(params[0]); return { rows: [] }; }
     if (sql.startsWith('SELECT name, checksum FROM schema_migrations')) return { rows: [...migrations.entries()].map(([name, checksum]) => ({ name, checksum })) };
     if (sql.startsWith('INSERT INTO schema_migrations')) { migrations.set(params[0], params[1]); return { rows: [] }; }
     if (sql.startsWith('SELECT config FROM seed_runs')) return { rows: seedRuns.has(params[0]) ? [{ config: seedRuns.get(params[0]) }] : [] };
     if (sql.startsWith('INSERT INTO seed_runs')) { seedRuns.set(params[0], params[1]); return { rows: [] }; }
-    if (sql.startsWith('INSERT INTO players')) {
-      const [ids, xps, hids] = params;
-      for (let i = 0; i < ids.length; i++) if (!players.has(ids[i])) players.set(ids[i], { xp: xps[i], hid: hids[i] });
-    }
-    if (sql.startsWith('INSERT INTO household_members')) {
-      const [hids, pids, roles] = params;
-      for (let i = 0; i < pids.length; i++) if (!members.has(`${hids[i]}:${pids[i]}`)) members.set(`${hids[i]}:${pids[i]}`, { hid: hids[i], pid: pids[i], role: roles[i] });
-    }
+    insertBatch(sql, params);
     return { rows: [] };
   };
   return { query, async tx(fn, opts = {}) { isolations.push(opts.isolation); return fn({ query }); }, migrations, players, members, locks, isolations };

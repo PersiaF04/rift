@@ -29,6 +29,14 @@ function parseFlow(file) {
   return { appId: header.match(/^appId:\s*(\S+)/m)?.[1], tags: [...header.matchAll(/^\s*-\s*(\S+)/gm)].map((m) => m[1]), steps };
 }
 
+function loadedView(s, loaded) {
+  const r = route(s.name);
+  const v = s.name === "Result" && s.appeal ? appealView(s.appeal) : null;
+  const primary = r.primary?.label;
+  const extra = v ? [v.title, v.note, v.action] : [];
+  return { texts: [r.title, ...loaded.data.lines, primary, ...extra].filter(Boolean), buttons: [primary, v?.action].filter(Boolean) };
+}
+
 async function screenView(s, provider, lens) {
   if (s.name === "Welcome" || s.name === "CameraPriming") {
     const w = welcomeContent(s.name, s.params?.page);
@@ -40,9 +48,29 @@ async function screenView(s, provider, lens) {
   }
   const loaded = await loadScreen(s.name, provider, lens);
   assert.equal(loaded.kind, "ready", `${s.name} not ready`);
-  const r = route(s.name);
-  const v = s.name === "Result" && s.appeal ? appealView(s.appeal) : null;
-  return { texts: [r.title, ...loaded.data.lines, r.primary?.label, v?.title, v?.note, v?.action].filter(Boolean), buttons: [r.primary?.label, v?.action].filter(Boolean) };
+  return loadedView(s, loaded);
+}
+
+async function openLinkStep(arg, file, provider) {
+  assert.ok(arg.startsWith(`${app.scheme}://`), `${file}: bad scheme ${arg}`);
+  const name = byPath.get(arg.slice(app.scheme.length + 3));
+  assert.ok(name, `${file}: unknown route ${arg}`);
+  const verdict = name === "Result" ? await provider.getVerdict(resultProofId) : null;
+  return { name, params: undefined, step: 0, appeal: verdict?.ok ? initialAppeal(verdict.value) : null };
+}
+
+async function runStep(s, { cmd, arg }, file, provider, lens) {
+  if (cmd === "launchApp") return { name: initialRoute, params: initialParams, step: 0, appeal: null };
+  if (cmd === "openLink") return openLinkStep(arg, file, provider);
+  const view = await screenView(s, provider, lens);
+  if (cmd === "assertVisible") { assert.ok(view.texts.includes(arg), `${file}: "${arg}" not on ${s.name}`); return s; }
+  assert.ok(view.buttons.includes(arg), `${file}: button "${arg}" not on ${s.name}`);
+  if (s.name === "Result" && arg === "Appeal") return { ...s, appeal: afterSend(await provider.appeal(resultProofId, "maestro-key")) };
+  if (s.name === "Tutorial") {
+    const next = nextTutorialStep(s.step);
+    return next === undefined ? { ...tutorialComplete, step: 0, appeal: null } : { ...s, step: next };
+  }
+  return { ...destination(s.name, s.params), step: 0, appeal: null };
 }
 
 test("config.yaml lists all four journeys and preview.yml wires maestro-e2e", () => {
@@ -60,24 +88,6 @@ for (const file of required) {
     const provider = createReplayProvider({ scenario, sleep: async () => {} });
     const lens = createReplayLens();
     let s = { name: initialRoute, params: initialParams, step: 0, appeal: null };
-    for (const { cmd, arg } of steps) {
-      if (cmd === "launchApp") { s = { name: initialRoute, params: initialParams, step: 0, appeal: null }; continue; }
-      if (cmd === "openLink") {
-        assert.ok(arg.startsWith(`${app.scheme}://`), `${file}: bad scheme ${arg}`);
-        const name = byPath.get(arg.slice(app.scheme.length + 3));
-        assert.ok(name, `${file}: unknown route ${arg}`);
-        const verdict = name === "Result" ? await provider.getVerdict(resultProofId) : null;
-        s = { name, params: undefined, step: 0, appeal: verdict?.ok ? initialAppeal(verdict.value) : null };
-        continue;
-      }
-      const view = await screenView(s, provider, lens);
-      if (cmd === "assertVisible") { assert.ok(view.texts.includes(arg), `${file}: "${arg}" not on ${s.name}`); continue; }
-      assert.ok(view.buttons.includes(arg), `${file}: button "${arg}" not on ${s.name}`);
-      if (s.name === "Result" && arg === "Appeal") s = { ...s, appeal: afterSend(await provider.appeal(resultProofId, "maestro-key")) };
-      else if (s.name === "Tutorial") {
-        const next = nextTutorialStep(s.step);
-        s = next === undefined ? { ...tutorialComplete, step: 0, appeal: null } : { ...s, step: next };
-      } else s = { ...destination(s.name, s.params), step: 0, appeal: null };
-    }
+    for (const step of steps) s = await runStep(s, step, file, provider, lens);
   });
 }
