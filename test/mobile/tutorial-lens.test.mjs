@@ -61,3 +61,17 @@ test("offline replay completes locally with no award; server outage stays retrya
   assert.deepEqual(await acceptTutorial(outage, lens, newKey()), { ok: false, note: "That didn't save. Try again." });
   assert.deepEqual(await sealTutorial(outage, lens, acc.before, newKey()), { ok: false, note: "That didn't send. Try again." });
 });
+
+test("a failed seal send waits offline as a queued proof and asks for a retry on any other error", async () => {
+  const real = replay("normal"), lens = createReplayLens();
+  const before = (await acceptTutorial(real, lens, newKey())).before;
+  const fail = (kind) => async () => ({ ok: false, error: { kind } });
+  const offlineNonce = await sealTutorial({ ...real, getProofNonce: fail("offline") }, lens, before, newKey());
+  assert.equal(offlineNonce.ok, true);
+  assert.equal(offlineNonce.offline, true);
+  const offlineSend = await sealTutorial({ ...real, submitProof: fail("offline") }, lens, before, newKey());
+  assert.deepEqual(offlineSend, offlineNonce, "an offline send is the same outcome as an offline nonce");
+  const retry = { ok: false, note: "That didn't send. Try again." };
+  assert.deepEqual(await sealTutorial({ ...real, getProofNonce: fail("unavailable") }, lens, before, newKey()), retry);
+  assert.deepEqual(await sealTutorial({ ...real, submitProof: fail("rate_limited") }, lens, before, newKey()), retry);
+});

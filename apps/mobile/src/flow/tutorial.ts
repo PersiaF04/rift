@@ -44,16 +44,22 @@ export async function acceptTutorial(provider: RiftProvider, lens: LensDevice, k
   return res.error.kind === 'offline' ? { ok: true, offline: true, before: frame, note: offlineNote() } : { ok: false, note: "That didn't save. Try again." };
 }
 
+// A send that failed offline still counts: the proof waits in the queue. Anything else asks for a retry.
+const sendFailed = (kind: string): SealOutcome =>
+  kind === 'offline' ? { ok: true, offline: true, note: offlineNote() } : { ok: false, note: "That didn't send. Try again." };
+// The after frame is only taken once a redacted before frame exists.
+const afterFrame = async (lens: LensDevice, before: Frame | null) =>
+  before && isRedacted(before) ? (await capture(lens))?.frame ?? null : null;
+
 export async function sealTutorial(
   provider: RiftProvider, lens: LensDevice, before: Frame | null, key: IdempotencyKey, { now = new Date(), attest }: { now?: Date; attest?: Attest } = {},
 ): Promise<SealOutcome> {
-  const after = before && isRedacted(before) ? (await capture(lens))?.frame ?? null : null;
+  const after = await afterFrame(lens, before);
   if (!before || !after) return { ok: false, note: redactionFailed };
   const nonce = await provider.getProofNonce(tutorialRiftId);
-  if (!nonce.ok) return nonce.error.kind === 'offline' ? { ok: true, offline: true, note: offlineNote() } : { ok: false, note: "That didn't send. Try again." };
+  if (!nonce.ok) return sendFailed(nonce.error.kind);
   const proof = await sealProof({ riftId: tutorialRiftId, nonce: nonce.value, before, after, now, attest });
   if (!proof) return { ok: false, note: 'Proof could not be sealed. Nothing was uploaded.' };
   const sent = await submitProof(provider, proof, key);
-  if (sent.ok) return { ok: true, offline: false, receipt: sent.value, note: 'Proof sealed. Pending verification.' };
-  return sent.error.kind === 'offline' ? { ok: true, offline: true, note: offlineNote() } : { ok: false, note: "That didn't send. Try again." };
+  return sent.ok ? { ok: true, offline: false, receipt: sent.value, note: 'Proof sealed. Pending verification.' } : sendFailed(sent.error.kind);
 }

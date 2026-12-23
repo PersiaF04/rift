@@ -68,3 +68,26 @@ test('dedupes by outbox pos, retries after transport failure, and throws on miss
   const noTransportSink = createHouseChatSink({ store: fakeStore({ h1: { householdId: 'h1', channel: 'whatsapp', chatId: 'wa-1', chatOptIn: true, isTestChat: true } }), transports: {} });
   await assert.rejects(noTransportSink.apply(turnEv), /No house-chat transport/);
 });
+
+test('formatter drops incomplete or unknown events and defaults a turn to due', () => {
+  const h = { householdId: 'h1' };
+  const cases = [
+    [['rota.turn', { ...h, day: 'Tue', member: 'Sam', chore: 'Bins' }], 'Sam: Bins (Tue) is due.'],
+    [['rota.turn', { ...h, day: 'Tue', member: 'Sam', chore: 'Bins', status: 'late' }], null],
+    [['rota.turn', { ...h, day: 'Tue', member: 'Sam', chore: 'Bins', status: null }], null],
+    [['rota.turn', { ...h, day: 'Tue', member: 'Sam' }], null],
+    [['rota.published', { ...h, week: '2026-W52', turns: [] }], null],
+    [['rota.published', { ...h, week: '2026-W52', turns: [{ day: 'Mon', member: 'Sam', chore: 'Bins' }, { day: 'Tue', member: 'Ana' }] }], null],
+    [['rota.published', { ...h, turns: [{ day: 'Mon', member: 'Sam', chore: 'Bins' }] }], null],
+    [['proof.judged', { ...h, member: 'Sam', chore: 'Bins', verdict: 'approved', xp: -5 }], 'Sam cleared Bins.'],
+    [['proof.judged', { ...h, member: 'Sam', chore: 'Bins', verdict: 'approved', xp: 0 }], 'Sam cleared Bins (+0 XP).'],
+    [['proof.judged', { ...h, member: 'Sam', chore: 'Bins', verdict: 'maybe' }], null],
+    [['proof.judged', { ...h, member: 'Sam', chore: 'Bins' }], null],
+    [['proof.judged', { member: 'Sam', chore: 'Bins', verdict: 'pending' }], null],
+    [['toString', { ...h }], null],
+    [['rota.turn', ['h1']], null],
+  ];
+  for (const [[type, payload], text] of cases) {
+    assert.equal(formatHouseChatEvent(type, payload)?.text ?? null, text, `${type} ${JSON.stringify(payload)}`);
+  }
+});

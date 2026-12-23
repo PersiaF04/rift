@@ -49,20 +49,26 @@ export type ShareLinkDeps = {
 export const DEFAULT_SHARE_TTL_MS = 7 * 24 * 60 * 60_000;
 export const MAX_SHARE_TTL_MS = 30 * 24 * 60 * 60_000;
 
+/** The requested TTL (or the default), which must be positive, capped at the max. */
+function shareTtl(deps: ShareLinkDeps, requested: number | undefined): number {
+  const rawTtl = requested ?? deps.defaultTtlMs ?? DEFAULT_SHARE_TTL_MS;
+  if (!Number.isFinite(rawTtl) || rawTtl <= 0) throw new Error('ttlMs must be positive');
+  return Math.min(rawTtl, deps.maxTtlMs ?? MAX_SHARE_TTL_MS);
+}
+
+/** Unset privacy fields default to an unlisted link that shows images and the household. */
+function sharePrivacy(p: Partial<SharePrivacy> | undefined): SharePrivacy {
+  return { visibility: p?.visibility ?? 'unlisted', hideImages: p?.hideImages ?? false, hideHousehold: p?.hideHousehold ?? false };
+}
+
 export async function createShareLink(
   deps: ShareLinkDeps,
   input: { ledgerId: string; playerId: string; privacy?: Partial<SharePrivacy>; ttlMs?: number },
 ): Promise<ShareLinkSummary> {
   const ledger = await deps.ledgers.getById(input.ledgerId);
   if (!ledger || ledger.playerId !== input.playerId) throw new Error('ledger not found');
-  const rawTtl = input.ttlMs ?? (deps.defaultTtlMs ?? DEFAULT_SHARE_TTL_MS);
-  if (!Number.isFinite(rawTtl) || rawTtl <= 0) throw new Error('ttlMs must be positive');
-  const ttlMs = Math.min(rawTtl, deps.maxTtlMs ?? MAX_SHARE_TTL_MS);
-  const privacy: SharePrivacy = {
-    visibility: input.privacy?.visibility ?? 'unlisted',
-    hideImages: input.privacy?.hideImages ?? false,
-    hideHousehold: input.privacy?.hideHousehold ?? false,
-  };
+  const ttlMs = shareTtl(deps, input.ttlMs);
+  const privacy = sharePrivacy(input.privacy);
   const createdAt = deps.now();
   const expiresAt = createdAt + ttlMs;
   const token = (deps.random ?? (() => randomBytes(24).toString('base64url')))();

@@ -20,6 +20,15 @@ export type AppealExplanation = { appealId: string; proofId: string; status: App
 /** Pure state machine: open -> upheld | overturned; terminal states never transition. */
 export const canTransition = (from: AppealStatus, to: AppealStatus): boolean => from === 'open' && (to === 'upheld' || to === 'overturned');
 
+type DecideError = Extract<DecideResult, { ok: false }>['error'];
+
+/** Shared store guard: only an open appeal, decided on its own route, and never by the appellant housemate. */
+export function decisionError(a: AppealRecord, d: { outcome: AppealOutcome; deciderId: string; deciderKind: AppealRoute }): DecideError | null {
+  if (!canTransition(a.status, d.outcome)) return 'already_decided';
+  if (a.route !== d.deciderKind) return 'route_mismatch';
+  return d.deciderKind === 'housemate' && d.deciderId === a.playerId ? 'self_decision' : null;
+}
+
 export interface AppealStore {
   createOrGet(rec: AppealRecord): Promise<RaiseResult>;
   listOpen(filter: QueueFilter): Promise<AppealRecord[]>;
@@ -53,9 +62,8 @@ export function createMemoryAppealStore(): AppealStore {
     async decide({ appealId, outcome, deciderId, deciderKind, reason, now }) {
       const a = byId.get(appealId);
       if (!a) return { ok: false, error: 'not_found' };
-      if (!canTransition(a.status, outcome)) return { ok: false, error: 'already_decided' };
-      if (a.route !== deciderKind) return { ok: false, error: 'route_mismatch' };
-      if (deciderKind === 'housemate' && deciderId === a.playerId) return { ok: false, error: 'self_decision' };
+      const error = decisionError(a, { outcome, deciderId, deciderKind });
+      if (error) return { ok: false, error };
       let xpAward: XpAward | null = null;
       if (outcome === 'overturned' && !awardsByAppeal.has(a.appealId) && !awardsByProof.has(a.proofId)) {
         xpAward = { appealId: a.appealId, proofId: a.proofId, playerId: a.playerId, xp: xpFor(a.taskType, a.effort), awardedAt: now };

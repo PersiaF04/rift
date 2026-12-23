@@ -1,10 +1,10 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { t } from '../i18n/index.ts';
-import { grantedTarget, noCameraTarget, parsePermission, primingView, requestCamera, type CameraPermissionResult, type PrimingAction } from '../lens/cameraPermission.ts';
+import { grantedTarget, noCameraTarget, parsePermission, primingView, requestCamera, type CameraPermissionResult, type PrimingAction, type PrimingView } from '../lens/cameraPermission.ts';
 import { opener, type ParamList } from '../navigation/linking.ts';
 import { onboardingStep } from '../navigation/onboarding.ts';
 import { copyFor } from '../navigation/routes.ts';
@@ -12,7 +12,9 @@ import { cameraPermission } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
-import { Button } from '../ui/Button.tsx';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
+import { Button, PrimaryButton } from '../ui/Button.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { useScreen } from './useScreen.ts';
 
@@ -44,27 +46,43 @@ export function CameraPrimingScreen({ navigation, route: nav }: Props) {
   };
   const view = primingView(perm);
   useAnnounce(view.statusBadge ? `${view.statusBadge}. ${view.title}` : undefined);
+  const ready = state.kind === 'ready';
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+    <ActionScroll>
       {step ? <Text variant="caption" muted accessibilityLabel={step.label}>{step.label}</Text> : null}
-      {state.kind !== 'ready' ? (
-        <><StateView state={state} copy={copyFor('CameraPriming')} onAction={retry} />
-          {state.kind === 'offline' ? <Button label={t('cameraPriming.noCamera')} onPress={goNoCamera} /> : null}</>
-      ) : (
-        <View style={styles.body} accessibilityLiveRegion="polite">
-          {view.statusBadge ? <View accessible accessibilityRole="alert" accessibilityLabel={view.statusBadge} style={[styles.badge, { borderColor: color.border }]}><Text variant="caption">{view.statusBadge}</Text></View> : null}
-          <Text variant="display">{view.title}</Text>
-          <Text>{view.body}</Text>
-          <Text variant="caption" muted>{view.detail}</Text>
-          <Button label={view.primary.label} disabled={busy} onPress={() => void run(view.primary.action)} />
-          {view.secondary ? <Button variant="secondary" label={view.secondary.label} disabled={busy} onPress={() => void run(view.secondary!.action)} /> : null}
-        </View>
-      )}
-    </ScrollView>
+      <SystemPanel kicker={t('cameraPriming.kicker')} accent={ready && !view.statusBadge}>
+        {!ready ? <StateView state={state} copy={copyFor('CameraPriming')} onAction={retry} /> : (
+          <View style={styles.body} accessibilityLiveRegion="polite">
+            {view.statusBadge ? (
+              <View accessible accessibilityRole="alert" accessibilityLabel={view.statusBadge} style={[styles.alert, { borderLeftColor: color.danger }]}>
+                <Text variant="label">{view.statusBadge}</Text>
+              </View>
+            ) : null}
+            <Text variant="display">{view.title}</Text>
+            <Text>{view.body}</Text>
+            <Text variant="caption" muted>{view.detail}</Text>
+          </View>
+        )}
+      </SystemPanel>
+      {ready ? <PrimingActions view={view} busy={busy} run={run} /> : null}
+      {state.kind === 'offline' ? <ActionFooter><Button variant="secondary" label={t('cameraPriming.noCamera')} onPress={goNoCamera} /></ActionFooter> : null}
+    </ActionScroll>
+  );
+}
+
+// One primary per screen: the view's main action leads, the way out stays secondary.
+type PrimingActionsProps = { view: PrimingView; busy: boolean; run: (action: PrimingAction) => void };
+function PrimingActions({ view, busy, run }: PrimingActionsProps) {
+  const { primary, secondary } = view;
+  return (
+    <ActionFooter>
+      <PrimaryButton label={primary.label} disabled={busy} onPress={() => void run(primary.action)} />
+      {secondary ? <Button variant="secondary" label={secondary.label} disabled={busy} onPress={() => void run(secondary.action)} /> : null}
+    </ActionFooter>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { gap: space[4], padding: space[4] }, body: { gap: space[4], alignItems: 'flex-start' },
-  badge: { borderWidth: border.thin, paddingHorizontal: space[2], paddingVertical: space[1] },
+  body: { gap: space[3] },
+  alert: { borderLeftWidth: border.thick, paddingHorizontal: space[3], paddingVertical: space[2] },
 });

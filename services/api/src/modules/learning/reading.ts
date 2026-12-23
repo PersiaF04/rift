@@ -37,10 +37,20 @@ export async function addBook(deps: ReadingDeps, input: { playerId: string; titl
   return book;
 }
 
-export async function startChapterRecall(
-  deps: ReadingDeps,
-  input: { playerId: string; bookId: string; chapterNumber: number; chapterTitle?: string; idempotencyKey: string },
-): Promise<StartRecallResult> {
+type StartRecallInput = { playerId: string; bookId: string; chapterNumber: number; chapterTitle?: string; idempotencyKey: string };
+
+/** Queues question writing for a newly started recall; if the queue fails, the pending recall is aborted so a retry can start it again. */
+async function enqueueRecallOrAbort(deps: ReadingDeps, book: Book, input: StartRecallInput, recallId: string): Promise<void> {
+  try {
+    await deps.recallQueue.enqueue({
+      recallId, playerId: input.playerId, bookId: book.id, bookTitle: book.title,
+      chapterNumber: input.chapterNumber, ...(input.chapterTitle ? { chapterTitle: input.chapterTitle } : {}),
+      questionCount: 2, idempotencyKey: input.idempotencyKey,
+    });
+  } catch (err) { await deps.store.abortPendingRecall(input.playerId, recallId); throw err; }
+}
+
+export async function startChapterRecall(deps: ReadingDeps, input: StartRecallInput): Promise<StartRecallResult> {
   if (!input.idempotencyKey.trim()) throw new Error('idempotencyKey is required');
   const book = await deps.store.getBook(input.playerId, input.bookId);
   if (!book) throw new Error('book not found');
@@ -49,15 +59,7 @@ export async function startChapterRecall(
   const res = await deps.store.beginRecall({ ...input, chapterId: gen(), recallId: gen() });
   if (res.status !== 'started' && res.status !== 'deduplicated') return { status: res.status };
   const { recallId } = res;
-  if (res.status === 'started') {
-    try {
-      await deps.recallQueue.enqueue({
-        recallId, playerId: input.playerId, bookId: book.id, bookTitle: book.title,
-        chapterNumber: input.chapterNumber, ...(input.chapterTitle ? { chapterTitle: input.chapterTitle } : {}),
-        questionCount: 2, idempotencyKey: input.idempotencyKey,
-      });
-    } catch (err) { await deps.store.abortPendingRecall(input.playerId, recallId); throw err; }
-  }
+  if (res.status === 'started') await enqueueRecallOrAbort(deps, book, input, recallId);
   return { status: 'enqueued', recallId };
 }
 

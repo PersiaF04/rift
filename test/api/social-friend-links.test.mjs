@@ -41,6 +41,7 @@ test('self-redemption and invalid inputs fail loudly without burning the link', 
   const { linkDeps } = mk();
   const link = await createFriendLink(linkDeps, 'p1');
   await assert.rejects(() => redeemFriendLink(linkDeps, { idempotencyKey: 's1', redeemerId: 'p1', token: link.token }), /cannot friend self/);
+  await assert.rejects(() => redeemFriendLink(linkDeps, { idempotencyKey: 's3', redeemerId: 'p2', token: 'no-such-token' }), /invalid or expired/);
   await assert.rejects(() => redeemFriendLink(linkDeps, { idempotencyKey: ' ', redeemerId: 'p2', token: link.token }), /idempotencyKey/);
   await assert.rejects(() => redeemFriendLink(linkDeps, { idempotencyKey: 's2', redeemerId: 'p2', token: link.token, privacy: 'bad' }), /unknown privacy/);
   assert.equal((await redeemFriendLink(linkDeps, { idempotencyKey: 's3', redeemerId: 'p2', token: link.token })).status, 'accepted');
