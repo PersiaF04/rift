@@ -1,5 +1,6 @@
 import { AppealRequestSchema } from '@rift/contracts';
 import type { SessionSigner } from '../../accounts/session.ts';
+import { bearerPlayer } from '../../http/auth.ts';
 import { HttpError } from '../../http/router.ts';
 import type { Route, RouteCtx } from '../../http/router.ts';
 import { explainAppeal, raiseAppeal } from './appeals.ts';
@@ -21,12 +22,7 @@ const fail = (code: string): never => { throw new HttpError(STATUS[code] ?? 400,
  * so the appeals unique constraint decides duplicates per player.
  */
 export function appealRoutes(deps: AppealRouteDeps): Route[] {
-  const playerOf = (ctx: RouteCtx): string => {
-    const m = /^Bearer (.+)$/.exec(String(ctx.headers.authorization ?? ''));
-    const id = m ? deps.sessions.verify(m[1]) : null;
-    if (!id) throw new HttpError(401, 'unauthorized');
-    return id;
-  };
+  const playerOf = (ctx: RouteCtx): string => bearerPlayer(deps.sessions, ctx.headers);
   return [
     {
       method: 'POST',
