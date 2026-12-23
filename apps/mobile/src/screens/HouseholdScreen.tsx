@@ -13,10 +13,11 @@ import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
-import { radius, space, touchTarget } from '../theme/tokens.ts';
+import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
 import { SwitchRow } from '../ui/SwitchRow.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { houseChatNote } from './houseChatNote.ts';
 import { previewState } from './load.ts';
@@ -64,10 +65,10 @@ function HouseholdBody({ house, onHouse, navigation }: { house: Household | null
   };
   return (
     <ScrollView contentContainerStyle={[styles.root, { backgroundColor: color.ground }]}>
-      {house ? <HouseCard house={house} planLine={planLine} editing={editing} card={card} onEdit={() => setEditing((v) => !v)} onInvite={() => navigation.navigate('Invite')} />
+      {house ? <HouseCard house={house} planLine={planLine} editing={editing} onEdit={() => setEditing((v) => !v)} onNav={(to) => navigation.navigate(to)} />
         : <StateView state={{ kind: 'empty' }} copy={copyFor('Household')} />}
       {showForm && <RotaForm card={card} houseName={houseName} mateText={mateText} onName={setHouseName} onMates={setMateText} preview={house ? undefined : planLine} />}
-      {house && <HouseChatToggle house={house} onHouse={onHouse} />}
+      {house && <SystemPanel kicker={t('household.chatKicker')}><HouseChatToggle house={house} onHouse={onHouse} /></SystemPanel>}
       {status && <Text variant="body" accessibilityLiveRegion="polite">{status}</Text>}
       {showForm ? <Button label={`Save ${draft.length}-person rota`} disabled={busy} onPress={save} />
         : <Button label={t('route.Household.primary')} onPress={() => navigation.navigate('RotaWeek')} />}
@@ -93,17 +94,21 @@ function RotaForm({ card, houseName, mateText, onName, onMates, preview }: { car
     {preview && <Text variant="caption" muted>{preview}</Text>}
   </View>);
 }
-function HouseCard({ house, planLine, editing, card, onEdit, onInvite }: { house: Household; planLine: string; editing: boolean; card: object[]; onEdit: () => void; onInvite: () => void }) {
+function HouseCard({ house, planLine, editing, onEdit, onNav }: { house: Household; planLine: string; editing: boolean; onEdit: () => void; onNav: (to: 'Invite' | 'SpotCheck') => void }) {
+  const { color } = useTheme();
   const conflict = claimConflict(rotaWeek(house.members, house.chores, house.claims), house.me);
-  return (<View style={card}>
-    <Text variant="title" accessibilityRole="header">{house.name}</Text>
+  return (<SystemPanel kicker={t('household.kicker')} title={house.name}>
     <Text variant="body">{house.members.map((m) => (m.id === house.me ? `${m.name} (you)` : m.name)).join(', ')}</Text>
     <Text variant="caption" muted>{planLine}</Text>
-    {conflict && <Text variant="caption">{t('load.conflict', { name: conflict.first.name, day: formatWeekday(conflict.day), chore: conflict.chore })}</Text>}
-    <View style={styles.row}><Button label={editing ? 'Cancel setup' : 'Set up rota'} variant="secondary" onPress={onEdit} /><Button label={t('household.invite')} variant="secondary" onPress={onInvite} /></View>
-  </View>);
+    {conflict && <View accessibilityRole="alert" style={[styles.alert, { borderLeftColor: color.action }]}><Text variant="caption">{t('load.conflict', { name: conflict.first.name, day: formatWeekday(conflict.day), chore: conflict.chore })}</Text></View>}
+    <View style={styles.row}>
+      <Button label={editing ? 'Cancel setup' : 'Set up rota'} variant="secondary" onPress={onEdit} />
+      <Button label={t('household.invite')} variant="secondary" onPress={() => onNav('Invite')} />
+      <Button label={t('household.spotCheck')} variant="secondary" onPress={() => onNav('SpotCheck')} />
+    </View>
+  </SystemPanel>);
 }
 const styles = StyleSheet.create({
   root: { flexGrow: 1, padding: space[6], gap: space[4] }, card: { padding: space[4], borderRadius: radius.sm, borderWidth: 1, gap: space[2] },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }, input: { minHeight: touchTarget, paddingHorizontal: space[4], borderWidth: 1, borderRadius: radius.sm },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }, alert: { borderLeftWidth: border.thick, paddingLeft: space[3], paddingVertical: space[1] }, input: { minHeight: touchTarget, paddingHorizontal: space[4], borderWidth: 1, borderRadius: radius.sm },
 });
