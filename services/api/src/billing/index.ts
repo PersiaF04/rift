@@ -18,3 +18,5 @@ export type { BillingProviderPort, ReceiptRequest, VerifiedPurchase } from './pr
 export { restorePurchases } from './restore.ts';
 export type { RestoreDeps, RestoreResult } from './restore.ts';
 export { stripeSubscriptionToEvent } from './stripe-events.ts';
+export { verifyPlayRtdnPush } from './play-rtdn.ts';
+export type { GoogleJwk, PlayRtdnFailure, PlayRtdnOptions, PlayRtdnResult } from './play-rtdn.ts';
