@@ -6,8 +6,9 @@ import { initTelemetry } from './telemetry/telemetry.ts';
 import { bindSignals, createPubSub, dbUrlOf, probeTcp, type Env } from '../../runtime.ts';
 import { createNotifierModule } from '../../notifier/src/main.ts';
 import { createRealtimeModule } from '../../realtime/src/main.ts';
+import { createWorkersModule } from '../../workers/src/module.ts';
 
-export function isModuleEnabled(env: Env, key: 'RUN_NOTIFIER' | 'RUN_REALTIME'): boolean {
+export function isModuleEnabled(env: Env, key: 'RUN_NOTIFIER' | 'RUN_REALTIME' | 'RUN_WORKERS'): boolean {
   const raw = env[key]?.trim().toLowerCase();
   if (raw === '1' || raw === 'true') return true;
   if (raw === '0' || raw === 'false') return false;
@@ -27,6 +28,17 @@ function startModules(env: Env) {
   return { bus, notifier, realtime, checks };
 }
 
+/** Postgres for /v1 (needs SESSION_SECRET) and the proof workers (RUN_WORKERS); the workers report into /readyz. */
+function startDataModules(env: Env, checks: Record<string, ModuleCheck>) {
+  const url = dbUrlOf(env);
+  const runWorkers = isModuleEnabled(env, 'RUN_WORKERS');
+  const pg = url && (env.SESSION_SECRET?.trim() || runWorkers) ? createPgDb(url) : undefined;
+  const workers = runWorkers && pg ? createWorkersModule(pg, env) : undefined;
+  if (workers) checks.workers = () => workers.checkReady();
+  else checks.workers = runWorkers ? () => Promise.reject(new Error('DATABASE_URL missing')) : 'disabled';
+  return { pg, workers };
+}
+
 export function startApi(env: Env = process.env) {
   const db: Db = {
     query: async <R extends Row = Row>() => { await probeTcp(dbUrlOf(env)); return { rows: [{ '?column?': 1 }] as unknown as R[] }; },
@@ -34,8 +46,7 @@ export function startApi(env: Env = process.env) {
   };
   const { bus, notifier, realtime, checks } = startModules(env);
   const telemetry = initTelemetry({ env });
-  const url = dbUrlOf(env);
-  const pg = url && env.SESSION_SECRET?.trim() ? createPgDb(url) : undefined;
+  const { pg, workers } = startDataModules(env, checks);
   const v1 = pg && createV1(pg, env);
   const server = createServer({ db, clock: () => new Date(), telemetry, modules: checks, ...(v1 ? { v1 } : {}) });
   realtime?.attach(server);
@@ -44,10 +55,11 @@ export function startApi(env: Env = process.env) {
     await realtime?.stop();
     await new Promise<void>((r) => server.close(() => r()));
     await notifier?.stop();
+    await workers?.stop();
     await bus?.close();
     await pg?.close();
     await telemetry.shutdown();
   };
-  return { server, bus, notifier, realtime, stop };
+  return { server, bus, notifier, realtime, workers, stop };
 }
 bindSignals(import.meta.url, startApi);
