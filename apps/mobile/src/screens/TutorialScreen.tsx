@@ -106,13 +106,14 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
   }, [state.kind]);
 
   const step = tutorial[index], next = nextTutorialStep(index);
+  // Each server step keeps its idempotency key until it succeeds, so a retry never double-sends.
+  const accept = () => acceptTutorial(provider, lens, keys.current.accept ??= newKey(), before.current);
+  const seal = () => sealTutorial(provider, lens, before.current, keys.current.seal ??= newKey());
   const advance = async () => {
     if (next === undefined) return opener(navigation).replace(tutorialComplete.name, tutorialComplete.params);
     if (index !== 0 && index !== 2) { setNote(undefined); return setIndex(next); }
     setBusy(true);
-    const res = index === 0
-      ? await acceptTutorial(provider, lens, keys.current.accept ??= newKey(), before.current)
-      : await sealTutorial(provider, lens, before.current, keys.current.seal ??= newKey());
+    const res = await (index === 0 ? accept() : seal());
     setBusy(false);
     setNote(res.note);
     if (!res.ok) return;
