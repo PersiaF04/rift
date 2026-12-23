@@ -59,3 +59,18 @@ test('assert verifies ES256 and RS256 signatures and rejects each bad check', as
   assert.equal((await verifier.verifyPasskeyAssert(mk(other.privateKey), c, pem(ec.publicKey))).code, 'invalid_credential');
   assert.equal((await verifier.verifyPasskeyAssert(mk(ec.privateKey), c, 'garbage')).code, 'invalid_credential');
 });
+
+test('assert rejects a payload changed after signing (sign count or client data), as invalid_credential', async () => {
+  const c = ch('assert', 'c3');
+  const cd = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: 'c3', origin: 'https://rift.app' }));
+  const ad = authData('rift.app', 7);
+  const sig = sign('sha256', Buffer.concat([ad, createHash('sha256').update(cd).digest()]), ec.privateKey).toString('base64url');
+  const frame = { challenge: 'c3', credentialId: 'cred-1', clientDataJSON: cd.toString('base64url'), authenticatorData: ad.toString('base64url'), signature: sig };
+  assert.equal((await verifier.verifyPasskeyAssert(frame, c, pem(ec.publicKey))).ok, true);
+  const bumped = Buffer.from(ad);
+  bumped.writeUInt32BE(8, 33);
+  const extraCd = Buffer.from(JSON.stringify({ type: 'webauthn.get', challenge: 'c3', origin: 'https://rift.app', crossOrigin: false }));
+  for (const tampered of [{ authenticatorData: bumped.toString('base64url') }, { clientDataJSON: extraCd.toString('base64url') }]) {
+    assert.equal((await verifier.verifyPasskeyAssert({ ...frame, ...tampered }, c, pem(ec.publicKey))).code, 'invalid_credential', Object.keys(tampered)[0]);
+  }
+});
