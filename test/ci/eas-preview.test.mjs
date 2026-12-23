@@ -22,7 +22,29 @@ function fakeGithub(comments = []) {
 test('committed eas.json passes EAS preview profile validation and rejects invalid settings', () => {
   assert.deepEqual(validateEasPreviewConfig({ easConfig: JSON.parse(readFileSync('apps/mobile/eas.json', 'utf8')) }), { ok: true, errors: [] });
   const bad = { build: { preview: { distribution: 'store', channel: 'beta', android: { buildType: 'app-bundle' }, ios: { simulator: false } } } };
-  assert.equal(validateEasPreviewConfig({ easConfig: bad }).errors.length, 4);
+  assert.equal(validateEasPreviewConfig({ easConfig: bad }).errors.length, 5);
+});
+
+test('preview profile must carry an https API URL matching the web preview fallback', () => {
+  const eas = JSON.parse(readFileSync('apps/mobile/eas.json', 'utf8'));
+  for (const url of [undefined, 'http://api.example.com']) {
+    const cfg = structuredClone(eas);
+    cfg.build.preview.env = url ? { EXPO_PUBLIC_API_URL: url } : {};
+    const { errors } = validateEasPreviewConfig({ easConfig: cfg });
+    assert.equal(errors.length, 1);
+    assert.match(errors[0], /EXPO_PUBLIC_API_URL/);
+  }
+  const cf = readFileSync('.github/workflows/cloudflare-pages.yml', 'utf8');
+  assert.ok(cf.includes(`|| '${eas.build.preview.env.EXPO_PUBLIC_API_URL}'`));
+});
+
+test('EAS comment shows the API base only when given', async () => {
+  const base = { buildUrl: 'https://expo.dev/a.apk', detailsUrl: '', runUrl: 'https://github.com/r/1', sha: '12345678' };
+  assert.doesNotMatch(easPreviewBody(base), /API base/);
+  assert.match(easPreviewBody({ ...base, apiUrl: 'https://api.example.com/' }), /API base: https:\/\/api\.example\.com$/m);
+  const gh = fakeGithub();
+  await upsertEasPreviewComment({ github: gh, context, buildUrl: base.buildUrl, apiUrl: 'https://api.example.com' });
+  assert.match(gh.calls[0][1].body, /API base: https:\/\/api\.example\.com/);
 });
 
 test('checkEasPreviewEnv requires EXPO_TOKEN and EAS_PROJECT_ID', () => {
@@ -58,4 +80,6 @@ test('preview workflow runs EAS preview preflight, builds preview profile, and p
   assert.match(yml, /node scripts\/ci\/eas-preview-comment\.mjs/);
   assert.match(yml, /eas build --platform android --profile preview --non-interactive --json/);
   assert.match(yml, /upsertEasPreviewComment/);
+  assert.match(yml, /detailsUrl: process\.env\.EAS_DETAILS_URL, apiUrl/);
+  assert.match(yml, /EAS_PROJECT_ID: \$\{\{ secrets\.EAS_PROJECT_ID \}\}\n\s+run: \|\n\s+\(cd apps\/mobile && eas build/);
 });

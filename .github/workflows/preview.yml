@@ -1,6 +1,7 @@
-# Mobile preview checks (issue #94). Web previews now deploy via
-# .github/workflows/cloudflare-pages.yml; this workflow retains the Maestro
-# E2E flow validation (and optional Android emulator run once EAS APKs land).
+# Mobile preview checks (issue #94). Builds an installable Android preview APK via
+# EAS (needs EXPO_TOKEN and EAS_PROJECT_ID secrets; skips cleanly without them) and
+# keeps the Maestro E2E flow validation. Web previews deploy via cloudflare-pages.yml,
+# API previews via api-preview.yml.
 # Not a required check: continue-on-error keeps preview checks non-blocking.
 name: Preview
 on:
@@ -55,7 +56,9 @@ jobs:
         with:
           script: |
             const { upsertEasPreviewComment } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/eas-preview-comment.mjs`);
-            await upsertEasPreviewComment({ github, context, buildUrl: process.env.EAS_BUILD_URL, detailsUrl: process.env.EAS_DETAILS_URL });
+            const eas = JSON.parse(require('fs').readFileSync(`${process.env.GITHUB_WORKSPACE}/apps/mobile/eas.json`, 'utf8'));
+            const apiUrl = eas.build?.preview?.env?.EXPO_PUBLIC_API_URL;
+            await upsertEasPreviewComment({ github, context, buildUrl: process.env.EAS_BUILD_URL, detailsUrl: process.env.EAS_DETAILS_URL, apiUrl });
   maestro-e2e:
     if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
@@ -71,7 +74,7 @@ jobs:
         run: node --test test/mobile/maestro-flows.test.mjs
       - name: Note missing native preview build
         if: vars.MAESTRO_PREVIEW_APK_URL == ''
-        run: 'echo "Skipping emulator run: cloudflare-pages.yml builds web only until EAS native preview builds (#94) land."'
+        run: 'echo "Skipping emulator run: set the MAESTRO_PREVIEW_APK_URL variable to an EAS preview APK to run flows on an emulator."'
       - name: Install Maestro (pinned)
         if: vars.MAESTRO_PREVIEW_APK_URL != ''
         run: |

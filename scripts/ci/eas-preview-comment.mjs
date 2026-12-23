@@ -21,6 +21,7 @@ export function validateEasPreviewConfig({ easConfig }) {
     [get(easConfig, ['build', 'preview', 'channel']) === 'preview', 'build.preview.channel must be "preview"'],
     [get(easConfig, ['build', 'preview', 'android', 'buildType']) === 'apk', 'build.preview.android.buildType must be "apk"'],
     [get(easConfig, ['build', 'preview', 'ios', 'simulator']) === true, 'build.preview.ios.simulator must be true'],
+    [/^https:\/\/[^/\s]+/.test(get(easConfig, ['build', 'preview', 'env', 'EXPO_PUBLIC_API_URL']) ?? ''), 'build.preview.env.EXPO_PUBLIC_API_URL must be an https URL (the app throws at startup without it)'],
   ];
   const errors = checks.filter(([ok]) => !ok).map(([, msg]) => `eas.json: ${msg}`);
   return { ok: errors.length === 0, errors };
@@ -40,20 +41,22 @@ export function extractEasBuildUrls(jsonText) {
   return { buildUrl: buildUrl || detailsUrl, detailsUrl };
 }
 
-export function easPreviewBody({ buildUrl, detailsUrl, platform = 'android', runUrl, sha }) {
+export function easPreviewBody({ buildUrl, detailsUrl, platform = 'android', runUrl, sha, apiUrl }) {
   const primary = normalizeHttpsUrl(buildUrl);
   const details = normalizeHttpsUrl(detailsUrl);
+  const api = normalizeHttpsUrl(apiUrl);
   const lines = [EAS_MARKER, `**EAS native preview** (\`${platform}\`, profile \`preview\`, commit ${sha.slice(0, 7)})`, '', `Installable build: ${primary}`];
   if (details && details !== primary) lines.push(`EAS build details: ${details}`);
+  if (api) lines.push(`API base: ${api}`);
   lines.push('', `Built by [this workflow run](${runUrl}).`);
   return lines.join('\n');
 }
 
-export async function upsertEasPreviewComment({ github, context, buildUrl, detailsUrl, platform = 'android' }) {
+export async function upsertEasPreviewComment({ github, context, buildUrl, detailsUrl, platform = 'android', apiUrl }) {
   const { owner, repo } = context.repo;
   const { number, head } = context.payload.pull_request;
   const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
-  const body = easPreviewBody({ buildUrl, detailsUrl, platform, runUrl, sha: head.sha });
+  const body = easPreviewBody({ buildUrl, detailsUrl, platform, runUrl, sha: head.sha, apiUrl });
   const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number: number, per_page: 100 });
   const existing = comments.find((c) => c.user?.login === AUTHOR && c.body?.includes(EAS_MARKER));
   if (existing) await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
