@@ -221,6 +221,7 @@ export const en = {
   'cameraPriming.noCamera': 'Play without the camera', 'proof.noCameraTitle': 'Confirm without the camera',
   'invite.heading': 'Join a house', 'invite.expired': 'This invite has expired.', 'invite.createNew': 'Create new invite',
   'invite.enterHint': 'Enter an invite code or link from a housemate to join.', 'invite.inputLabel': 'Invite code or link', 'invite.join': 'Join house',
+  'linked.kicker': 'KEEPER // LINKS', 'linked.intro': 'Linked services verify quests for you. Disconnect any time.',
   'invite.shareKicker': 'HOUSEHOLD // INVITE', 'invite.shareTitle': 'Show this to a housemate', 'invite.joinKicker': 'KEEPER // JOIN', 'invite.codeLabel': 'Invite code',
   'paywall.stayFree': 'Stay on Free',
   'route.ReportProblem.title': 'Report a problem', 'route.ReportProblem.primary': 'Send report', 'route.ReportProblem.emptyTitle': 'Describe what went wrong', 'route.ReportProblem.emptyBody': 'Screenshots are redacted on this phone before anything leaves it.', 'route.ReportProblem.loading': 'Sending report', 'route.ReportProblem.errorTitle': "Your report didn't send", 'route.ReportProblem.offlineBody': "Your report didn't send. Try again when you are back online.",

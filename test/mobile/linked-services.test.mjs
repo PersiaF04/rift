@@ -70,3 +70,15 @@ test("replay port connects, disconnects idempotently, and reaches every designed
   assert.equal(previewLinkedState("auth_failed").data[0].status, "auth_failed");
   assert.equal(previewLinkedState("revoked").data[0].status, "revoked");
 });
+
+test("LinkedServicesScreen lists services in one SystemPanel with alert badges in the danger colour", async () => {
+  const { readFileSync } = await import("node:fs");
+  const screen = readFileSync("apps/mobile/src/screens/LinkedServicesScreen.tsx", "utf8");
+  const en = readFileSync("apps/mobile/src/i18n/en.ts", "utf8");
+  assert.match(screen, /<SystemPanel kicker=\{t\('linked\.kicker'\)\}>/);
+  assert.match(en, /'linked\.kicker':\s*'KEEPER \/\/ LINKS'/);
+  assert.match(screen, /<ServiceRow key=\{s\.id\} service=\{s\} primary=\{s\.id === primaryId\}/);
+  assert.match(screen, /const tone = v\.alert \? color\.danger : color\.textMuted;/);
+  assert.doesNotMatch(screen, /<Text variant="title">/, "the nav header already names the screen");
+  assert.doesNotMatch(screen, /S28 \/\//, "no internal screen codes in the UI");
+});
