@@ -15,9 +15,13 @@ writeFileSync(join(dir, 'ext.cnf'), [
   '[ca]', 'basicConstraints=critical,CA:TRUE', '1.2.840.113635.100.6.2.1=ASN1:NULL',
   '[leaf]', 'basicConstraints=critical,CA:FALSE', '1.2.840.113635.100.6.11.1=ASN1:NULL',
   '[plainleaf]', 'basicConstraints=critical,CA:FALSE',
+  '[plainca]', 'basicConstraints=critical,CA:TRUE',
+  '[noncainter]', 'basicConstraints=critical,CA:FALSE', '1.2.840.113635.100.6.2.1=ASN1:NULL',
+  '[caleaf]', 'basicConstraints=critical,CA:TRUE', '1.2.840.113635.100.6.11.1=ASN1:NULL',
 ].join('\n'));
+// Roots are P-384 like Apple Root CA - G3; intermediates and leaves are P-256 (ES256).
 function makeCa(name) {
-  ssl('ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', `${name}.key`);
+  ssl('ecparam', '-name', 'secp384r1', '-genkey', '-noout', '-out', `${name}.key`);
   ssl('req', '-x509', '-new', '-key', `${name}.key`, '-subj', `/CN=${name}`, '-days', '3650', '-out', `${name}.pem`);
 }
 function issue(name, ca, section) {
@@ -29,6 +33,9 @@ function issue(name, ca, section) {
 makeCa('root'); makeCa('rogue');
 issue('inter', 'root', 'ca'); issue('leaf', 'inter', 'leaf'); issue('plain', 'inter', 'plainleaf');
 issue('rogueinter', 'rogue', 'ca'); issue('rogueleaf', 'rogueinter', 'leaf');
+issue('selfleaf', 'rogue', 'leaf'); issue('plaininter', 'root', 'plainca'); issue('caleafc', 'inter', 'caleaf');
+issue('underplain', 'plaininter', 'leaf'); issue('noncainterc', 'root', 'noncainter');
+issue('undernonca', 'noncainterc', 'leaf');
 
 const pem = (n) => readFileSync(join(dir, `${n}.pem`), 'utf8');
 const der = (n) => pem(n).replace(/-----[^-]+-----|\s/g, '');
@@ -54,9 +61,20 @@ test('a forged chain to an unpinned root is rejected even when self-consistent',
   assert.equal(verifyAppleJws(swappedRoot, { roots: ROOTS, nowMs: NOW }).reason, 'untrusted_chain');
 });
 
-test('a leaf without the App Store signing OID is rejected', () => {
-  const r = verifyAppleJws(jws(PAYLOAD, { chain: ['plain', 'inter', 'root'], key: 'plain' }), { roots: ROOTS, nowMs: NOW });
-  assert.deepEqual(r, { ok: false, reason: 'untrusted_chain' });
+test('each chain link is checked: a leaf not issued by the intermediate, or an intermediate not issued by the root', () => {
+  // Reuses the real intermediate and root with an attacker-held leaf; only the leaf->intermediate check stops it.
+  const leafNotIssued = jws(PAYLOAD, { chain: ['selfleaf', 'inter', 'root'], key: 'selfleaf' });
+  assert.deepEqual(verifyAppleJws(leafNotIssued, { roots: ROOTS, nowMs: NOW }), { ok: false, reason: 'untrusted_chain' });
+  const interNotIssued = jws(PAYLOAD, { chain: ['leaf', 'rogueinter', 'root'] });
+  assert.deepEqual(verifyAppleJws(interNotIssued, { roots: ROOTS, nowMs: NOW }), { ok: false, reason: 'untrusted_chain' });
+});
+
+test('Apple OIDs and CA flags are required: plain leaf, intermediate without the WWDR OID or CA flag, CA leaf', () => {
+  const cases = [['plain', 'inter'], ['underplain', 'plaininter'], ['undernonca', 'noncainterc'], ['caleafc', 'inter']];
+  for (const [leaf, inter] of cases) {
+    const r = verifyAppleJws(jws(PAYLOAD, { chain: [leaf, inter, 'root'], key: leaf }), { roots: ROOTS, nowMs: NOW });
+    assert.deepEqual(r, { ok: false, reason: 'untrusted_chain' }, leaf);
+  }
 });
 
 test('an expired or not-yet-valid certificate is rejected', () => {

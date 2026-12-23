@@ -4,6 +4,9 @@ import { X509Certificate, verify } from 'node:crypto';
  * Verifies an App Store Server Notification (or signed transaction) JWS before anything parses its claims:
  * ES256 over header.payload with the leaf key, and an x5c chain leaf -> Apple intermediate -> a pinned root.
  * The root in the header is never trusted on its own; it must equal one of `roots` byte for byte.
+ * Certificates are checked at `nowMs` (the current time, not the claimed signedDate), so a replayed
+ * notification signed by a since-expired leaf fails. Revocation and pathLen are not checked here, and
+ * replay dedupe on notificationUUID / signedDate belongs to the caller.
  */
 export type AppleJwsFailure = 'malformed' | 'untrusted_chain' | 'expired_certificate' | 'bad_signature';
 export type AppleJwsResult = { ok: true; payload: Record<string, unknown> } | { ok: false; reason: AppleJwsFailure };
