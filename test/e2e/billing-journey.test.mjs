@@ -5,7 +5,7 @@ import { STORES, EVENT_KINDS, createMemoryBillingSystem, runBillingJourney } fro
 
 const fixtureUrl = new URL('../../fixtures/billing/sandbox-runs.json', import.meta.url);
 
-test('recorded sandbox runs cover every store and billing lifecycle event', async () => {
+test('synthetic sandbox journeys cover every store and billing lifecycle event', async () => {
   const data = JSON.parse(await readFile(fixtureUrl, 'utf8'));
   const stores = new Set(data.journeys.map((j) => j.store));
   const kinds = new Set(data.journeys.flatMap((j) => j.steps.flatMap((s) => (s.event ? [s.event.kind] : []))));
