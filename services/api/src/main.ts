@@ -1,4 +1,6 @@
 import type { Db, Row } from './db/ports.ts';
+import { createPgDb } from './db/pg.ts';
+import { createV1 } from './v1.ts';
 import { createServer, type ModuleCheck } from './server.ts';
 import { initTelemetry } from './telemetry/telemetry.ts';
 import { bindSignals, createPubSub, dbUrlOf, probeTcp, type Env } from '../../runtime.ts';
@@ -32,7 +34,10 @@ export function startApi(env: Env = process.env) {
   };
   const { bus, notifier, realtime, checks } = startModules(env);
   const telemetry = initTelemetry({ env });
-  const server = createServer({ db, clock: () => new Date(), telemetry, modules: checks });
+  const url = dbUrlOf(env);
+  const pg = url && env.SESSION_SECRET?.trim() ? createPgDb(url) : undefined;
+  const v1 = pg && createV1(pg, env);
+  const server = createServer({ db, clock: () => new Date(), telemetry, modules: checks, ...(v1 ? { v1 } : {}) });
   realtime?.attach(server);
   server.listen(Number(env.PORT ?? 3000), env.HOST ?? '0.0.0.0');
   const stop = async () => {
@@ -40,6 +45,7 @@ export function startApi(env: Env = process.env) {
     await new Promise<void>((r) => server.close(() => r()));
     await notifier?.stop();
     await bus?.close();
+    await pg?.close();
     await telemetry.shutdown();
   };
   return { server, bus, notifier, realtime, stop };
