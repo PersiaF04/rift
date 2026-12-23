@@ -1,6 +1,7 @@
 import { xpFor } from '@rift/rules';
 import type { Effort, TaskType } from '@rift/rules';
 import type { Db, Isolation, Row } from '../../db/ports.ts';
+import { grantOnce } from '../progression/index.ts';
 import { canTransition } from './appeals.ts';
 import type { AppealRecord, AppealRoute, AppealStatus, AppealStore, XpAward } from './appeals.ts';
 
@@ -68,7 +69,8 @@ export function createPgAppealStore(db: Db): AppealStore {
         if (a.route !== deciderKind) return { ok: false, error: 'route_mismatch' };
         if (deciderKind === 'housemate' && deciderId === a.playerId) return { ok: false, error: 'self_decision' };
         let xpAward: XpAward | null = null;
-        if (outcome === 'overturned') {
+        // The proof's single XP grant is shared with the verdict path: an overturn pays only if nothing has paid yet.
+        if (outcome === 'overturned' && await grantOnce(tx, { proofId: a.proofId, playerId: a.playerId, xp: xpFor(a.taskType, a.effort), source: 'appeal', now })) {
           const award = await tx.query(
             `INSERT INTO appeal_xp_awards (appeal_id, proof_id, player_id, xp, awarded_at) VALUES ($1, $2, $3, $4, to_timestamp($5::float8 / 1000))
              ON CONFLICT DO NOTHING RETURNING appeal_id, proof_id, player_id, xp, round(extract(epoch from awarded_at) * 1000)::float8 AS awarded_ms`,

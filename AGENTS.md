@@ -9,6 +9,7 @@ RIFT is a **product** (`.harness/project.json`), built to serve millions of play
 - **Tests with every change.** Game rules are tested as pure functions without a server, browser or phone (Clean Architecture 28). Keep only a few end-to-end tests that check wiring.
 - **Honest validation.** Never weaken a test to make it pass. Report what you measured, not what you hope.
 - **Small PRs.** About 50–150 changed lines, never over 200 (tests count, generated files don't). Bigger work is a stacked series, each PR green alone.
+- **Every PR links its issue.** The required `linked-issue` check wants `Closes #N` (or Fixes/Resolves) for an open issue, or `Part of #N` for a slice of a stack; the last PR of a stack says `Closes #N`. Merged PRs close their issues on any base.
 - **Conventional Commits** (`feat:`, `fix:`, `docs:`, `test:`, `chore:`, `refactor:`).
 - **No secrets in git.** Keys live in the host's environment or secret store; `.env.example` lists names only.
 

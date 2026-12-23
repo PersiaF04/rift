@@ -206,6 +206,10 @@
         },
         {
           "type": "arrow",
+          "id": "arrow-rift-chat-providers"
+        },
+        {
+          "type": "arrow",
           "id": "arrow-rift-voice-ai"
         }
       ],
@@ -618,6 +622,80 @@
       "text": "Sign-in and device integrity",
       "originalText": "Sign-in and device integrity",
       "containerId": "box-identity"
+    },
+    {
+      "id": "box-chat-providers",
+      "type": "rectangle",
+      "x": 1060,
+      "y": 2427.5,
+      "width": 220,
+      "height": 90,
+      "angle": 0,
+      "strokeColor": "#e8590c",
+      "backgroundColor": "#ffd8a8",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": {
+        "type": 3
+      },
+      "seed": 992269916,
+      "version": 1,
+      "versionNonce": 992269917,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "label-chat-providers"
+        },
+        {
+          "type": "arrow",
+          "id": "arrow-rift-chat-providers"
+        }
+      ],
+      "updated": 1,
+      "link": null,
+      "locked": false
+    },
+    {
+      "id": "label-chat-providers",
+      "type": "text",
+      "x": 1065,
+      "y": 2460,
+      "width": 210,
+      "height": 25,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "hachure",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 130286001,
+      "version": 1,
+      "versionNonce": 130286002,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "fontSize": 20,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "lineHeight": 1.25,
+      "autoResize": true,
+      "fontFamily": 5,
+      "text": "House group chats",
+      "originalText": "House group chats",
+      "containerId": "box-chat-providers"
     },
     {
       "id": "arrow-player-rift",
@@ -1170,6 +1248,98 @@
       "text": "HTTPS",
       "originalText": "HTTPS",
       "containerId": "arrow-rift-vision-ai"
+    },
+    {
+      "id": "arrow-rift-chat-providers",
+      "type": "arrow",
+      "x": 549.2,
+      "y": 1017.5,
+      "width": 601.6,
+      "height": 1410,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "hachure",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 171519276,
+      "version": 1,
+      "versionNonce": 171519277,
+      "isDeleted": false,
+      "boundElements": [
+        {
+          "type": "text",
+          "id": "label-arrow-rift-chat-providers"
+        }
+      ],
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "lastCommittedPoint": null,
+      "elbowed": false,
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          601.6,
+          1410
+        ]
+      ],
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "startBinding": {
+        "elementId": "box-rift",
+        "focus": 0,
+        "gap": 1
+      },
+      "endBinding": {
+        "elementId": "box-chat-providers",
+        "focus": 0,
+        "gap": 1
+      }
+    },
+    {
+      "id": "label-arrow-rift-chat-providers",
+      "type": "text",
+      "x": 828,
+      "y": 1712.5,
+      "width": 44,
+      "height": 20,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "hachure",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 260705219,
+      "version": 1,
+      "versionNonce": 260705220,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1,
+      "link": null,
+      "locked": false,
+      "fontSize": 16,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "lineHeight": 1.25,
+      "autoResize": true,
+      "fontFamily": 5,
+      "text": "HTTPS",
+      "originalText": "HTTPS",
+      "containerId": "arrow-rift-chat-providers"
     },
     {
       "id": "arrow-rift-voice-ai",

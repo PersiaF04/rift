@@ -1,143 +1,66 @@
-# Web preview (issue #94). What runs here, honestly: an Expo *web* export of
-# apps/mobile, published to GitHub Pages on the gh-pages branch — at the root on
-# pushes to main, and under /pr-<number>/ for PRs (opened / ready_for_review, at
-# most once per 10 min per PR to avoid cancelling Pages builds) — plus the same
-# build as a run artifact. It is not a native build.
-#
-# Secrets: none. It uses only the built-in GITHUB_TOKEN. EAS builds for iOS/Android
-# (a follow-up on #94) will need an `EXPO_TOKEN` repository secret; never commit it.
-# One-time setup: Settings → Pages → Deploy from a branch → gh-pages / (root).
-#
-# Not a required check: the ruleset requires only `test` (ci.yml), and these jobs are
-# continue-on-error, so a preview failure never blocks a merge.
+# Mobile preview checks (issue #94). Builds an installable Android preview APK via
+# EAS (needs EXPO_TOKEN and EAS_PROJECT_ID secrets; skips cleanly without them) and
+# keeps the Maestro E2E flow validation. Web previews deploy via cloudflare-pages.yml,
+# API previews via api-preview.yml.
+# Not a required check: continue-on-error keeps preview checks non-blocking.
 name: Preview
 on:
-  push:
-    branches: [main]
   pull_request:
-    types: [opened, ready_for_review, reopened, closed]
+    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
+  pull-requests: write
+concurrency:
+  group: preview-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
-  main-preview:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    continue-on-error: true
-    concurrency:
-      group: preview-main
-      cancel-in-progress: false
-    permissions:
-      contents: write
-      pages: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: npm install --no-audit --no-fund
-      - name: Expo web export
-        working-directory: apps/mobile
-        run: npx expo export --platform web --output-dir dist
-        env:
-          CI: 1
-          EXPO_BASE_URL: /${{ github.event.repository.name }}
-      - uses: actions/upload-artifact@v4
-        with:
-          name: web-preview-main
-          path: apps/mobile/dist
-          retention-days: 14
-      - name: Publish main to gh-pages root
-        id: publish
-        continue-on-error: true
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: apps/mobile/dist
-          keep_files: true
-          commit_message: "chore: web preview for main (${{ github.sha }})"
-      - name: Retry publish main to gh-pages root
-        if: steps.publish.outcome == 'failure'
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: apps/mobile/dist
-          keep_files: true
-          commit_message: "chore: web preview for main (${{ github.sha }})"
-      - name: Request GitHub Pages rebuild
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-            try { await github.rest.repos.requestPagesBuild({ owner, repo }); }
-            catch (e) { if (e.status !== 404) throw e; }
-  web-preview:
-    # Fork PRs get a read-only token, so they cannot push to gh-pages or comment.
+  eas-preview:
     if: >-
-      github.event_name == 'pull_request' &&
-      (github.event.action == 'opened' || github.event.action == 'ready_for_review' || github.event.action == 'reopened') &&
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     continue-on-error: true
-    concurrency:
-      group: preview-pr-${{ github.event.pull_request.number }}
-      cancel-in-progress: true
-    permissions:
-      contents: write
-      pages: read
-      pull-requests: write
     steps:
       - uses: actions/checkout@v4
-      - name: Check 10-minute per-PR publish throttle
-        id: throttle
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { shouldPublishPreview } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/preview-throttle.mjs`);
-            const { owner, repo } = context.repo;
-            const result = await shouldPublishPreview({ github, owner, repo, number: context.payload.pull_request.number });
-            core.info(JSON.stringify(result));
-            core.setOutput('allow', String(result.allow));
       - uses: actions/setup-node@v4
-        if: steps.throttle.outputs.allow == 'true'
         with:
           node-version: 22
-      - if: steps.throttle.outputs.allow == 'true'
-        run: npm install --no-audit --no-fund
-      - name: Expo web export
-        if: steps.throttle.outputs.allow == 'true'
-        working-directory: apps/mobile
-        run: npx expo export --platform web --output-dir dist
+      - id: preflight
+        name: Validate EAS preview config and check secrets
         env:
-          CI: 1
-          EXPO_BASE_URL: /${{ github.event.repository.name }}/pr-${{ github.event.pull_request.number }}
-      - uses: actions/upload-artifact@v4
-        if: steps.throttle.outputs.allow == 'true'
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_PROJECT_ID: ${{ secrets.EAS_PROJECT_ID }}
+        run: node scripts/ci/eas-preview-comment.mjs
+      - if: steps.preflight.outputs.ready == 'true'
+        run: npm install --no-audit --no-fund
+      - if: steps.preflight.outputs.ready == 'true'
+        uses: expo/expo-github-action@v8
         with:
-          name: web-preview
-          path: apps/mobile/dist
-          retention-days: 14
-      - name: Publish to gh-pages /pr-${{ github.event.pull_request.number }}
-        if: steps.throttle.outputs.allow == 'true'
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: apps/mobile/dist
-          destination_dir: pr-${{ github.event.pull_request.number }}
-          keep_files: true
-          commit_message: "chore: web preview for PR #${{ github.event.pull_request.number }}"
-      - name: Post the preview link on the PR
-        if: steps.throttle.outputs.allow == 'true'
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - id: eas-build
+        if: steps.preflight.outputs.ready == 'true'
+        name: Build Android preview APK via EAS
+        env:
+          EAS_PROJECT_ID: ${{ secrets.EAS_PROJECT_ID }}
+        run: |
+          (cd apps/mobile && eas build --platform android --profile preview --non-interactive --json > /tmp/eas-build.json)
+          node scripts/ci/eas-preview-comment.mjs --extract /tmp/eas-build.json
+      - if: steps.preflight.outputs.ready == 'true'
+        name: Post EAS preview link on PR
         uses: actions/github-script@v7
+        env:
+          EAS_BUILD_URL: ${{ steps.eas-build.outputs.build_url }}
+          EAS_DETAILS_URL: ${{ steps.eas-build.outputs.details_url }}
         with:
           script: |
-            const { upsertPreviewComment } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/preview-comment.mjs`);
-            await upsertPreviewComment({ github, context });
+            const { upsertEasPreviewComment } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/eas-preview-comment.mjs`);
+            const eas = JSON.parse(require('fs').readFileSync(`${process.env.GITHUB_WORKSPACE}/apps/mobile/eas.json`, 'utf8'));
+            const apiUrl = eas.build?.preview?.env?.EXPO_PUBLIC_API_URL;
+            await upsertEasPreviewComment({ github, context, buildUrl: process.env.EAS_BUILD_URL, detailsUrl: process.env.EAS_DETAILS_URL, apiUrl });
   maestro-e2e:
-    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
-    needs: web-preview
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: true
@@ -151,7 +74,7 @@ jobs:
         run: node --test test/mobile/maestro-flows.test.mjs
       - name: Note missing native preview build
         if: vars.MAESTRO_PREVIEW_APK_URL == ''
-        run: 'echo "Skipping emulator run: preview.yml builds web only until EAS native preview builds (#94) land."'
+        run: 'echo "Skipping emulator run: set the MAESTRO_PREVIEW_APK_URL variable to an EAS preview APK to run flows on an emulator."'
       - name: Install Maestro (pinned)
         if: vars.MAESTRO_PREVIEW_APK_URL != ''
         run: |
@@ -169,31 +92,3 @@ jobs:
             curl -fsSL "${{ vars.MAESTRO_PREVIEW_APK_URL }}" -o /tmp/rift-preview.apk
             adb install -r /tmp/rift-preview.apk
             maestro test --include-tags=normal-scenario apps/mobile/.maestro
-  cleanup-preview:
-    if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    continue-on-error: true
-    concurrency:
-      group: preview-pr-${{ github.event.pull_request.number }}
-      cancel-in-progress: false
-    permissions:
-      contents: write
-      pages: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Remove pr-${{ github.event.pull_request.number }} from gh-pages
-        env:
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          node -e "import('./scripts/ci/preview-cleanup.mjs').then((m) => console.log(JSON.stringify(m.removePreviewDir({ number: process.env.PR_NUMBER }))))"
-      - name: Mark the preview comment as closed
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const { markPreviewClosed } = await import(`${process.env.GITHUB_WORKSPACE}/scripts/ci/preview-comment.mjs`);
-            await markPreviewClosed({ github, context });
