@@ -22,7 +22,7 @@ export function imbalance(loads: readonly number[]): number {
 
 /** Whole weeks since the Unix epoch for a YYYY-MM-DD week start; feeds planWeek's rotating tie-break. */
 export function weekIndexOf(weekStart: string): number {
-  const [y0, m, d] = weekStart.split('-').map(Number);
+  const [y0 = NaN, m = NaN, d = NaN] = weekStart.split('-').map(Number);
   const y = m <= 2 ? y0 - 1 : y0;
   const era = Math.floor(y / 400);
   const yoe = y - era * 400;
@@ -45,7 +45,7 @@ export function spotCheckSelected(proofId: string, salt: string, rate: number = 
 /** A housemate other than the doer, chosen with the injected `rand` (a value in [0, 1)). null when nobody else is eligible. */
 export function pickConfirmer(members: readonly string[], doerId: string, rand: () => number): string | null {
   const eligible = members.filter((m) => m !== doerId).sort();
-  return eligible.length === 0 ? null : eligible[Math.floor(rand() * eligible.length) % eligible.length];
+  return eligible.length === 0 ? null : eligible[Math.floor(rand() * eligible.length) % eligible.length] ?? null;
 }
 
 export type ConfirmationPlan = { kind: 'spot_check' | 'housemate_confirm'; confirmerId: string } | null;
