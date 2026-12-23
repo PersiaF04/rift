@@ -5,7 +5,7 @@ tags:
 ---
 - launchApp: { clearState: true }
 - openLink: "rift://result"
-- assertVisible: "Proof sealed"
+- assertVisible: "Not approved"
 - assertVisible: "Rejected: The after photo shows a different desk."
 - assertVisible: "One tap asks for a second look."
 - tapOn: "Appeal"
