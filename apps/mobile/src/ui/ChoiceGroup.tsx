@@ -4,10 +4,10 @@ import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Text } from './Text.tsx';
 
-type Props = { label: string; options: readonly string[]; value: string; labelFor: (option: string) => string; onChange: (next: string) => void };
+type Props<T extends string> = { label: string; options: readonly T[]; value: T; labelFor: (option: T) => string; onChange: (next: T) => void };
 
 // One-of-n picker: the chosen option gets the action edge and a thick border, so colour is never the only signal.
-export function ChoiceGroup({ label, options, value, labelFor, onChange }: Props) {
+export function ChoiceGroup<T extends string>({ label, options, value, labelFor, onChange }: Props<T>) {
   const { color } = useTheme();
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.group}>
