@@ -19,8 +19,8 @@ export interface DeletionStore {
 
 export const hashPlayerId = (playerId: string): string => createHash('sha256').update(playerId).digest('hex');
 
-function pickLeastLoaded(remaining: readonly string[], counts: Map<string, number>): string {
-  let pick = remaining[0];
+function pickLeastLoaded(first: string, remaining: readonly string[], counts: Map<string, number>): string {
+  let pick = first;
   for (const id of remaining) if ((counts.get(id) ?? 0) < (counts.get(pick) ?? 0)) pick = id;
   return pick;
 }
@@ -28,18 +28,18 @@ function pickLeastLoaded(remaining: readonly string[], counts: Map<string, numbe
 /** Pure household rebalance on member removal: transfers lead and balances freed rota slots across remaining members. */
 export function rebalanceHousehold(household: HouseholdState, removedPlayerId: string): RebalanceResult {
   const remaining = household.memberIds.filter((id) => id !== removedPlayerId);
-  if (remaining.length === 0) return { household: { id: household.id, leadId: '', memberIds: [], rotaSlots: {} }, dissolved: true, reassignedSlots: 0 };
-  const leadId = household.leadId === removedPlayerId ? remaining[0] : household.leadId;
+  const [first] = remaining;
+  if (first === undefined) return { household: { id: household.id, leadId: '', memberIds: [], rotaSlots: {} }, dissolved: true, reassignedSlots: 0 };
+  const leadId = household.leadId === removedPlayerId ? first : household.leadId;
   const counts = new Map<string, number>(remaining.map((id) => [id, 0]));
   const nextSlots: Record<string, string> = {};
   const freed: string[] = [];
-  for (const slot of Object.keys(household.rotaSlots).sort()) {
-    const owner = household.rotaSlots[slot];
+  for (const [slot, owner] of Object.entries(household.rotaSlots).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
     if (owner === removedPlayerId || !counts.has(owner)) freed.push(slot);
     else { nextSlots[slot] = owner; counts.set(owner, (counts.get(owner) ?? 0) + 1); }
   }
   for (const slot of freed) {
-    const pick = pickLeastLoaded(remaining, counts);
+    const pick = pickLeastLoaded(first, remaining, counts);
     nextSlots[slot] = pick;
     counts.set(pick, (counts.get(pick) ?? 0) + 1);
   }
