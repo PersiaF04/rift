@@ -1,7 +1,25 @@
 import {
   CLAIM_ISOLATION, ClaimError,
-  type AccountDeps, type ClaimReceipt, type ClaimRequest, type HouseholdOutcome,
+  type AccountDeps, type AccountTx, type ClaimReceipt, type ClaimRequest, type HouseholdOutcome, type Player,
 } from './store.ts';
+
+/** The owner keeps its household; the anon's moves over only when the owner has none. */
+export function mergeHousehold(owner: Player, anon: Player): { householdId: Player['householdId']; householdOutcome: HouseholdOutcome } {
+  if (!owner.householdId && anon.householdId) return { householdId: anon.householdId, householdOutcome: 'transferred' };
+  const conflict = owner.householdId && anon.householdId && owner.householdId !== anon.householdId;
+  return { householdId: owner.householdId, householdOutcome: conflict ? 'conflict_kept_target' : 'kept' };
+}
+
+/** A retry of an already claimed or merged player: allowed only for the same account, and it moves nothing. */
+async function reclaimReceipt(tx: AccountTx, anon: Player, req: ClaimRequest, now: number): Promise<ClaimReceipt> {
+  const target = anon.status === 'merged' && anon.mergedInto ? await tx.getPlayer(anon.mergedInto) : anon;
+  if (!target || target.accountKey !== req.accountKey) throw new ClaimError('already_claimed');
+  return {
+    idempotencyKey: req.idempotencyKey, anonPlayerId: anon.id, accountKey: req.accountKey,
+    targetPlayerId: target.id, mode: anon.status === 'merged' ? 'merged' : 'claimed', xpTransferred: 0, proofsTransferred: 0,
+    householdOutcome: 'kept', claimedAt: now,
+  };
+}
 
 /**
  * Claims an account for an anonymous player atomically under SERIALIZABLE isolation (DDIA 8, 13).
@@ -29,13 +47,7 @@ export function claimAccount(deps: AccountDeps, req: ClaimRequest): Promise<Clai
     const now = deps.now();
 
     if (anon.status !== 'anonymous') {
-      const target = anon.status === 'merged' && anon.mergedInto ? await tx.getPlayer(anon.mergedInto) : anon;
-      if (!target || target.accountKey !== req.accountKey) throw new ClaimError('already_claimed');
-      const receipt: ClaimReceipt = {
-        idempotencyKey: req.idempotencyKey, anonPlayerId: anon.id, accountKey: req.accountKey,
-        targetPlayerId: target.id, mode: anon.status, xpTransferred: 0, proofsTransferred: 0,
-        householdOutcome: 'kept', claimedAt: now,
-      };
+      const receipt = await reclaimReceipt(tx, anon, req, now);
       await tx.saveClaim(receipt);
       return receipt;
     }
@@ -54,14 +66,7 @@ export function claimAccount(deps: AccountDeps, req: ClaimRequest): Promise<Clai
 
     const mergedProofs = [...new Set([...owner.proofIds, ...anon.proofIds])];
     const proofsTransferred = mergedProofs.length - owner.proofIds.length;
-    let householdId = owner.householdId;
-    let householdOutcome: HouseholdOutcome = 'kept';
-    if (!owner.householdId && anon.householdId) {
-      householdId = anon.householdId;
-      householdOutcome = 'transferred';
-    } else if (owner.householdId && anon.householdId && owner.householdId !== anon.householdId) {
-      householdOutcome = 'conflict_kept_target';
-    }
+    const { householdId, householdOutcome } = mergeHousehold(owner, anon);
     await tx.savePlayer({ ...owner, xp: owner.xp + anon.xp, proofIds: mergedProofs, householdId });
     await tx.savePlayer({ ...anon, status: 'merged', mergedInto: owner.id, xp: 0, proofIds: [], householdId: null, claimedAt: now });
     const receipt: ClaimReceipt = {
