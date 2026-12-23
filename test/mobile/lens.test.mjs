@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { gate } from "../../apps/mobile/src/lens/gates.ts";
 import { sealProof, submitProof } from "../../apps/mobile/src/lens/proof.ts";
 import { isRedacted, redact } from "../../apps/mobile/src/lens/redact.ts";
+import { toAuditRow } from "../../apps/mobile/src/audit/sample.ts";
 import { createReplayLens } from "../../apps/mobile/src/providers/replay/ReplayLens.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
 
@@ -39,6 +40,20 @@ test("face and document regions are solid-filled with zero variance and a shifte
   assert.deepEqual(docAfter.map((c) => c.variance), [0, 0, 0, 0], "redacted document region has zero variance");
   assert.ok(docAfter.every((c, i) => c.mean !== docBefore[i].mean), "redacted document mean differs from original");
   assert.ok(isRedacted((await redact(raw, scene([]))).frame), "a frame with nothing private still passes the gate");
+});
+
+test("text regions (whiteboards, notes, labels) are solid-filled like documents, and the audit counts the same kind", async () => {
+  const raw = await lens.capture(), textBox = { x: 30, y: 12, w: 14, h: 10 };
+  const scan = await redact(raw, scene([{ kind: "text", box: textBox }]));
+  assert.ok(scan && isRedacted(scan.frame), "a text region is a known kind, so the frame passes the gate");
+  const [before, after] = [regionStats(raw, textBox), regionStats(scan.frame, textBox)];
+  assert.ok(before.every((c) => c.variance > 0));
+  assert.deepEqual(after.map((c) => c.variance), [0, 0, 0, 0], "redacted text region has zero variance");
+  assert.deepEqual(px(scan.frame, textBox.x, textBox.y), [0, 0, 0, 255], "text gets the opaque fill, not a mosaic");
+  assert.deepEqual(px(scan.frame, 7, 7), px(raw, 7, 7), "pixels outside the text region are untouched");
+  const row = toAuditRow({ id: "p1", redactionVerdict: "passed", ts: now.toISOString(),
+    regions: scan.redacted.map(({ kind, box }) => ({ kind, x: box.x, y: box.y, width: box.w, height: box.h })) });
+  assert.deepEqual(row.regionKinds, { text: 1 });
 });
 
 test("screens stay mosaicked into blocks, and an overlapping face still solid-fills", async () => {
