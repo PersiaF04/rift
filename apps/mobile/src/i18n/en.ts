@@ -219,7 +219,7 @@ export const en = {
   'spotCheck.kicker': 'HOUSEHOLD // SPOT-CHECK', 'spotCheck.pending': 'Waiting on you', 'spotCheck.resolved': 'Already settled', 'spotCheck.allClear': 'Nothing is waiting on you. Every housemate proof is settled.',
   'stub.household': 'HOUSEHOLD', 'stub.roster': 'ROSTER', 'stub.rotaConflict': 'ROTA CONFLICT',
   'gallery.signatureMoments': 'Signature moments (follows the OS reduced-motion setting)',
-  'cameraPriming.noCamera': 'Play without the camera', 'proof.noCameraTitle': 'Confirm without the camera',
+  'cameraPriming.noCamera': 'Play without the camera', 'cameraPriming.kicker': 'LENS // CAMERA ACCESS', 'proof.noCameraTitle': 'Confirm without the camera',
   'invite.heading': 'Join a house', 'invite.expired': 'This invite has expired.', 'invite.createNew': 'Create new invite',
   'invite.enterHint': 'Enter an invite code or link from a housemate to join.', 'invite.inputLabel': 'Invite code or link', 'invite.join': 'Join house',
   'linked.kicker': 'KEEPER // LINKS', 'linked.intro': 'Linked services verify quests for you. Disconnect any time.',
