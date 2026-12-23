@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { Db } from '../../api/src/db/ports.ts';
 import type { ClaimedJob, JobQueue } from './queue.ts';
 
-export type PgQueueOpts = { now?: () => number; visibilityMs: number; newLease?: () => string };
+/** `maxAttempts` parks a job once claimed that many times: it stays un-acked (dead-lettered) and its
+ *  proof stays pending verification, never rejected. Find parked jobs with `attempts >= cap AND acked_at IS NULL`. */
+export type PgQueueOpts = { now?: () => number; visibilityMs: number; newLease?: () => string; maxAttempts?: number };
 
 /**
  * Postgres `JobQueue` over the `jobs` table (services/api/db/proof.sql). `claim` is one short
@@ -23,11 +25,12 @@ export function createPgJobQueue(db: Db, opts: PgQueueOpts): JobQueue {
       const { rows } = await db.query(
         `WITH next AS (
            SELECT id FROM jobs WHERE acked_at IS NULL AND run_after <= $1 AND (locked_until IS NULL OR locked_until <= $1)
+             AND ($4::int IS NULL OR attempts < $4)
            ORDER BY run_after, id LIMIT 1 FOR UPDATE SKIP LOCKED)
          UPDATE jobs j SET lease_token = $2, locked_until = $3, attempts = j.attempts + 1
          FROM next, proofs p WHERE j.id = next.id AND p.id = j.proof_id
          RETURNING j.id, j.proof_id, j.skip_device, j.attempts, p.task_type, p.before_ref, p.after_ref, p.on_device_score`,
-        [t, lease, new Date(t.getTime() + opts.visibilityMs)]);
+        [t, lease, new Date(t.getTime() + opts.visibilityMs), opts.maxAttempts ?? null]);
       const r = rows[0];
       if (!r) return null;
       return {

@@ -41,7 +41,11 @@ function assignHouseholds(
   const normalEnd = players - Math.min(players - cursor, Math.floor(players * soloShare));
   while (normalEnd - cursor >= 2) addHousehold(normalEnd - cursor <= 6 ? normalEnd - cursor : 2 + Math.floor(rng() * 5));
   const householdOffsets = new Int32Array(sizes.length + 1);
-  for (let h = 0; h < sizes.length; h++) householdOffsets[h + 1] = householdOffsets[h] + sizes[h];
+  let offset = 0;
+  for (const [h, size] of sizes.entries()) {
+    offset += size;
+    householdOffsets[h + 1] = offset;
+  }
   return { householdCount: sizes.length, soloCount: players - cursor, householdOffsets, householdMembers: Int32Array.from({ length: cursor }, (_, i) => i) };
 }
 

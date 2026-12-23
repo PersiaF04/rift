@@ -3,6 +3,8 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+const EAS_JSON = fileURLToPath(new URL('../../apps/mobile/eas.json', import.meta.url));
+
 const isHttps = (value) => {
   try {
     return new URL(value).protocol === 'https:';
@@ -11,14 +13,33 @@ const isHttps = (value) => {
   }
 };
 
+// eas prints its JSON array last; a failed build can leave log lines before it.
+function parseEasJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    const start = text.search(/^\[/m);
+    const end = text.lastIndexOf(']');
+    if (start >= 0 && end > start) {
+      try {
+        return JSON.parse(text.slice(start, end + 1));
+      } catch {
+        // fall through to the error below
+      }
+    }
+    const lines = text.trim().split('\n').length;
+    throw new Error(`eas build output is not valid JSON, and none of its ${lines} line(s) start a JSON array`);
+  }
+}
+
+// The API base the beta build targets: the workflow env wins, else the eas.json beta profile.
+export function betaApiUrl(easConfig, env = {}) {
+  return env.EXPO_PUBLIC_API_URL || easConfig?.build?.beta?.env?.EXPO_PUBLIC_API_URL || 'unknown';
+}
+
 export function extractBetaBuilds(jsonText) {
   if (!jsonText || !jsonText.trim()) throw new Error('eas build output is empty');
-  let data;
-  try {
-    data = JSON.parse(jsonText);
-  } catch {
-    throw new Error('eas build output is not valid JSON');
-  }
+  const data = parseEasJson(jsonText);
   if (!Array.isArray(data) || data.length === 0) throw new Error('eas build output has no builds');
   return data.map((b) => {
     const buildUrl = b?.artifacts?.buildUrl || b?.buildDetailsPageUrl;
@@ -53,6 +74,9 @@ export function betaSummaryMarkdown({ builds, submit, platform, apiUrl, sha, run
     '',
     '**Tester access:** unverified. Do the store steps, then check a live install on each track.',
   ];
+  if (/staging/i.test(apiUrl)) {
+    lines.push('', '**Owner check:** this beta talks to the staging API. Point `build.beta.env.EXPO_PUBLIC_API_URL` in `apps/mobile/eas.json` at production before a wider beta.');
+  }
   if (has('ios')) lines.push('', 'iOS (TestFlight):', ...IOS_STEPS.map((s, i) => `${i + 1}. ${s}`));
   if (has('android')) lines.push('', 'Android (Play internal track):', ...ANDROID_STEPS.map((s, i) => `${i + 1}. ${s}`));
   return `${lines.join('\n')}\n`;
@@ -62,13 +86,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const path = process.argv[2];
   let body;
   try {
-    const text = path && existsSync(path) ? readFileSync(path, 'utf8') : '';
+    if (!path || !existsSync(path)) throw new Error('eas build wrote no output file, so the build step likely failed before EAS ran');
+    const text = readFileSync(path, 'utf8');
     const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: run } = process.env;
     body = betaSummaryMarkdown({
       builds: extractBetaBuilds(text),
       submit: process.env.RELEASE_SUBMIT === 'true',
       platform: process.env.RELEASE_PLATFORM || 'all',
-      apiUrl: process.env.EXPO_PUBLIC_API_URL || 'see apps/mobile/eas.json',
+      apiUrl: betaApiUrl(JSON.parse(readFileSync(EAS_JSON, 'utf8')), process.env),
       sha: process.env.GITHUB_SHA || 'unknown',
       runUrl: `${server}/${repo}/actions/runs/${run}`,
     });

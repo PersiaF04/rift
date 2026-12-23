@@ -1,5 +1,7 @@
 // Keeper narration templates and impact lettering for weekly Ledger panels (E8.R2).
 
+import { stripControlChars } from '../text/control-chars.ts';
+
 export type LedgerPanelKind = 'rift.cleared' | 'rank.changed' | 'house.won';
 
 export type NarrationSlots = {
@@ -57,7 +59,7 @@ export const NARRATION_TEMPLATES: Record<LedgerPanelKind, TemplateSpec> = {
 function cleanSlot(raw: unknown, maxLen: number): string {
   if (typeof raw !== 'string' && typeof raw !== 'number') return '';
   if (typeof raw === 'number' && !Number.isFinite(raw)) return '';
-  return String(raw).replace(/[\u0000-\u001f\u007f{}]/g, '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
+  return stripControlChars(String(raw)).replace(/[{}]/g, '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
 }
 
 /** Prototype-safe slot interpolation with bounded lengths and deterministic fallback. */

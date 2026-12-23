@@ -7,7 +7,7 @@ import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, Ledger, LedgerPanel } from '../api/types.ts';
-import { afterShare, biggestMomentIndex, initialRevealCount, ledgerScreenState, nextRevealCount, panelMotion, shareView, type ShareState } from '../ledger/reader.ts';
+import { afterShare, biggestMomentIndex, formatWeekOf, initialRevealCount, ledgerScreenState, nextRevealCount, panelMotion, shareView, type ShareState } from '../ledger/reader.ts';
 import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
@@ -17,6 +17,7 @@ import type { ScreenState } from '../states/screenState.ts';
 import { border, motion, radius, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 
 const newKey = createKeyFactory(randomUUID);
@@ -54,7 +55,9 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
   if (state.kind !== 'ready') {
     return (
       <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-        <StateView state={state} copy={copyFor('Ledger')} onAction={load} />
+        <SystemPanel kicker={t('ledger.kicker')}>
+          <StateView state={state} copy={copyFor('Ledger')} onAction={load} />
+        </SystemPanel>
       </ScrollView>
     );
   }
@@ -78,11 +81,12 @@ export function LedgerScreen({ route: nav }: NativeStackScreenProps<ParamList, R
   };
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="caption" muted>{`Week of ${state.data.weekOf}`}</Text>
-      {panels.map((panel, i) => (
-        <PanelCard key={panel.id} panel={panel} index={i} total={panels.length} revealed={i < revealed} isBiggest={i === biggest} reducedMotion={reducedMotion} />
-      ))}
-      <ShareBox view={view} hint={shareHint} onShare={onShare} />
+      <SystemPanel kicker={t('ledger.kicker')} title={formatWeekOf(state.data.weekOf)} accent>
+        {panels.map((panel, i) => (
+          <PanelCard key={panel.id} panel={panel} index={i} total={panels.length} revealed={reducedMotion || i < revealed} isBiggest={i === biggest} reducedMotion={reducedMotion} />
+        ))}
+        <ShareBox view={view} hint={shareHint} onShare={onShare} />
+      </SystemPanel>
     </ScrollView>
   );
 }
@@ -114,12 +118,23 @@ function PanelCard({ panel, index, total, revealed, isBiggest, reducedMotion }: 
     return () => anim.stop();
   }, [revealed, reducedMotion]);
   return (
-    <Animated.View style={[styles.panel, { backgroundColor: color.surface, borderColor: color.border, opacity, transform: [{ translateY }] }]}>
+    <Animated.View style={[styles.panel, { backgroundColor: color.ground, borderColor: isBiggest ? color.action : color.border, opacity, transform: [{ translateY }] }]}>
       <Text variant="caption" muted>{`Panel ${index + 1} of ${total}`}</Text>
-      {isBiggest ? <View style={[styles.impact, { borderColor: color.border }]}><Text variant="display">{panel.impact ?? panel.title.toUpperCase()}</Text></View> : null}
+      {isBiggest ? (
+        <View style={[styles.impact, { borderColor: color.action }]}>
+          <Text variant="display" style={{ color: color.action }}>{panel.impact ?? panel.title.toUpperCase()}</Text>
+        </View>
+      ) : null}
       <Text variant="title">{panel.title}</Text>
       <Text>{panel.narration}</Text>
-      {panel.redactedRef ? <Text variant="caption" muted>{t('ledger.redacted')}</Text> : null}
+      {panel.redactedRef ? (
+        <View style={[styles.proofRow, { borderTopColor: color.border }]}>
+          <View style={[styles.proofBadge, { borderColor: color.border }]}>
+            <Text variant="caption" muted>{t('ledger.proofTag')}</Text>
+          </View>
+          <Text variant="caption" muted>{t('ledger.redacted')}</Text>
+        </View>
+      ) : null}
     </Animated.View>
   );
 }
@@ -127,7 +142,9 @@ function PanelCard({ panel, index, total, revealed, isBiggest, reducedMotion }: 
 // No fixed heights: panels expand freely with Dynamic Type.
 const styles = StyleSheet.create({
   content: { gap: space[4], padding: space[4] },
-  panel: { borderWidth: border.thick, borderRadius: radius.none, padding: space[4], gap: space[2] },
-  impact: { borderWidth: border.thick, paddingHorizontal: space[3], paddingVertical: space[2], alignSelf: 'flex-start' },
+  panel: { borderWidth: border.thin, borderRadius: radius.md, padding: space[4], gap: space[2] },
+  impact: { borderWidth: border.thick, borderRadius: radius.sm, paddingHorizontal: space[3], paddingVertical: space[2], alignSelf: 'flex-start' },
+  proofRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space[2], paddingTop: space[2], marginTop: space[1], borderTopWidth: border.thin },
+  proofBadge: { borderWidth: border.thin, borderRadius: radius.sm, paddingHorizontal: space[2], paddingVertical: 2 },
   shareBox: { gap: space[2] },
 });

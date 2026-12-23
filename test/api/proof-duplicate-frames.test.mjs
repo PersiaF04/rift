@@ -40,7 +40,7 @@ function mk({ intake, nonces }) {
     const n = await issueNonce(deps.nonces, player, 'r1');
     const b = { nonce: n.value, riftId: 'r1', beforeSha256: sha(before), afterSha256: sha(after) };
     const attestation = { kind: 'app_attest', nonce: n.value, token: 't', clientDataHash: clientDataHash(b) };
-    return { nonce: n.value, res: await submitProof(deps, player, key, { riftId: 'r1', taskType: 'chore', effort: 2, nonce: n.value, attestation, ...b }) };
+    return { nonce: n.value, res: await submitProof(deps, player, key, { riftId: 'r1', taskType: 'chore', effort: 2, nonce: n.value, attestation, ...b, redaction: { verdict: 'passed', regionCount: 0, beforeSha256: b.beforeSha256, afterSha256: b.afterSha256 } }) };
   };
   return { deps, submit };
 }

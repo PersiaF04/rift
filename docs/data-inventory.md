@@ -4,7 +4,7 @@ Living inventory of every data store and external processor (E14.R1, `AGENTS.md`
 
 ## Binding privacy rules
 
-- **Frames never leave the phone unredacted.** On-device redaction failure returns `null` and blocks upload (`apps/mobile/src/lens/redact.ts`, `proof.ts`).
+- **Frames never leave the phone unredacted.** On-device redaction failure returns `null` and blocks upload (`apps/mobile/src/lens/redact.ts`, `proof.ts`). Each camera proof carries a redaction receipt (verdict and region count only, no pixels or boxes), and intake refuses a camera proof without one (`services/api/src/modules/proof/redaction-receipt.ts`).
 - **Zero-retention AI tiers only.** Every external AI vendor (`vision-ai`, `realtime-ai`, `voice-ai`) runs on a zero-retention, no-training tier; live frames are never stored.
 - **Export & deletion (E14.R2).** Players can export all owned JSON records and kept images (#80) and delete their account with hard delete within 30 days, leaving minimal audit tombstones only (#81, #119).
 - **No secrets in git.** `.env.example` lists variable names only; credentials live in the host secret store.

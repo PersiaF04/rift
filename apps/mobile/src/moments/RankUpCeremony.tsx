@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Animated, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Rank } from '../api/types.ts';
@@ -10,8 +10,8 @@ import { RankMark } from '../ui/RankMark.tsx';
 import { StatRow } from '../ui/StatRow.tsx';
 import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
-import { rollupStats, type MomentFeedback } from './playback.ts';
-import { rankUpSpec } from './specs.ts';
+import { rollupProgress, rollupStats, type MomentFeedback } from './playback.ts';
+import { rankUpSpec, type Keyframe } from './specs.ts';
 import { useMomentFeedback } from './useMomentFeedback.ts';
 import { useMomentTimeline } from './useMomentTimeline.ts';
 
@@ -22,13 +22,10 @@ export function RankUpCeremony({ fromRank, toRank, before, after, onContinue, fe
   const reducedMotion = useReducedMotion();
   const native = useMomentFeedback();
   useAnnounce(`Rank up. Promoted from Rank ${fromRank} to Rank ${toRank}`, { onMount: true });
-  const [progress, setProgress] = useState(reducedMotion ? 1 : 0);
   const spec = useMemo(() => rankUpSpec(fromRank, toRank, reducedMotion), [fromRank, toRank, reducedMotion]);
-  const { frame, pose } = useMomentTimeline(spec, { feedback: feedback ?? native, onComplete: () => setProgress(1) });
-
-  useEffect(() => {
-    setProgress(reducedMotion ? 1 : 0);
-  }, [fromRank, toRank, reducedMotion]);
+  const { frame, pose } = useMomentTimeline(spec, { feedback: feedback ?? native });
+  const fraction = useRollupFraction(frame.id === 'rollup' ? frame : null);
+  const progress = rollupProgress(spec, frame.id, fraction);
 
   const rows = rollupStats(before, after, progress, reducedMotion);
   return (
@@ -46,6 +43,21 @@ export function RankUpCeremony({ fromRank, toRank, before, after, onContinue, fe
       </SystemPanel>
     </Animated.View>
   );
+}
+
+// Drives the stat count-up across the rollup frame's own duration and easing (JS driver: it feeds text, not transforms).
+function useRollupFraction(rollup: Keyframe | null): number {
+  const [fraction, setFraction] = useState(0);
+  const value = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (!rollup) return;
+    value.setValue(0);
+    const id = value.addListener(({ value: v }) => setFraction(v));
+    const run = Animated.timing(value, { toValue: 1, duration: rollup.durationMs, easing: Easing.bezier(...rollup.easing), useNativeDriver: false });
+    run.start();
+    return () => { run.stop(); value.removeListener(id); };
+  }, [rollup, value]);
+  return fraction;
 }
 
 const styles = StyleSheet.create({

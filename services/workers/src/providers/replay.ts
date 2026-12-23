@@ -18,7 +18,7 @@ export function createReplayVendors(recordings: ReplayRecording, config: VendorC
         if (!Object.prototype.hasOwnProperty.call(entries, req.proofId)) {
           return { approved: false, confidence: 0, reason: 'missing_recording' };
         }
-        return entries[req.proofId];
+        return entries[req.proofId] ?? { approved: false, confidence: 0, reason: 'missing_recording' };
       },
     },
   }];

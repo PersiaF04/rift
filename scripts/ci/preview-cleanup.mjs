@@ -34,7 +34,7 @@ export function removePreviewDir({
         if (attempt === maxAttempts) throw err;
       }
     } finally {
-      try { git(['worktree', 'remove', '--force', work], cwd); } catch {}
+      try { git(['worktree', 'remove', '--force', work], cwd); } catch { /* worktree already gone; removeTempDir cleans up */ }
       removeTempDir(work);
     }
   }

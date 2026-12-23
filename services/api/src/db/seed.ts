@@ -23,18 +23,17 @@ export async function seedPostgres(db: Db, opts: PostgresSeedOptions = {}): Prom
   await db.tx(async (tx) => {
     await tx.query(CREATE_SEED_RUNS);
     const { rows } = await tx.query('SELECT config FROM seed_runs WHERE namespace = $1', ['default']);
-    if (rows.length && String(rows[0].config) !== sig) throw new Error('seed config mismatch: database already seeded with different settings');
-    if (!rows.length) await tx.query('INSERT INTO seed_runs (namespace, config) VALUES ($1, $2)', ['default', sig]);
+    const [prior] = rows;
+    if (prior && String(prior.config) !== sig) throw new Error('seed config mismatch: database already seeded with different settings');
+    if (!prior) await tx.query('INSERT INTO seed_runs (namespace, config) VALUES ($1, $2)', ['default', sig]);
   }, { isolation: 'SERIALIZABLE' });
 
   let batches = 0, memberRows = 0;
   for (let start = 0; start < perf.players; start += batchSize) {
     const end = Math.min(start + batchSize, perf.players);
-    const ids: string[] = [], xps: number[] = [], hids: (string | null)[] = [];
-    for (let i = start; i < end; i++) {
-      ids.push(`seed-p-${i}`); xps.push(perf.xp[i]);
-      hids.push(perf.householdId[i] >= 0 ? `seed-h-${perf.householdId[i]}` : null);
-    }
+    const ids = Array.from({ length: end - start }, (_, j) => `seed-p-${start + j}`);
+    const xps = Array.from(perf.xp.subarray(start, end));
+    const hids = Array.from(perf.householdId.subarray(start, end), (h) => (h >= 0 ? `seed-h-${h}` : null));
     await db.tx((tx) => tx.query(INSERT_PLAYERS, [ids, xps, hids, now]), { isolation: 'READ COMMITTED' });
     batches++;
   }
@@ -45,9 +44,9 @@ export async function seedPostgres(db: Db, opts: PostgresSeedOptions = {}): Prom
     memberRows += mPids.length; batches++; mHids = []; mPids = []; mRoles = [];
   };
   for (let h = 0; h < perf.householdCount; h++) {
-    const hid = `seed-h-${h}`, lo = perf.householdOffsets[h], hi = perf.householdOffsets[h + 1];
-    for (let k = lo; k < hi; k++) {
-      mHids.push(hid); mPids.push(`seed-p-${perf.householdMembers[k]}`); mRoles.push(k === lo ? 'lead' : 'member');
+    const hid = `seed-h-${h}`, members = perf.householdMembers.subarray(perf.householdOffsets[h], perf.householdOffsets[h + 1]);
+    for (const [k, pid] of members.entries()) {
+      mHids.push(hid); mPids.push(`seed-p-${pid}`); mRoles.push(k === 0 ? 'lead' : 'member');
       if (mPids.length === batchSize) await flush();
     }
   }
@@ -57,11 +56,13 @@ export async function seedPostgres(db: Db, opts: PostgresSeedOptions = {}): Prom
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const num = (k: string) => (process.env[k] ? Number(process.env[k]) : undefined);
+  const defined = <T extends object>(o: T) =>
+    Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as { [K in keyof T]?: Exclude<T[K], undefined> };
   const db = openPgDb(process.env.DATABASE_URL ?? '');
   try {
-    console.log(JSON.stringify(await seedPostgres(db, {
+    console.log(JSON.stringify(await seedPostgres(db, defined({
       players: num('SEED_PLAYERS'), seed: num('SEED_VALUE'), heavyCount: num('SEED_HEAVY_COUNT'),
       heavySize: num('SEED_HEAVY_SIZE'), batchSize: num('SEED_BATCH_SIZE'),
-    })));
+    }))));
   } finally { await db.close(); }
 }

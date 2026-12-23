@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { betaSummaryMarkdown, extractBetaBuilds } from '../../scripts/ci/beta-release-summary.mjs';
+import { betaApiUrl, betaSummaryMarkdown, extractBetaBuilds } from '../../scripts/ci/beta-release-summary.mjs';
 import { BETA_COHORT_CAP, checkReleaseEnv, validateBetaConfig, validateCohortSize } from '../../scripts/ci/beta-release-preflight.mjs';
 import { withAscAppId } from '../../scripts/ci/beta-release-submit-profile.mjs';
 
@@ -142,6 +142,28 @@ test('beta-release-summary CLI writes a summary, and a note for missing or empty
     assert.equal(r.status, 0);
     assert.match(r.text, /no build output/);
   }
+  assert.match(run(join(dir, 'missing.json')).text, /wrote no output file/);
+  assert.match(run(join(dir, 'empty.json')).text, /output is empty/);
+  assert.match(ok.text, /API base: https:\/\/rift-staging-api\.fly\.dev/, 'reads the API base from eas.json');
+});
+
+test('extractBetaBuilds recovers the JSON array after log lines, and says when there is none', () => {
+  const mixed = `Compressing project files\nUploading to EAS\n${JSON.stringify(JSON.parse(FIXTURE), null, 2)}\n`;
+  assert.equal(extractBetaBuilds(mixed).length, 2);
+  assert.throws(() => extractBetaBuilds('Build failed\nError: credentials\n'), /none of its 2 line\(s\) start a JSON array/);
+});
+
+test('betaApiUrl prefers the workflow env, then the eas.json beta profile', () => {
+  const eas = { build: { beta: { env: { EXPO_PUBLIC_API_URL: 'https://from-eas' } } } };
+  assert.equal(betaApiUrl(eas, { EXPO_PUBLIC_API_URL: 'https://from-env' }), 'https://from-env');
+  assert.equal(betaApiUrl(eas, {}), 'https://from-eas');
+  assert.equal(betaApiUrl({}, {}), 'unknown');
+});
+
+test('betaSummaryMarkdown flags a staging API base for the owner', () => {
+  const base = { builds: extractBetaBuilds(FIXTURE), platform: 'all', sha: 'abc', runUrl: 'https://run', submit: true };
+  assert.match(betaSummaryMarkdown({ ...base, apiUrl: 'https://rift-staging-api.fly.dev' }), /Owner check:.*staging API/);
+  assert.doesNotMatch(betaSummaryMarkdown({ ...base, apiUrl: 'https://api.rift.app' }), /Owner check/);
 });
 
 test('validateBetaConfig requires an https beta API URL', () => {

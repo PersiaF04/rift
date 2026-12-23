@@ -1,4 +1,5 @@
 import type { Db, Queryable } from './db/ports.ts';
+import { onlyRow } from './db/rows.ts';
 
 export type IdempotentResult<T> = { response: T; replayed: boolean };
 
@@ -13,7 +14,7 @@ export async function withIdempotency<T>(
     const ins = await tx.query('INSERT INTO idempotency_keys (scope, key) VALUES ($1, $2) ON CONFLICT DO NOTHING', [scope, key]);
     if ((ins.rowCount ?? 0) === 0) {
       const { rows } = await tx.query<{ response: T }>('SELECT response FROM idempotency_keys WHERE scope = $1 AND key = $2', [scope, key]);
-      return { response: rows[0].response, replayed: true };
+      return { response: onlyRow(rows, 'idempotency replay').response, replayed: true };
     }
     const response = await effect(tx);
     await tx.query('UPDATE idempotency_keys SET response = $3 WHERE scope = $1 AND key = $2', [scope, key, JSON.stringify(response ?? null)]);

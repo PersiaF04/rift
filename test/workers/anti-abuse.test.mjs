@@ -78,3 +78,9 @@ test('false positives on clean fixtures stay under 1%', async () => {
   }
   assert.ok(fp / total < 0.01, `false positive rate ${fp}/${total} >= 1%`);
 });
+
+test('dhash64 is pinned for whole and fractional grid boxes', () => {
+  const img = (w, h) => { const p = new Uint8Array(w * h); for (let i = 0; i < p.length; i++) p[i] = (i * 37 + (i % w) * 11) % 256; return { width: w, height: h, pixels: p }; };
+  const hex = ([w, h]) => dhash64(img(w, h)).toString(16);
+  assert.deepEqual([[9, 8], [13, 7], [40, 30], [2, 1]].map(hex), ['410218408214208', '139199cdcc6c2622', '4c9b66cdb366d932', '0']);
+});

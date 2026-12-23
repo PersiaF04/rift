@@ -1,5 +1,5 @@
 import type { Rank } from '../api/types.ts';
-import { border, motion, rankColors, space } from '../theme/tokens.ts';
+import { border, colors, motion, rankColors, space, type Scheme } from '../theme/tokens.ts';
 import { rankTier, type RankTier } from './meters.ts';
 export type RankMarkSize = 'sm' | 'md' | 'hero';
 export type RankMarkSpec = {
@@ -32,3 +32,12 @@ export function heroRankReveal(reducedMotion: boolean) {
 }
 export const panelTag = (kicker?: string) => (kicker ? `[ ${kicker.toUpperCase()} ]` : undefined);
 export const alertAnnouncement = (title: string, kicker = 'SYSTEM') => `${kicker}. ${title}`;
+// A picked option shows an accent edge plus a filled marker: solid action fill is kept for the screen's one primary button.
+// Padding gives back what the heavier border takes, so picking never shifts the row.
+export function choiceSpec(picked: boolean, scheme: Scheme) {
+  const c = colors[scheme], borderWidth = picked ? border.thick : border.thin;
+  return {
+    box: { backgroundColor: c.ground, borderColor: picked ? c.action : c.border, borderWidth, padding: space[3] - borderWidth },
+    marker: { borderColor: picked ? c.action : c.border, backgroundColor: picked ? c.action : 'transparent' },
+  };
+}

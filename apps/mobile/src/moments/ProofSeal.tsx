@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { AccessibilityInfo, Animated, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 import { useReducedMotion } from '../a11y/useReducedMotion.ts';
 import type { Verdict } from '../api/types.ts';
 import { t } from '../i18n/index.ts';

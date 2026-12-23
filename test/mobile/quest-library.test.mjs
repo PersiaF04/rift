@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 
-import { filterLibrary, questLibrary } from "../../apps/mobile/src/quests/library.ts";
+import { filterLibrary, libraryFilters, questDetail, questLibrary } from "../../apps/mobile/src/quests/library.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
 import { loadScreen } from "../../apps/mobile/src/screens/load.ts";
 
@@ -39,4 +40,25 @@ test("adding a quest to an empty board populates Home while keeping tutorial loo
   const home = await loadScreen("Home", provider);
   assert.equal(home.kind, "ready");
   assert.match(home.data.lines[0], /^Read one book chapter/);
+});
+
+test("each filter has a plain label and keeps a non-empty list", () => {
+  assert.deepEqual(libraryFilters.map((f) => f.label), ["All", "Chores", "Coding", "Reading"]);
+  for (const f of libraryFilters) assert.ok(filterLibrary(f.id).length > 0, f.id);
+});
+
+test("questDetail reads as one plain line: room, effort, cadence and proof", () => {
+  const byId = Object.fromEntries(questLibrary.map((q) => [q.id, q]));
+  assert.equal(questDetail(byId["lib-sink"]), "Kitchen · Effort 2 · Daily · Camera proof");
+  assert.equal(questDetail(byId["lib-sysdesign"]), "Effort 3 · Weekly · Recall check");
+  for (const q of questLibrary) assert.doesNotMatch(questDetail(q), /undefined|_/, q.id);
+});
+
+test("QuestLibraryScreen frames the list in SystemPanel with radio choices and one primary action", () => {
+  const screen = readFileSync("apps/mobile/src/screens/QuestLibraryScreen.tsx", "utf8");
+  assert.match(screen, /<SystemPanel\b[^>]*kicker=\{t\('questLibrary\.kicker'\)\}/);
+  assert.equal((screen.match(/accessibilityRole="radio"/g) ?? []).length, 2, "filters and quests are both radio choices");
+  assert.equal((screen.match(/<PrimaryButton\b/g) ?? []).length, 1);
+  assert.doesNotMatch(screen, /\(on\)|Selected: /, "selection is state, not label text");
+  assert.ok(screen.indexOf("<ActionFooter>") > screen.lastIndexOf("</SystemPanel>"), "the primary sits below the panel in the thumb zone");
 });
