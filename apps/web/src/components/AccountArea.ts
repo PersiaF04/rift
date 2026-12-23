@@ -2,7 +2,8 @@
 import { createElement as h, useState } from "react";
 import type { AccountProvider, AccountScenario, AccountViewState, SignInMethod } from "../account/types.ts";
 import { createReplayAccountProvider, newIdempotencyKey } from "../account/replay.ts";
-import { canConfirmDelete, DELETE_CONFIRM_PHRASE, describeAccountState, nextCancelStep, primaryActionFor, toFailureState, type CancelStep } from "../account/state.ts";
+import { canConfirmDelete, DELETE_CONFIRM_PHRASE, describeAccountState, nextCancelStep, primaryActionFor, type CancelStep } from "../account/state.ts";
+import { runAction, type FailurePlacement } from "../account/run.ts";
 
 export type AccountAreaProps = {
   initialState: AccountViewState;
@@ -10,21 +11,24 @@ export type AccountAreaProps = {
   scenario?: AccountScenario;
 };
 
+const inlineErrorLine = (message: string | null) => (message ? h("p", { role: "alert" }, message) : null);
+
 export function AccountArea({ initialState, provider, scenario }: AccountAreaProps) {
   const [state, setState] = useState<AccountViewState>(initialState);
   const [cancelStep, setCancelStep] = useState<CancelStep>("idle");
   const [portalNote, setPortalNote] = useState<string | null>(null);
   const [deleteInput, setDeleteInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [inlineError, setInlineError] = useState<string | null>(null);
   const client = provider ?? createReplayAccountProvider(scenario ?? "active");
 
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true);
-    try { await fn(); } catch (err) { setState(toFailureState(err, navigator.onLine)); } finally { setBusy(false); }
-  };
+  const deps = { setBusy, setInlineError, onReplace: setState, isOnline: () => navigator.onLine };
+  const run = (fn: () => Promise<void>, placement: FailurePlacement = "inline") => runAction(fn, deps, placement);
+  const errorLine = inlineErrorLine(inlineError);
 
   const handleSignIn = (method: SignInMethod) => run(async () => setState(await client.signIn(method)));
-  const handleRetry = () => run(async () => setState(await client.load()));
+  const handleRetry = () => run(async () => setState(await client.load()), "replace");
+  const handleBack = () => setState({ kind: "signed_out" });
 
   if (state.kind !== "ready") {
     const banner = describeAccountState(state);
@@ -39,12 +43,13 @@ export function AccountArea({ initialState, provider, scenario }: AccountAreaPro
           : null,
         state.kind === "signed_out" || state.kind === "expired"
           ? h("div", { className: "stack" },
+              errorLine,
               h("button", { type: "button", className: "primary", disabled: busy, onClick: () => handleSignIn("passkey") }, primary),
               h("div", { className: "row" },
                 h("button", { type: "button", disabled: busy, onClick: () => handleSignIn("apple") }, "Sign in with Apple"),
                 h("button", { type: "button", disabled: busy, onClick: () => handleSignIn("google") }, "Sign in with Google")))
           : banner.action
-            ? h("div", null, h("button", { type: "button", className: "primary", disabled: busy, onClick: state.kind === "error" && !state.retryable ? () => setState({ kind: "signed_out" }) : handleRetry }, primary))
+            ? h("div", null, h("button", { type: "button", className: "primary", disabled: busy, onClick: state.kind === "error" && !state.retryable ? handleBack : handleRetry }, primary))
             : null,
       ),
     );
@@ -83,6 +88,7 @@ export function AccountArea({ initialState, provider, scenario }: AccountAreaPro
     h("header", { className: "stack" },
       h("h1", null, "Account"),
       h("p", { className: "muted" }, `@${account.handle} · ${account.email}`),
+      errorLine,
     ),
     h("section", { className: "panel stack", "aria-labelledby": "sub-heading" },
       h("h2", { id: "sub-heading" }, "Subscription"),
