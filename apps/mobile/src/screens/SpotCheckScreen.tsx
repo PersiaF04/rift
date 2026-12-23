@@ -6,22 +6,21 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { Household, SpotCheck } from '../api/types.ts';
+import { describeCheck, spotCheckGroups } from '../house/spotCheck.ts';
 import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
-import { radius, space } from '../theme/tokens.ts';
+import { border, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
-import { Button } from '../ui/Button.tsx';
+import { Button, PrimaryButton } from '../ui/Button.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
 const newKey = createKeyFactory(randomUUID);
-const isOpen = (c: SpotCheck) => !c.confirmedBy && !c.questionedBy;
-const describe = (c: SpotCheck) =>
-  c.confirmedBy ? `Confirmed by ${c.confirmedBy}` : c.questionedBy ? `Questioned by ${c.questionedBy}` : 'Waiting for confirmation';
 
 // S16: housemate spot-check confirmation or question with conflict protection.
 export function SpotCheckScreen({ navigation, route }: NativeStackScreenProps<ParamList, RouteName>) {
@@ -49,7 +48,7 @@ export function SpotCheckScreen({ navigation, route }: NativeStackScreenProps<Pa
     return <StateView state={state} copy={copyFor('SpotCheck')} onAction={() => setAttempt((n) => n + 1)} />;
   }
 
-  const nextOpen = state.data.spotChecks.find(isOpen);
+  const { pending, resolved } = spotCheckGroups(state.data.spotChecks);
   const decide = async (item: SpotCheck, decision: 'confirm' | 'question') => {
     if (busy) return;
     setBusy(true);
@@ -65,27 +64,39 @@ export function SpotCheckScreen({ navigation, route }: NativeStackScreenProps<Pa
 
   return (
     <ScrollView contentContainerStyle={[styles.root, { backgroundColor: color.ground }]}>
-      <Text variant="title" accessibilityRole="header">{t('spotCheck.heading')}</Text>
-      {state.data.spotChecks.map((item) => (
-        <View key={item.proofId} style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}>
-          <Text variant="body">{`${item.chore} by ${item.by}`}</Text>
-          <Text variant="caption" muted>{describe(item)}</Text>
-          {isOpen(item) ? (
-            <Button label={`Question ${item.chore}`} variant="secondary" disabled={busy} onPress={() => decide(item, 'question')} />
-          ) : null}
-        </View>
-      ))}
+      <SystemPanel kicker={t('spotCheck.kicker')} title={t('spotCheck.heading')} accent={pending.length > 0}>
+        <Text variant="label">{t('spotCheck.pending')}</Text>
+        {pending.length === 0 ? <Text muted>{t('spotCheck.allClear')}</Text> : null}
+        {pending.map((item) => (
+          <View key={item.proofId} style={[styles.item, { borderTopColor: color.border }]}>
+            <Text variant="body">{`${item.chore} by ${item.by}`}</Text>
+            <Text variant="caption" muted>{describeCheck(item)}</Text>
+            <View style={styles.actions}>
+              <PrimaryButton label={`Confirm ${item.chore}`} disabled={busy} onPress={() => decide(item, 'confirm')} />
+              <Button label={`Question ${item.chore}`} variant="secondary" disabled={busy} onPress={() => decide(item, 'question')} />
+            </View>
+          </View>
+        ))}
+      </SystemPanel>
+      {resolved.length > 0 ? (
+        <SystemPanel title={t('spotCheck.resolved')}>
+          {resolved.map((item) => (
+            <View key={item.proofId} style={styles.settled}>
+              <Text variant="body">{`${item.chore} by ${item.by}`}</Text>
+              <Text variant="caption" muted>{describeCheck(item)}</Text>
+            </View>
+          ))}
+        </SystemPanel>
+      ) : null}
       {status ? <Text variant="body" accessibilityLiveRegion="polite">{status}</Text> : null}
-      {nextOpen ? (
-        <Button label={`Confirm ${nextOpen.chore}`} disabled={busy} onPress={() => decide(nextOpen, 'confirm')} />
-      ) : (
-        <Button label={t('spotCheck.back')} onPress={() => navigation.navigate('Household')} />
-      )}
+      <Button label={t('spotCheck.back')} variant="secondary" onPress={() => navigation.navigate('Household')} />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flexGrow: 1, padding: space[6], gap: space[4] },
-  card: { padding: space[4], borderRadius: radius.sm, borderWidth: 1, gap: space[2] },
+  item: { gap: space[2], paddingTop: space[3], borderTopWidth: border.thin },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  settled: { gap: space[1] },
 });

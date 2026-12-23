@@ -207,6 +207,7 @@ export const en = {
   'gallery.sheet': 'Sheet (follows the OS reduced-motion setting)', 'gallery.riftDetails': 'Rift details', 'gallery.assigned': 'Assigned',
   'gallery.sheetBody': 'Proof stays on device until redacted.', 'gallery.toast': 'Toast (announced live region)',
   'spotCheck.heading': 'Housemate proofs', 'spotCheck.back': 'Back to house',
+  'spotCheck.kicker': 'HOUSEHOLD // SPOT-CHECK', 'spotCheck.pending': 'Waiting on you', 'spotCheck.resolved': 'Already settled', 'spotCheck.allClear': 'Nothing is waiting on you. Every housemate proof is settled.',
   'stub.household': 'HOUSEHOLD', 'stub.roster': 'ROSTER', 'stub.rotaConflict': 'ROTA CONFLICT',
   'gallery.signatureMoments': 'Signature moments (follows the OS reduced-motion setting)',
   'cameraPriming.noCamera': 'Play without the camera', 'proof.noCameraTitle': 'Confirm without the camera',
