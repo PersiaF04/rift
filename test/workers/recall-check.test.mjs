@@ -90,6 +90,9 @@ test("malformed vendor output holds the check as pending/bad_output, never faile
   const bad = (rec) => judgeRecallAnswer(deps(replay(rec)), ctx, qs, answer);
   assert.deepEqual(await bad({ transcript: 42 }), { recallId: "r-1", outcome: "pending", reason: "bad_output" });
   assert.equal((await bad({ transcript: "hi", verdict: { verdict: "maybe", confidence: 0.99 } })).reason, "bad_output");
+  assert.equal((await bad({ transcript: "hi", verdict: { verdict: "pass", confidence: "high" } })).reason, "bad_output");
+  assert.equal((await bad({ transcript: "hi", verdict: { verdict: "pass", confidence: NaN } })).reason, "low_confidence");
+  assert.deepEqual(await bad({ transcript: "hi", verdict: { verdict: "fail", confidence: 0.9 } }), { recallId: "r-1", outcome: "failed", reason: "judged" });
   const q = await askRecallQuestions(deps(replay({ questions: "nope" })), ctx);
   assert.equal(q.source, "fallback");
 });
