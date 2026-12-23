@@ -6,16 +6,25 @@ export const DEFAULT_STAGING_API_URL = 'https://rift-staging-api.fly.dev';
 const RANKS = new Set(['E', 'D', 'C', 'B', 'A', 'S']);
 const posInt = (raw, fallback) => (Number.isInteger(Number(raw)) && Number(raw) > 0 ? Number(raw) : fallback);
 
-export function resolveSmokeConfig(env = {}) {
-  const rawUrl = env.STAGING_API_URL?.trim() || (env.STAGING_ENV_READY === 'true' ? DEFAULT_STAGING_API_URL : '');
-  if (!rawUrl) return { skip: true, reason: 'staging environment/URL is not configured' };
+function parseHttpUrl(rawUrl) {
   let parsed;
   try { parsed = new URL(rawUrl); } catch { throw new Error('Invalid STAGING_API_URL: must be an http(s) URL'); }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') throw new Error('Invalid STAGING_API_URL: must use http or https');
+  return parsed;
+}
+
+/** A bearer token only travels over https, except to a loopback host. */
+function assertTokenTransport(token, url) {
+  const loopback = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
+  if (token && url.protocol !== 'https:' && !loopback) throw new Error('STAGING_SMOKE_TOKEN requires an https STAGING_API_URL');
+}
+
+export function resolveSmokeConfig(env = {}) {
+  const rawUrl = env.STAGING_API_URL?.trim() || (env.STAGING_ENV_READY === 'true' ? DEFAULT_STAGING_API_URL : '');
+  if (!rawUrl) return { skip: true, reason: 'staging environment/URL is not configured' };
+  const parsed = parseHttpUrl(rawUrl);
   const token = env.STAGING_SMOKE_TOKEN?.trim() || null;
-  if (token && parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
-    throw new Error('STAGING_SMOKE_TOKEN requires an https STAGING_API_URL');
-  }
+  assertTokenTransport(token, parsed);
   return {
     skip: false, baseUrl: rawUrl.replace(/\/+$/, ''), token,
     timeoutMs: posInt(env.STAGING_SMOKE_TIMEOUT_MS, 10_000), pollMs: posInt(env.STAGING_SMOKE_POLL_MS, 1_000),
