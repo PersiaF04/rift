@@ -4,6 +4,7 @@ import type { Db, Isolation, Row } from '../../db/ports.ts';
 import { grantOnce } from '../progression/index.ts';
 import { canTransition } from './appeals.ts';
 import type { AppealRecord, AppealRoute, AppealStatus, AppealStore, XpAward } from './appeals.ts';
+import { onlyRow } from '../../db/rows.ts';
 
 /** Decide is a read-then-write race (two housemates tap at once): SERIALIZABLE plus FOR UPDATE and the award uniques (DDIA 8). */
 export const APPEAL_DECIDE_ISOLATION: Isolation = 'SERIALIZABLE';
@@ -49,7 +50,7 @@ export function createPgAppealStore(db: Db): AppealStore {
           return hit.proofId === rec.proofId && hit.playerId === rec.playerId ? { ok: true, appeal: hit, created: false } : { ok: false, error: 'idempotency_conflict' };
         }
         const byProof = await tx.query(`SELECT ${COLS} FROM appeals WHERE proof_id = $1`, [rec.proofId]);
-        return { ok: true, appeal: toRecord(byProof.rows[0]), created: false };
+        return { ok: true, appeal: toRecord(onlyRow(byProof.rows, 'appeal by proof')), created: false };
       }, { isolation: 'READ COMMITTED' });
     },
     async listOpen(filter) {
@@ -83,7 +84,7 @@ export function createPgAppealStore(db: Db): AppealStore {
            WHERE appeal_id = $1 RETURNING ${COLS}`,
           [appealId, outcome, now, deciderId, deciderKind, reason, xpAward?.xp ?? 0],
         );
-        return { ok: true, appeal: toRecord(upd.rows[0]), xpAward };
+        return { ok: true, appeal: toRecord(onlyRow(upd.rows, 'appeal decide')), xpAward };
       }, { isolation: APPEAL_DECIDE_ISOLATION });
     },
     async get(appealId) {

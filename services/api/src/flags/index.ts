@@ -25,17 +25,15 @@ export const DEFAULT_FLAG_TTL_MS = 5_000;
 /** Pure deterministic evaluation: kill switch, per-player override, then rollout bucket + variant. */
 export function evaluateFlag(flag: FlagDef, playerId: string): FlagResult {
   if (!flag.enabled) return { key: flag.key, enabled: false, variant: flag.fallback, reason: 'disabled' };
-  if (flag.overrides && Object.hasOwn(flag.overrides, playerId)) {
-    return { key: flag.key, enabled: true, variant: flag.overrides[playerId], reason: 'override' };
-  }
+  const override = flag.overrides && Object.hasOwn(flag.overrides, playerId) ? flag.overrides[playerId] : undefined;
+  if (override !== undefined) return { key: flag.key, enabled: true, variant: override, reason: 'override' };
   const pct = Number.isFinite(flag.rolloutPct) ? Math.max(0, Math.min(100, flag.rolloutPct)) : 0;
   const digest = createHash('sha256').update(`${flag.key}:${playerId}`).digest();
   if (digest.readUInt32BE(0) % 100 >= pct) {
     return { key: flag.key, enabled: false, variant: flag.fallback, reason: 'rollout' };
   }
-  const variant = flag.variants.length > 0
-    ? flag.variants[digest.readUInt32BE(4) % flag.variants.length]
-    : flag.fallback;
+  // With no variants the index is NaN, so the fallback serves.
+  const variant = flag.variants[digest.readUInt32BE(4) % flag.variants.length] ?? flag.fallback;
   return { key: flag.key, enabled: true, variant, reason: 'variant' };
 }
 

@@ -26,7 +26,7 @@ function checkClientData(clientDataJSON: string, type: string, challenge: string
 function checkAuthData(authenticatorData: string, rpId: string) {
   const authData = Buffer.from(authenticatorData, 'base64url');
   if (authData.length < 37 || !safeEq(authData.subarray(0, 32), sha256(Buffer.from(rpId)))) return null;
-  const flags = authData[32];
+  const flags = authData.readUInt8(32);
   if ((flags & FLAG_UP) === 0 || (flags & FLAG_UV) === 0) return null;
   return { authData, signCount: authData.readUInt32BE(33) };
 }

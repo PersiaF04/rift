@@ -38,7 +38,7 @@ async function evaluateReadiness(db: Db, modules: Record<string, ModuleCheck>) {
 const ROUTES = new Set(['/healthz', '/readyz', '/flags']);
 
 export function routeOf(req: IncomingMessage): string | undefined {
-  const path = (req.url ?? '').split('?')[0];
+  const [path = ''] = (req.url ?? '').split('?');
   return req.method === 'GET' && ROUTES.has(path) ? path : undefined;
 }
 
