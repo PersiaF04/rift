@@ -35,21 +35,35 @@ const FORBIDDEN_KEY = /frame|image|pixel|uri|blob|base64|bytes|data/i;
 const VALID_KINDS = new Set<string>(['face', 'text', 'screen', 'document']);
 const isNonNegInt = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0;
 
-export function sanitizeAuditRow(input: unknown): AuditRow | null {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
-  const raw = input as Record<string, unknown>;
-  if (Object.keys(raw).some((k) => FORBIDDEN_KEY.test(k))) return null;
-  if (typeof raw.proofId !== 'string' || raw.proofId.trim().length === 0) return null;
-  if (raw.verdict !== 'passed' && raw.verdict !== 'failed') return null;
-  if (!isNonNegInt(raw.regionCount)) return null;
-  if (typeof raw.ts !== 'string' || !Number.isFinite(Date.parse(raw.ts))) return null;
-  if (!raw.regionKinds || typeof raw.regionKinds !== 'object' || Array.isArray(raw.regionKinds)) return null;
+const isPlainObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Per-kind region counts; any unknown kind or non-count value rejects the whole row. */
+function parseRegionKinds(v: unknown): Partial<Record<RegionKind, number>> | null {
+  if (!isPlainObject(v)) return null;
   const regionKinds: Partial<Record<RegionKind, number>> = {};
-  for (const [k, v] of Object.entries(raw.regionKinds as Record<string, unknown>)) {
-    if (!VALID_KINDS.has(k) || !isNonNegInt(v)) return null;
-    regionKinds[k as RegionKind] = v;
+  for (const [k, n] of Object.entries(v)) {
+    if (!VALID_KINDS.has(k) || !isNonNegInt(n)) return null;
+    regionKinds[k as RegionKind] = n;
   }
-  return { proofId: raw.proofId, verdict: raw.verdict, regionCount: raw.regionCount, regionKinds, ts: raw.ts };
+  return regionKinds;
+}
+
+type AuditScalars = Pick<AuditRow, 'proofId' | 'verdict' | 'regionCount' | 'ts'>;
+
+function hasValidScalars(raw: Record<string, unknown>): raw is Record<string, unknown> & AuditScalars {
+  if (typeof raw.proofId !== 'string' || raw.proofId.trim().length === 0) return false;
+  if (raw.verdict !== 'passed' && raw.verdict !== 'failed') return false;
+  return isNonNegInt(raw.regionCount) && typeof raw.ts === 'string' && Number.isFinite(Date.parse(raw.ts));
+}
+
+/** Accepts only a known-shape row with no key that could carry pixels (frame, image, uri, base64...). */
+export function sanitizeAuditRow(input: unknown): AuditRow | null {
+  if (!isPlainObject(input)) return null;
+  if (Object.keys(input).some((k) => FORBIDDEN_KEY.test(k))) return null;
+  if (!hasValidScalars(input)) return null;
+  const regionKinds = parseRegionKinds(input.regionKinds);
+  if (!regionKinds) return null;
+  return { proofId: input.proofId, verdict: input.verdict, regionCount: input.regionCount, regionKinds, ts: input.ts };
 }
 
 export function dedupeByProofId(rows: readonly AuditRow[]): { unique: AuditRow[]; batchDuplicates: number } {

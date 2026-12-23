@@ -51,22 +51,16 @@ export function bucketKey(isoTs: string, bucket: BucketSize): string {
   return d.toISOString();
 }
 
-export function computeAuditMetrics(
-  rows: readonly AuditRow[],
-  opts: { bucket?: BucketSize | undefined; warnRate?: number; alertRate?: number } = {},
-): AuditMetrics {
-  const bucket = opts.bucket ?? 'hour';
-  const warnRate = opts.warnRate ?? DEFAULT_WARN_RATE;
-  const alertRate = opts.alertRate ?? DEFAULT_ALERT_RATE;
-  const regionTotals: Record<RegionKind, number> = { face: 0, text: 0, screen: 0, document: 0 };
-  const byBucket = new Map<string, { total: number; passed: number; failed: number }>();
+function regionTotalsOf(rows: readonly AuditRow[]): Record<RegionKind, number> {
+  const totals: Record<RegionKind, number> = { face: 0, text: 0, screen: 0, document: 0 };
+  for (const row of rows) for (const k of KINDS) totals[k] += row.regionKinds[k] ?? 0;
+  return totals;
+}
 
-  let passed = 0; let failed = 0; let totalRegions = 0;
+/** Pass/fail counts per UTC hour or day, oldest first. */
+function timeBuckets(rows: readonly AuditRow[], bucket: BucketSize): AuditTimeBucket[] {
+  const byBucket = new Map<string, { total: number; passed: number; failed: number }>();
   for (const row of rows) {
-    if (row.verdict === 'failed') failed++;
-    else passed++;
-    totalRegions += row.regionCount;
-    for (const k of KINDS) regionTotals[k] += row.regionKinds[k] ?? 0;
     const key = bucketKey(row.ts, bucket);
     const b = byBucket.get(key) ?? { total: 0, passed: 0, failed: 0 };
     b.total++;
@@ -74,12 +68,25 @@ export function computeAuditMetrics(
     else b.passed++;
     byBucket.set(key, b);
   }
-
-  const total = rows.length;
-  const failureRate = total === 0 ? null : failed / total;
-  const buckets: AuditTimeBucket[] = [...byBucket.entries()]
+  return [...byBucket.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([bucketStart, b]) => ({ bucketStart, ...b, failureRate: b.failed / b.total }));
+}
+
+export function computeAuditMetrics(
+  rows: readonly AuditRow[],
+  opts: { bucket?: BucketSize | undefined; warnRate?: number; alertRate?: number } = {},
+): AuditMetrics {
+  const bucket = opts.bucket ?? 'hour';
+  const warnRate = opts.warnRate ?? DEFAULT_WARN_RATE;
+  const alertRate = opts.alertRate ?? DEFAULT_ALERT_RATE;
+  const regionTotals = regionTotalsOf(rows);
+  const failed = rows.filter((r) => r.verdict === 'failed').length;
+  const totalRegions = rows.reduce((sum, r) => sum + r.regionCount, 0);
+
+  const total = rows.length, passed = total - failed;
+  const failureRate = total === 0 ? null : failed / total;
+  const buckets = timeBuckets(rows, bucket);
 
   return {
     total, passed, failed, failureRate, status: evaluateAlertStatus(failureRate, warnRate, alertRate),
