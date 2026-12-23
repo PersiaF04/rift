@@ -29,28 +29,45 @@ function parseFlow(file) {
   return { appId: header.match(/^appId:\s*(\S+)/m)?.[1], tags: [...header.matchAll(/^\s*-\s*(\S+)/gm)].map((m) => m[1]), steps };
 }
 
-async function screenView(s, provider, lens) {
+/** Onboarding screens render fixed copy, not loaded data. */
+function staticView(s) {
   if (s.name === "Welcome" || s.name === "CameraPriming") {
     const w = welcomeContent(s.name, s.params?.page);
     return { texts: [w.step, w.title, w.body, w.primary, w.secondary].filter(Boolean), buttons: [w.primary, w.secondary] };
   }
-  if (s.name === "Tutorial") {
-    const t = tutorial[s.step];
-    return { texts: [t.kicker, t.title, t.body, t.action], buttons: [t.action] };
-  }
+  if (s.name !== "Tutorial") return null;
+  const t = tutorial[s.step];
+  return { texts: [t.kicker, t.title, t.body, t.action], buttons: [t.action] };
+}
+
+async function screenView(s, provider, lens) {
+  const fixed = staticView(s);
+  if (fixed) return fixed;
   const loaded = await loadScreen(s.name, provider, lens);
   assert.equal(loaded.kind, "ready", `${s.name} not ready`);
   const r = route(s.name);
-  const v = s.name === "Result" && s.appeal ? appealView(s.appeal) : null;
-  // ResultScreen swaps the neutral route title for the verdict's own once it loads.
-  const title = s.name === "Result" ? resultTitle((await provider.getVerdict(s.params?.proofId ?? resultProofId)).value) : r.title;
+  const { title, v } = s.name === "Result" ? await resultParts(s, provider) : { title: r.title, v: null };
   return { texts: [title, ...loaded.data.lines, r.primary?.label, v?.title, v?.note, v?.action].filter(Boolean), buttons: [r.primary?.label, v?.action].filter(Boolean) };
+}
+
+/** ResultScreen swaps the neutral route title for the verdict's own once it loads, and shows the appeal panel when one is open. */
+async function resultParts(s, provider) {
+  const verdict = await provider.getVerdict(s.params?.proofId ?? resultProofId);
+  return { title: resultTitle(verdict.value), v: s.appeal ? appealView(s.appeal) : null };
 }
 
 test("config.yaml lists all four journeys and preview.yml wires maestro-e2e", () => {
   assert.deepEqual([...readFileSync(resolve(dir, "config.yaml"), "utf8").matchAll(/^\s*-\s*(\S+)/gm)].map((m) => m[1]), required);
   assert.match(readFileSync(resolve(root, ".github/workflows/preview.yml"), "utf8"), /maestro-e2e:[\s\S]*apps\/mobile\/\.maestro/);
 });
+
+/** Where tapping a visible button leads: an appeal sends, the tutorial advances, anything else follows the route. */
+async function afterTap(s, label, provider) {
+  if (s.name === "Result" && label === "Appeal") return { ...s, appeal: afterSend(await provider.appeal(resultProofId, "maestro-key")) };
+  if (s.name !== "Tutorial") return { ...destination(s.name, s.params), step: 0, appeal: null };
+  const next = nextTutorialStep(s.step);
+  return next === undefined ? { ...tutorialComplete, step: 0, appeal: null } : { ...s, step: next };
+}
 
 for (const file of required) {
   test(`Maestro flow ${file} matches appId, deep links, copy and navigation`, async () => {
@@ -75,11 +92,7 @@ for (const file of required) {
       const view = await screenView(s, provider, lens);
       if (cmd === "assertVisible") { assert.ok(view.texts.includes(arg), `${file}: "${arg}" not on ${s.name}`); continue; }
       assert.ok(view.buttons.includes(arg), `${file}: button "${arg}" not on ${s.name}`);
-      if (s.name === "Result" && arg === "Appeal") s = { ...s, appeal: afterSend(await provider.appeal(resultProofId, "maestro-key")) };
-      else if (s.name === "Tutorial") {
-        const next = nextTutorialStep(s.step);
-        s = next === undefined ? { ...tutorialComplete, step: 0, appeal: null } : { ...s, step: next };
-      } else s = { ...destination(s.name, s.params), step: 0, appeal: null };
+      s = await afterTap(s, arg, provider);
     }
   });
 }
