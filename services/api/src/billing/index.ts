@@ -20,3 +20,5 @@ export type { RestoreDeps, RestoreResult } from './restore.ts';
 export { stripeSubscriptionToEvent } from './stripe-events.ts';
 export { verifyPlayRtdnPush } from './play-rtdn.ts';
 export type { GoogleJwk, PlayRtdnFailure, PlayRtdnOptions, PlayRtdnResult } from './play-rtdn.ts';
+export { verifyAppleJws } from './apple-jws.ts';
+export type { AppleJwsFailure, AppleJwsOptions, AppleJwsResult } from './apple-jws.ts';

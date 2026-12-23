@@ -12,6 +12,8 @@ test("RiftOpening, ProofSeal and RankUpCeremony use signature specs, timeline pl
   assert.match(seal, /proofSealSpec/);
   assert.match(rank, /rankUpSpec/);
   assert.match(rank, /rollupStats/);
+  assert.match(rank, /rollupProgress\(spec, frame\.id, fraction\)/);
+  assert.doesNotMatch(rank, /onComplete: \(\) => setProgress\(1\)/);
   assert.match(timeline, /spec\.frames/);
   assert.match(timeline, /refs\.current\.feedback\?\.onFrame/);
   for (const src of [rift, seal, rank]) {

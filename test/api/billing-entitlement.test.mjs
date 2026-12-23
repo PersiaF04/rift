@@ -66,3 +66,25 @@ test('applySubscriptionEvent enforces monotonic ordering, grace transitions, and
   assert.throws(() => applySubscriptionEvent(restored.record, { ...base, playerId: 'p2', eventId: 'e4', kind: 'restored', occurredAt: 3000 }), /receipt_owned_by_another_player/);
   assert.throws(() => applySubscriptionEvent(restored.record, { ...base, originalTransactionId: 'other', eventId: 'e5', kind: 'renewed', occurredAt: 3100 }), /subscription_identity_mismatch/);
 });
+
+test('revoked is terminal against restore and non-purchase events, while a new purchase still grants', () => {
+  const base = { provider: 'storekit', originalTransactionId: 'orig-10', playerId: 'p1', currentPeriodEnd: 5000 };
+  const bought = applySubscriptionEvent(null, { ...base, eventId: 'r1', kind: 'purchased', occurredAt: 1000 });
+  const revoked = applySubscriptionEvent(bought.record, { ...base, eventId: 'r2', kind: 'revoked', occurredAt: 2000 });
+  assert.equal(revoked.record.state, 'revoked');
+
+  for (const [eventId, kind] of [['r3', 'restored'], ['r4', 'entered_grace'], ['r5', 'canceled']]) {
+    const ignored = applySubscriptionEvent(revoked.record, { ...base, eventId, kind, occurredAt: 3000, currentPeriodEnd: 9000, graceEndsAt: 9000 });
+    assert.equal(ignored.applied, false);
+    assert.equal(ignored.record.state, 'revoked');
+    assert.equal(resolveEntitlement([ignored.record], 3500).tier, 'free');
+  }
+
+  const freshTx = applySubscriptionEvent(null, { ...base, originalTransactionId: 'orig-11', eventId: 'r6', kind: 'purchased', occurredAt: 4000, currentPeriodEnd: 9000 });
+  assert.equal(resolveEntitlement([revoked.record, freshTx.record], 4500).tier, 'paid');
+
+  const repurchased = applySubscriptionEvent(revoked.record, { ...base, eventId: 'r7', kind: 'purchased', occurredAt: 4000, currentPeriodEnd: 9000 });
+  assert.equal(repurchased.applied, true);
+  assert.equal(repurchased.record.state, 'active');
+  assert.equal(resolveEntitlement([repurchased.record], 4500).tier, 'paid');
+});

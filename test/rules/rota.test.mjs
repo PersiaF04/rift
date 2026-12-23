@@ -46,3 +46,8 @@ test('swaps: valid exchange conserves total effort; invalid ones are refused', (
   assert.deepEqual(applySwap(asg, 'bath', 'nope'), { ok: false, reason: 'unknown_chore' });
   assert.deepEqual(applySwap(asg, 'dishes', 'bins'), { ok: false, reason: 'same_member' });
 });
+
+test('loadsAfter adds nothing for a chore the plan left unassigned, and keeps prior loads', () => {
+  const chores = [{ id: 'dishes', effort: 2 }, { id: 'bins', effort: 1 }];
+  assert.deepEqual(loadsAfter({ a: 3, b: 1 }, chores, { dishes: 'b' }), { a: 3, b: 3 });
+});

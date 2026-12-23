@@ -65,12 +65,17 @@ export function createMemoryCredentialStore(): CredentialStore {
 export interface AccountStore {
   resolveOrClaim(provider: IdentityProvider, subject: string, anonymousPlayerId?: string):
     Promise<VerifyOutcome<{ playerId: string; claimedFromAnonymousId?: string }>>;
+  release?(provider: IdentityProvider, subject: string, anonymousPlayerId?: string): Promise<void>;
 }
 
 export function createMemoryAccountStore(nextId = () => `player_${randomBytes(8).toString('hex')}`): AccountStore {
   const byIdentity = new Map<string, string>();
   const claimedAnon = new Set<string>();
   return {
+    async release(provider, subject, anonymousPlayerId) {
+      byIdentity.delete(`${provider}:${subject}`);
+      if (anonymousPlayerId) claimedAnon.delete(anonymousPlayerId);
+    },
     async resolveOrClaim(provider, subject, anonymousPlayerId) {
       const key = `${provider}:${subject}`;
       const existing = byIdentity.get(key);

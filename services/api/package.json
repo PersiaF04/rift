@@ -11,6 +11,7 @@
     "@opentelemetry/resources": "2.12.1",
     "@opentelemetry/sdk-metrics": "2.12.1",
     "@opentelemetry/sdk-trace": "2.12.1",
+    "@rift/contracts": "0.1.0",
     "@rift/rules": "0.1.0",
     "pg": "^8.13.1"
   },
