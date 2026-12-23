@@ -113,6 +113,16 @@ test("Player persona: walks the main Rift loop from Lens through signature momen
   }
 });
 
+test("first-playable names its evidence commits and says where test counts were measured", () => {
+  const doc = readFileSync("docs/first-playable.md", "utf8");
+  const table = doc.split(/^### /m).find((s) => s.startsWith("Evidence commits\n")) ?? "";
+  const commits = [...table.matchAll(/^\| [^|]+ \| `([0-9a-f]{7,40})` \| [^|]+ \|$/gm)].map((m) => m[1]);
+  assert.ok(commits.length > 0, "the Evidence commits table lists at least one commit");
+  for (const line of doc.split("\n").filter((l) => /\d+ tests:/.test(l))) {
+    assert.match(line, /measured locally, not from CI/, `test count must say where it was measured: ${line}`);
+  }
+});
+
 test("first-playable checklist stays not passed while items are unticked and names every blocker", () => {
   const doc = readFileSync("docs/first-playable.md", "utf8");
   const items = [...doc.matchAll(/^- \[( |x)\] (.+)$/gm)].map((m) => ({ checked: m[1] === "x", text: m[2] }));

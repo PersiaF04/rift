@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import { createKeyFactory } from "../../apps/mobile/src/api/idempotency.ts";
-import { detectTimezone, rankAvatarSpec, ranks, showsProfileForm, validateHandle, validateTimezone } from "../../apps/mobile/src/profile/profile.ts";
+import { detectTimezone, energyOptionSpec, rankAvatarSpec, ranks, showsProfileForm, validateHandle, validateTimezone } from "../../apps/mobile/src/profile/profile.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
 import { loadScreen } from "../../apps/mobile/src/screens/load.ts";
 
@@ -80,4 +81,23 @@ test("empty ProfileSetup state allows creating and saving a first profile", asyn
   const reopened = await loadScreen("ProfileSetup", replay);
   assert.equal(reopened.kind, "ready");
   assert.deepEqual(reopened.data.lines, ["@first_player", tz.value, "evening"]);
+});
+
+test("the picked energy pattern is marked by edge and marker, never the primary button's fill, and never shifts", () => {
+  for (const scheme of ["light", "dark"]) {
+    const [on, off] = [energyOptionSpec(true, scheme), energyOptionSpec(false, scheme)];
+    assert.equal(on.box.backgroundColor, off.box.backgroundColor);
+    assert.notEqual(on.box.backgroundColor, on.box.borderColor);
+    assert.ok(on.box.borderWidth > off.box.borderWidth);
+    assert.equal(on.box.borderWidth + on.box.padding, off.box.borderWidth + off.box.padding);
+    assert.equal(on.marker.backgroundColor, on.box.borderColor);
+    assert.equal(off.marker.backgroundColor, "transparent");
+  }
+});
+
+test("ProfileSetupScreen frames the form in one System panel with Save profile as the only button", () => {
+  const src = readFileSync("apps/mobile/src/screens/ProfileSetupScreen.tsx", "utf8");
+  assert.match(src, /<SystemPanel kicker=\{t\('profile\.kicker'\)\}/);
+  assert.equal(src.match(/<Button\b/g).length, 1);
+  assert.doesNotMatch(src, /color\.action/);
 });
