@@ -1,10 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, resultTitle, verdictLines, verdictView } from "../../apps/mobile/src/result/verdict.ts";
 import { proofSealSpec } from "../../apps/mobile/src/moments/specs.ts";
-import { sealMotion, triggerSealFeedback } from "../../apps/mobile/src/result/seal.ts";
 import { appealStatusLine, inboxLines, topAppealProofId } from "../../apps/mobile/src/result/inbox.ts";
 
 const rejected = { proofId: "p1", status: "rejected", reason: "Wrong desk.", appealable: true };
@@ -62,19 +61,17 @@ test("Continue goes to RankUp only on an approved rank-up, otherwise Home; proof
   assert.equal(resolveProofId(undefined), resultProofId);
 });
 
-test("the Seal signature moment stamps only approved proofs, with a reduced-motion version and mute-aware feedback", () => {
-  const full = sealMotion("approved", false);
-  const reduced = sealMotion("approved", true);
-  assert.ok(full.from.scale > 1 && full.from.translateY < 0 && full.to.scale === 1);
-  assert.equal(reduced.from.scale, 1);
-  assert.equal(reduced.from.translateY, 0);
-  assert.equal(sealMotion("rejected", false), null);
-  assert.equal(sealMotion("pending_verification", false), null);
-  const cues = [];
-  triggerSealFeedback({ sound: { play: (c) => cues.push(`s:${c}`) }, haptics: { impact: (c) => cues.push(`h:${c}`) } });
-  triggerSealFeedback({ sound: { play: (c) => cues.push(`s:${c}`) }, haptics: { impact: (c) => cues.push(`h:${c}`) }, muted: true });
-  assert.deepEqual(cues, ["s:seal.stamp", "h:seal.stamp", "h:seal.stamp"]);
+test("the Seal moment comes only from moments/ProofSeal; the old result/ SealStamp is gone", () => {
+  const result = readFileSync("apps/mobile/src/screens/ResultScreen.tsx", "utf8");
+  const seal = readFileSync("apps/mobile/src/moments/ProofSeal.tsx", "utf8");
+  assert.match(result, /<ProofSeal status=\{data\.status\}/);
+  assert.doesNotMatch(result, /SealStamp|result\/seal/);
+  assert.match(seal, /const approved = status === 'approved'/);
+  assert.match(seal, /if \(!approved\) return null/);
+  assert.match(seal, /proofSealSpec\(xpAwarded, reducedMotion\)/);
+  for (const gone of ["SealStamp.tsx", "seal.ts"]) assert.equal(existsSync(`apps/mobile/src/result/${gone}`), false, gone);
 });
+
 test("S21 inbox lines spell out open, overturned and upheld appeal outcomes plainly", () => {
   const lines = inboxLines([
     { appealId: "a1", proofId: "p1", riftTitle: "Clear the desk", status: "open", updatedAt: "2026-12-05T10:00:00Z" },
