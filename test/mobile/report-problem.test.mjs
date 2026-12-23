@@ -50,3 +50,22 @@ test("canSend and reportView block send on failed redaction and cover every stat
   assert.equal(reportView(shot, { kind: "failed", error: { kind: "unavailable" } }).action, "Try again");
   assert.equal(reportView(shot, { kind: "sent", receipt: { reportId: "r1", hasScreenshot: true } }).title, "Report sent");
 });
+
+test("reportView gives every screenshot and report state its exact copy", () => {
+  const draft = { kind: "draft" };
+  const shots = [
+    [{ kind: "idle" }, "No screenshot attached.", "Attach redacted screenshot"],
+    [{ kind: "capturing" }, "Redacting screenshot on this phone.", undefined],
+    [{ kind: "ready", frame: { id: "f" }, hidden: [] }, "Screenshot checked on this phone. Nothing private found.", "Remove screenshot"],
+  ];
+  for (const [shot, note, action] of shots) assert.deepEqual([reportView(shot, draft).shotNote, reportView(shot, draft).shotAction], [note, action], shot.kind);
+  const idle = { kind: "idle" };
+  const pick = ({ action, note, title, busy }) => ({ action, note, title, busy });
+  assert.deepEqual(pick(reportView(idle, draft)), { action: "Send report", note: undefined, title: undefined, busy: undefined });
+  assert.deepEqual(pick(reportView(idle, { kind: "failed", error: { kind: "invalid", message: "Describe the problem before sending." } })),
+    { action: "Send report", note: "Describe the problem before sending.", title: undefined, busy: undefined });
+  assert.deepEqual(pick(reportView(idle, { kind: "failed", error: { kind: "offline" } })),
+    { action: "Send report again", note: "You're offline. Your report didn't send.", title: undefined, busy: undefined });
+  assert.deepEqual(pick(reportView(idle, { kind: "sent", receipt: { reportId: "r1", hasScreenshot: false } })),
+    { action: undefined, note: "Sent without a screenshot.", title: "Report sent", busy: undefined });
+});
