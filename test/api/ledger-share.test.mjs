@@ -73,3 +73,15 @@ test('unknown tokens, deleted ledgers, non-owners, and invalid TTLs are rejected
   await ledgers.deleteByPlayer('p1');
   assert.deepEqual(await resolveShareLink(deps, clamped.token), { ok: false, reason: 'not_found' });
 });
+
+test('share link defaults: configured TTL, built-in TTL when unset, and an unlisted, fully visible privacy', async () => {
+  const { clock, deps } = await setup();
+  const configured = await createShareLink(deps, { ledgerId: 'led-1', playerId: 'p1' });
+  assert.equal(configured.expiresAt, new Date(clock.t + 60_000).toISOString());
+  assert.deepEqual(configured.privacy, { visibility: 'unlisted', hideImages: false, hideHousehold: false });
+  const builtIn = await createShareLink({ ...deps, defaultTtlMs: undefined, maxTtlMs: undefined }, { ledgerId: 'led-1', playerId: 'p1' });
+  assert.equal(builtIn.expiresAt, new Date(clock.t + 7 * 24 * 60 * 60_000).toISOString());
+  const partial = await createShareLink(deps, { ledgerId: 'led-1', playerId: 'p1', privacy: { hideImages: true } });
+  assert.deepEqual(partial.privacy, { visibility: 'unlisted', hideImages: true, hideHousehold: false });
+  for (const ttlMs of [NaN, -1, Infinity]) await assert.rejects(() => createShareLink(deps, { ledgerId: 'led-1', playerId: 'p1', ttlMs }), /ttlMs must be positive/);
+});
