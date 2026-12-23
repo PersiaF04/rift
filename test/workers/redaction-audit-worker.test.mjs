@@ -73,3 +73,18 @@ test("worker nacks and never acks when store commit fails", async () => {
   await assert.rejects(() => worker.tick(), /db_down/);
   assert.deepEqual(queue.events, ["nack:m-err:db_down"]);
 });
+
+test("sanitizeAuditRow rejects every malformed field and drops unknown keys", () => {
+  const bad = [
+    null, [row("p")], "p",
+    { ...row("p"), proofId: " " }, { ...row("p"), proofId: 7 },
+    { ...row("p"), regionCount: -1 }, { ...row("p"), regionCount: 1.5 }, { ...row("p"), regionCount: "1" },
+    { ...row("p"), ts: 5 }, { ...row("p"), regionKinds: null }, { ...row("p"), regionKinds: [1] },
+    { ...row("p"), regionKinds: { face: -1 } }, { ...row("p"), regionKinds: { text: 2.5 } },
+    { ...row("p"), base64: "" }, { ...row("p"), pixelData: [] },
+  ];
+  for (const input of bad) assert.equal(sanitizeAuditRow(input), null, JSON.stringify(input));
+  const ok = { proofId: "p-9", verdict: "failed", regionCount: 0, regionKinds: {}, ts: "2026-12-06T09:00:00Z", note: "kept out" };
+  assert.deepEqual(sanitizeAuditRow(ok), { proofId: "p-9", verdict: "failed", regionCount: 0, regionKinds: {}, ts: ok.ts });
+  assert.deepEqual(sanitizeAuditRow({ ...row("p-10"), regionKinds: { face: 1, text: 0, screen: 2, document: 3 } }).regionKinds, { face: 1, text: 0, screen: 2, document: 3 });
+});
