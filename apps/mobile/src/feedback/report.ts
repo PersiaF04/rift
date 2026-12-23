@@ -27,21 +27,33 @@ export async function submitProblemReport(
 export const canSend = (description: string, shot: ScreenshotState, report: ReportState): boolean =>
   description.trim().length > 0 && shot.kind !== 'capturing' && shot.kind !== 'failed' && report.kind !== 'sending' && report.kind !== 'sent';
 
-export function reportView(shot: ScreenshotState, report: ReportState) {
-  const shotNote = shot.kind === 'idle' ? 'No screenshot attached.'
+const shotNote = (shot: ScreenshotState) =>
+  shot.kind === 'idle' ? 'No screenshot attached.'
     : shot.kind === 'capturing' ? 'Redacting screenshot on this phone.'
     : shot.kind === 'failed' ? 'Screenshot redaction failed. Nothing was sent. Retry or remove it.'
     : shot.hidden.length ? `Screenshot redacted on this phone (hidden: ${shot.hidden.join(', ')}).`
     : 'Screenshot checked on this phone. Nothing private found.';
-  const shotAction = shot.kind === 'idle' ? 'Attach redacted screenshot'
-    : shot.kind === 'failed' ? 'Retry redaction' : shot.kind === 'ready' ? 'Remove screenshot' : undefined;
-  const status = report.kind === 'draft' ? { action: 'Send report' }
+
+const shotActions: Record<ScreenshotState['kind'], string | undefined> = {
+  idle: 'Attach redacted screenshot', capturing: undefined, failed: 'Retry redaction', ready: 'Remove screenshot',
+};
+
+type ReportStatus = { action?: string; note?: string; title?: string; busy?: boolean };
+
+// An offline or invalid send keeps the report and says why; any other failure offers a plain retry.
+const failedStatus = (error: ApiError): ReportStatus =>
+  error.kind === 'offline' ? { action: 'Send report again', note: "You're offline. Your report didn't send." }
+    : error.kind === 'invalid' ? { action: 'Send report', note: error.message }
+    : { action: 'Try again', note: "Your report didn't send. Nothing was lost." };
+
+const reportStatus = (report: ReportState): ReportStatus =>
+  report.kind === 'draft' ? { action: 'Send report' }
     : report.kind === 'sending' ? { action: 'Sending report', busy: true }
     : report.kind === 'sent' ? { title: 'Report sent', note: report.receipt.hasScreenshot ? 'Sent with a redacted screenshot.' : 'Sent without a screenshot.' }
-    : report.error.kind === 'offline' ? { action: 'Send report again', note: "You're offline. Your report didn't send." }
-    : report.error.kind === 'invalid' ? { action: 'Send report', note: report.error.message }
-    : { action: 'Try again', note: "Your report didn't send. Nothing was lost." };
-  return { shotNote, shotAction, ...status };
+    : failedStatus(report.error);
+
+export function reportView(shot: ScreenshotState, report: ReportState) {
+  return { shotNote: shotNote(shot), shotAction: shotActions[shot.kind], ...reportStatus(report) };
 }
 
 export type ReportView = ReturnType<typeof reportView>;
