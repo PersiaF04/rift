@@ -38,11 +38,13 @@ export function cancelView(step: CancelStep): CancelView {
   }
 }
 
+const storeNames: Record<NonNullable<Entitlement['store']>, string> = { storekit: 'App Store', play: 'Google Play', stripe: 'web' };
+
 export function entitlementSummary(e: Entitlement): string {
   switch (e.status) {
     case 'free': return 'Free tier: solo play, one household, and core quests.';
     case 'trial': return 'RIFT Pro trial active.';
-    case 'active': return `RIFT Pro active${e.store ? ` via ${e.store === 'storekit' ? 'App Store' : e.store === 'play' ? 'Google Play' : 'web'}` : ''}.`;
+    case 'active': return `RIFT Pro active${e.store ? ` via ${storeNames[e.store]}` : ''}.`;
     case 'grace': return `Payment grace period${e.graceUntil ? ` until ${e.graceUntil.slice(0, 10)}` : ''}. Update billing in your store.`;
     case 'cancelled': return 'Cancelled: access continues until the current period ends.';
     case 'expired': return 'Expired: back on the free tier.';
