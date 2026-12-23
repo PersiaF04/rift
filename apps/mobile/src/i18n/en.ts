@@ -232,7 +232,8 @@ export const en = {
   'questEditor.titleLabel': 'Quest title', 'questEditor.title_required': 'Give your quest a title.',
   'questEditor.title_too_long': 'Keep the title to 80 characters or fewer.', 'questEditor.proof_kind_not_allowed': 'Pick a proof that fits this quest.',
   'questEditor.saveFailed': "Couldn't save that quest. Try again.", 'questEditor.writeOwn': 'Write your own',
-  'questLibrary.addFailed': "Couldn't add that quest. Try again.",
+  'questLibrary.addFailed': "Couldn't add that quest. Try again.", 'questLibrary.kicker': 'QUESTS // LIBRARY',
+  'questLibrary.intro': 'Pick one quest to add to your board.', 'questLibrary.filter': 'Show',
 } as const satisfies Record<string, string | PluralForms>;
 
 export type MessageKey = keyof typeof en;
