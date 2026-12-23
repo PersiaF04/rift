@@ -50,7 +50,7 @@ export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreen
   const ready = state.kind === 'ready';
   return (
     <ActionScroll>
-      <SystemPanel kicker={t('questLibrary.kicker')} title={t('route.QuestLibrary.title')} accent={ready}>
+      <SystemPanel kicker={t('questLibrary.kicker')} accent={ready}>
         {!ready ? <StateView state={state} copy={copyFor('QuestLibrary')} onAction={retry} /> : (
           <>
             <Text muted>{t('questLibrary.intro')}</Text>
