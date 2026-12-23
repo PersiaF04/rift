@@ -5,7 +5,9 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { ApiResult, Household, IdempotencyKey, Member } from '../api/types.ts';
-import { claimConflict, claimFeedback, days, firstClaim, openOffers, rotaWeek, slotActions, swapPeers, swapRequestFeedback, swapResponseFeedback } from '../house/rota.ts';
+import { claimFeedback, days, firstClaim, slotActions, swapRequestFeedback, swapResponseFeedback } from '../house/rota.ts';
+import { rotaView } from '../house/rotaView.ts';
+import { t } from '../i18n/index.ts';
 import { destination, opener, type ParamList } from '../navigation/linking.ts';
 import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
@@ -15,21 +17,9 @@ import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
 import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
-import { t } from '../i18n/index.ts';
 import { useScreen } from './useScreen.ts';
 
 const newKey = createKeyFactory(randomUUID);
-
-function rotaView(house: Household | null, peerId?: string) {
-  if (!house) return { week: [], peers: [], peer: undefined, incoming: [], conflictNote: undefined };
-  const week = rotaWeek(house.members, house.chores, house.claims);
-  const peers = swapPeers(house.members, house.me), conflict = claimConflict(week, house.me);
-  return {
-    week, peers, peer: peers.find((m) => m.id === peerId) ?? peers[0],
-    incoming: openOffers(house.swaps ?? [], week, house.me),
-    conflictNote: conflict ? `${conflict.first.name} claimed it first: ${days[conflict.day]}, ${conflict.chore}. Pick another day.` : undefined,
-  };
-}
 
 // S14: weekly rota with idempotent claims, swap requests (with acceptance), and "Sam claimed it first".
 export function RotaWeekScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
@@ -49,7 +39,6 @@ export function RotaWeekScreen({ navigation, route: nav }: NativeStackScreenProp
 
   useAnnounce(status);
   const { week, peers, peer, incoming, conflictNote } = rotaView(house, peerId);
-  const note = status ?? conflictNote;
   const nameOf = (id: string) => house?.members.find((m) => m.id === id)?.name ?? id;
   const keyFor = (id: string) => keys.current.get(id) ?? (keys.current.set(id, newKey()), keys.current.get(id)!);
   const run = async <T,>(
@@ -69,7 +58,8 @@ export function RotaWeekScreen({ navigation, route: nav }: NativeStackScreenProp
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {state.kind !== 'ready' ? <StateView state={state} copy={copyFor(nav.name)} onAction={retry} /> : (
         <>
-          <RotaAlert note={note} />
+          <RotaAlert note={conflictNote} />
+          {status ? <Text variant="caption" muted>{status}</Text> : null}
           {incoming.length > 0 && (
             <SystemPanel kicker={t('rota.offersKicker')} accent>
               {incoming.map((s) => (

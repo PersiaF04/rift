@@ -40,3 +40,17 @@ test("join/rotate outcomes keep key on transient errors and loading/error/offlin
   assert.deepEqual({ status: inv.status, clearKey: inv.clearKey, navigate: inv.navigate }, { status: "Check the invite code.", clearKey: true, navigate: false });
   assert.equal(rotateOutcome({ ok: false, error: { kind: "offline" } }).clearKey, false);
 });
+
+test("InviteScreen frames the share QR and the join form in SystemPanels with one primary action", async () => {
+  const { readFileSync } = await import("node:fs");
+  const screen = readFileSync("apps/mobile/src/screens/InviteScreen.tsx", "utf8");
+  const en = readFileSync("apps/mobile/src/i18n/en.ts", "utf8");
+  assert.match(screen, /<SystemPanel kicker=\{t\('invite\.shareKicker'\)\} title=\{t\('invite\.shareTitle'\)\}>/);
+  assert.match(screen, /<SystemPanel kicker=\{t\('invite\.joinKicker'\)\} title=\{t\('invite\.heading'\)\} accent=\{!view\.qr\}>/);
+  assert.match(en, /'invite\.shareKicker':\s*'HOUSEHOLD \/\/ INVITE'/);
+  assert.match(en, /'invite\.joinKicker':\s*'KEEPER \/\/ JOIN'/);
+  assert.equal(screen.match(/<Button label=/g)?.length, 2, "join is the only primary; create-new is secondary");
+  assert.match(screen, /<Button label=\{t\('invite\.createNew'\)\} variant="secondary"/);
+  assert.match(screen, /<View accessibilityLiveRegion="polite" style=\{\[styles\.strip\b/);
+  assert.doesNotMatch(screen, /S15 \/\//, "no internal screen codes in the UI");
+});

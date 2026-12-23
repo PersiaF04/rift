@@ -13,24 +13,25 @@ import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
-import { colors, radius, space, touchTarget } from '../theme/tokens.ts';
+import { border, colors, radius, space, touchTarget, typeStyle } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
 const newKey = createKeyFactory(randomUUID);
 const CELL = 6;
 
-function QrCard({ qr, busy, onRotate, card }: { qr: InviteQr; busy: boolean; onRotate: () => void; card: object[] }) {
+function QrCard({ qr, busy, onRotate }: { qr: InviteQr; busy: boolean; onRotate: () => void }) {
   if (qr.expired) return (
-    <View style={card}>
+    <>
       <Text variant="body">{t('invite.expired')}</Text>
       <Button label={t('invite.createNew')} variant="secondary" disabled={busy} onPress={onRotate} />
-    </View>
+    </>
   );
   return (
-    <View style={card}>
+    <View style={styles.qrCard}>
       {qr.matrix ? (
         <View accessible accessibilityRole="image" accessibilityLabel={`Invite QR code for ${qr.link}`}
           style={[styles.qrFrame, { backgroundColor: colors.light.surface }]}>
@@ -41,8 +42,19 @@ function QrCard({ qr, busy, onRotate, card }: { qr: InviteQr; busy: boolean; onR
           ))}
         </View>
       ) : null}
-      <Text variant="body">{`Invite code ${qr.code}`}</Text>
+      <Text variant="caption" muted>{t('invite.codeLabel')}</Text>
+      <Text variant="title" selectable accessibilityLabel={`Invite code ${qr.code}`}>{qr.code}</Text>
       <Text variant="caption" muted>{`${qr.link} · Expires ${qr.expiresAt.slice(0, 10)}`}</Text>
+    </View>
+  );
+}
+
+function StatusStrip({ status }: { status?: string }) {
+  const { color } = useTheme();
+  if (!status) return null;
+  return (
+    <View accessibilityLiveRegion="polite" style={[styles.strip, { borderLeftColor: color.action, backgroundColor: color.ground }]}>
+      <Text variant="body">{status}</Text>
     </View>
   );
 }
@@ -100,25 +112,32 @@ export function InviteScreen({ navigation, route }: NativeStackScreenProps<Param
     setStatus(out.status);
   });
 
-  const card = [styles.qrCard, { backgroundColor: color.surface, borderColor: color.border }];
   return (
-    <ScrollView contentContainerStyle={[styles.root, { backgroundColor: color.ground }]}>
-      <Text variant="title" accessibilityRole="header">{t('invite.heading')}</Text>
-      {view.qr ? <QrCard qr={view.qr} busy={busy} onRotate={rotate} card={card} /> : <Text variant="body" muted>{t('invite.enterHint')}</Text>}
-      <TextInput value={input} onChangeText={(v) => { setInput(v); joinKey.current = null; }} placeholder={view.qr?.code ?? 'FLAT3-7Q2K'}
-        placeholderTextColor={color.textMuted} autoCapitalize="characters" accessibilityLabel={t('invite.inputLabel')}
-        style={[styles.input, { color: color.text, backgroundColor: color.surface, borderColor: color.border }]} />
-      {status ? <Text variant="body" accessibilityLiveRegion="polite">{status}</Text> : null}
-      <Button label={t('invite.join')} disabled={busy} onPress={join} />
+    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.root}>
+      {view.qr ? (
+        <SystemPanel kicker={t('invite.shareKicker')} title={t('invite.shareTitle')}>
+          <QrCard qr={view.qr} busy={busy} onRotate={rotate} />
+        </SystemPanel>
+      ) : null}
+      <SystemPanel kicker={t('invite.joinKicker')} title={t('invite.heading')} accent={!view.qr}>
+        <Text variant="body" muted>{t('invite.enterHint')}</Text>
+        <Text variant="label">{t('invite.inputLabel')}</Text>
+        <TextInput value={input} onChangeText={(v) => { setInput(v); joinKey.current = null; }} placeholder={view.qr?.code ?? 'FLAT3-7Q2K'}
+          placeholderTextColor={color.textMuted} autoCapitalize="characters" accessibilityLabel={t('invite.inputLabel')}
+          style={[styles.input, typeStyle('body'), { color: color.text, backgroundColor: color.ground, borderColor: color.border }]} />
+        <StatusStrip status={status} />
+        <Button label={t('invite.join')} disabled={busy} onPress={join} />
+      </SystemPanel>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flexGrow: 1, padding: space[6], gap: space[4] },
-  qrCard: { padding: space[4], borderRadius: radius.sm, borderWidth: 1, gap: space[2], alignItems: 'center' },
+  root: { flexGrow: 1, padding: space[4], gap: space[4] },
+  qrCard: { gap: space[2], alignItems: 'center' },
   qrFrame: { padding: CELL * 4, borderRadius: radius.sm },
   qrRow: { flexDirection: 'row' },
   cell: { width: CELL, height: CELL },
-  input: { minHeight: touchTarget, paddingHorizontal: space[4], borderWidth: 1, borderRadius: radius.sm },
+  input: { minHeight: touchTarget, paddingHorizontal: space[4], borderWidth: border.thin, borderRadius: radius.md },
+  strip: { borderLeftWidth: border.thick, paddingHorizontal: space[3], paddingVertical: space[2] },
 });

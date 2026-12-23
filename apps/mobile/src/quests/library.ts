@@ -1,4 +1,4 @@
-import type { NewQuest, QuestKind } from '../api/types.ts';
+import type { NewQuest, ProofKind, QuestKind } from '../api/types.ts';
 
 export type LibraryQuest = NewQuest & { id: string; room?: string };
 
@@ -14,3 +14,16 @@ export const questLibrary: readonly LibraryQuest[] = [
 
 export const filterLibrary = (kind: QuestKind | 'all') =>
   kind === 'all' ? questLibrary : questLibrary.filter((q) => q.kind === kind);
+
+export type LibraryFilter = QuestKind | 'all';
+export const libraryFilters: readonly { id: LibraryFilter; label: string }[] = [
+  { id: 'all', label: 'All' }, { id: 'chore', label: 'Chores' }, { id: 'coding', label: 'Coding' }, { id: 'reading', label: 'Reading' },
+];
+
+const proofLabel: Record<ProofKind, string> = {
+  camera: 'Camera proof', linked_service: 'Linked service', housemate: 'Housemate check', recall: 'Recall check',
+};
+
+// One readable line per quest: where, how hard, how often and how it is proved.
+export const questDetail = (q: LibraryQuest) =>
+  [q.room, `Effort ${q.effort}`, q.cadence === 'weekly' ? 'Weekly' : 'Daily', proofLabel[q.proofKind]].filter(Boolean).join(' · ');

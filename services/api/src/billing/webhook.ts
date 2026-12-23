@@ -24,8 +24,8 @@ export type WebhookResult =
   | { ok: false; reason: 'invalid_signature' | 'invalid_payload' | 'live_mode_rejected' | 'receipt_owned_by_another_player' };
 
 const WEBHOOK_SECRET = /^whsec_[A-Za-z0-9_]+$/;
-export function verifyStripeSignature(rawBody: string, header: string | undefined, secret: string, nowSec: number, toleranceSec = 300): boolean {
-  if (!header || !WEBHOOK_SECRET.test(secret)) return false;
+/** The `t=` timestamp and every non-empty `v1=` signature from a Stripe-Signature header. */
+function parseSignatureHeader(header: string): { ts: string | undefined; sigs: string[] } {
   let ts: string | undefined;
   const sigs: string[] = [];
   for (const part of header.split(',')) {
@@ -33,6 +33,12 @@ export function verifyStripeSignature(rawBody: string, header: string | undefine
     if (k === 't' && v) ts = v;
     if (k === 'v1' && v) sigs.push(v);
   }
+  return { ts, sigs };
+}
+
+export function verifyStripeSignature(rawBody: string, header: string | undefined, secret: string, nowSec: number, toleranceSec = 300): boolean {
+  if (!header || !WEBHOOK_SECRET.test(secret)) return false;
+  const { ts, sigs } = parseSignatureHeader(header);
   if (!ts || !/^\d+$/.test(ts) || !sigs.length || Math.abs(nowSec - Number(ts)) > toleranceSec) return false;
   const expected = createHmac('sha256', secret).update(`${ts}.${rawBody}`).digest();
   return sigs.some((hex) => /^[0-9a-f]{64}$/i.test(hex) && timingSafeEqual(Buffer.from(hex, 'hex'), expected));
@@ -62,22 +68,49 @@ export function createMemoryWebhookStore(): WebhookStore {
 }
 
 type StripeEvent = { id?: string; type?: string; created?: number; livemode?: boolean; data?: { object?: { id?: string; status?: string; cancel_at_period_end?: boolean; current_period_start?: number; current_period_end?: number; items?: { data?: { current_period_end?: number; current_period_start?: number }[] }; client_reference_id?: string; subscription?: string; payment_status?: string; metadata?: Record<string, string> } } };
-export async function handleStripeWebhook(deps: WebhookDeps, rawBody: string, sigHeader: string | undefined): Promise<WebhookResult> {
-  const nowSec = (deps.nowSec ?? (() => Math.floor(Date.now() / 1000)))();
-  if (!verifyStripeSignature(rawBody, sigHeader, deps.webhookSecret, nowSec, deps.toleranceSec)) return { ok: false, reason: 'invalid_signature' };
+type Rejected = Extract<WebhookResult, { ok: false }>;
+type VerifiedEvent = StripeEvent & { id: string; type: string; created: number };
+
+/** A test-mode event with id, type and integer created, or the rejection to return. */
+function parseEvent(rawBody: string): VerifiedEvent | Rejected {
   let event: StripeEvent;
   try { event = JSON.parse(rawBody) as StripeEvent; } catch { return { ok: false, reason: 'invalid_payload' }; }
   if (!event.id || !event.type || !Number.isInteger(event.created)) return { ok: false, reason: 'invalid_payload' };
   if (event.livemode !== false) return { ok: false, reason: 'live_mode_rejected' };
-  if (deps.subscriptions) return handleSubscriptionEvent(deps, deps.subscriptions, event);
-  const obj = event.data?.object, playerId = obj?.client_reference_id ?? obj?.metadata?.player_id;
-  const kind = (event.type === 'checkout.session.completed' && obj?.payment_status !== 'unpaid') || event.type === 'checkout.session.async_payment_succeeded' ? 'grant'
-    : event.type === 'customer.subscription.deleted' ? 'revoke' : null;
-  if (!kind || !playerId) return { ok: true, status: 'ignored', eventId: event.id };
+  return event as VerifiedEvent;
+}
+
+/** Paid checkouts grant, a deleted subscription revokes, everything else is ignored. */
+function checkoutKind(event: VerifiedEvent): EntitlementAction['kind'] | null {
+  const paid = event.data?.object?.payment_status !== 'unpaid';
+  if ((event.type === 'checkout.session.completed' && paid) || event.type === 'checkout.session.async_payment_succeeded') return 'grant';
+  return event.type === 'customer.subscription.deleted' ? 'revoke' : null;
+}
+
+/** The player the event is for and the subscription it concerns (checkout sessions name it in `subscription`). */
+function checkoutTarget(event: VerifiedEvent): { playerId: string | undefined; subscriptionId: string | null } {
+  const obj = event.data?.object;
+  const playerId = obj?.client_reference_id ?? obj?.metadata?.player_id;
   const subscriptionId = typeof obj?.subscription === 'string' ? obj.subscription : (obj?.id ?? null);
-  const occurredAt = event.created!;
+  return { playerId, subscriptionId };
+}
+
+export async function handleStripeWebhook(deps: WebhookDeps, rawBody: string, sigHeader: string | undefined): Promise<WebhookResult> {
+  const nowSec = (deps.nowSec ?? (() => Math.floor(Date.now() / 1000)))();
+  if (!verifyStripeSignature(rawBody, sigHeader, deps.webhookSecret, nowSec, deps.toleranceSec)) return { ok: false, reason: 'invalid_signature' };
+  const event = parseEvent(rawBody);
+  if ('ok' in event) return event;
+  if (deps.subscriptions) return handleSubscriptionEvent(deps, deps.subscriptions, event);
+  return handleCheckoutEvent(deps, event);
+}
+
+async function handleCheckoutEvent(deps: WebhookDeps, event: VerifiedEvent): Promise<WebhookResult> {
+  const { playerId, subscriptionId } = checkoutTarget(event);
+  const kind = checkoutKind(event);
+  if (!kind || !playerId) return { ok: true, status: 'ignored', eventId: event.id };
+  const occurredAt = event.created;
   const guard = subscriptionId ? { provider: 'stripe' as const, originalTransactionId: subscriptionId, playerId, occurredAt } : undefined;
-  const status = await deps.store.applyOnce(event.id, event.type, () => deps.onEntitlement({ eventId: event.id!, playerId, kind, subscriptionId, occurredAt }), guard);
+  const status = await deps.store.applyOnce(event.id, event.type, () => deps.onEntitlement({ eventId: event.id, playerId, kind, subscriptionId, occurredAt }), guard);
   if (status === 'conflict') return { ok: false, reason: 'receipt_owned_by_another_player' };
   return { ok: true, status, eventId: event.id };
 }
