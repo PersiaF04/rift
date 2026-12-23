@@ -36,7 +36,7 @@ function verifiedClaims(auth: string | undefined, jwks: PlayRtdnOptions['jwks'])
   const [, h, p, s] = m as unknown as [string, string, string, string];
   const header = json(fromB64(h, 'base64url'));
   const jwk = header?.alg === 'RS256' ? jwks.find((k) => k.kid === header.kid && k.kty === 'RSA') : undefined;
-  if (!jwk) return null;
+  if (!jwk?.n || !jwk.e) return null;
   try {
     const key = createPublicKey({ key: { kty: 'RSA', n: jwk.n, e: jwk.e }, format: 'jwk' });
     return verify('sha256', Buffer.from(`${h}.${p}`), key, Buffer.from(s, 'base64url')) ? json(fromB64(p, 'base64url')) : null;
