@@ -37,3 +37,26 @@ test('drift is rejected', () => {
     assert.equal(checkSubmissionReadiness(d).ok, false, String(mutate));
   }
 });
+
+test('each drift names its exact problem, in listing, privacy, then copy order', () => {
+  const d = load();
+  d.listing.urls.support = 'not a url';
+  d.listing.urls.marketing = 'https://www.yourdomain.com/rift';
+  Object.assign(d.privacy.commitments, { zeroRetentionAiTiersOnly: false, modelsTrainedOnUserData: true, thirdPartyAdTracking: true, accountHardDeleteMaxDays: -1 });
+  d.inventoryText = 'no retention promise here';
+  d.listing.ageRating = {};
+  d.listing.appStore.description = '';
+  d.listing.googlePlay.fullDescription = 'Rank E to S';
+  assert.deepEqual(checkSubmissionReadiness(d).problems, [
+    'urls.marketing uses placeholder host www.yourdomain.com',
+    'urls.support is not a valid URL',
+    'data inventory no longer states zero-retention',
+    'commitments.zeroRetentionAiTiersOnly must be true',
+    'commitments.modelsTrainedOnUserData must be false',
+    'commitments.thirdPartyAdTracking must be false',
+    'under-13 users must be excluded in listing and privacy labels',
+    'deletion window differs between commitments and Play Data Safety',
+    'listing copy lacks required claim /redacted on your phone/i',
+    'listing copy lacks required claim /zero-retention/i',
+  ]);
+});
