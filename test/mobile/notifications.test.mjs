@@ -71,3 +71,23 @@ test("replay serves inbox and notification settings, and saveNotificationSetting
   assert.equal((await p.saveNotificationSettings({ ...initial, weeklyCap: 7, smartSend: false }, key)).value.weeklyCap, 7);
   assert.equal((await p.getNotificationSettings()).value.weeklyCap, 20);
 });
+
+test("long hosts take a query id, short hosts only a path id, and unknown or prototype hosts open nothing", () => {
+  const links = [
+    ["rift://rift-window?riftId=rift-desk", { name: "RiftWindow", params: { riftId: "rift-desk" } }],
+    ["rift://RESULT?proofId=p1&appealId=a1", { name: "Result", params: { proofId: "p1", appealId: "a1" } }],
+    ["rift://rota-week?householdId=flat-3", { name: "RotaWeek", params: { householdId: "flat-3" } }],
+    ["rift://rota-week/flat-3?day=0", { name: "RotaWeek", params: { householdId: "flat-3", day: 0 } }],
+    ["rift://ledger?ledgerId=2026-W49", { name: "Ledger", params: { ledgerId: "2026-W49" } }],
+    ["rift://rank-up?rank=S", { name: "RankUp", params: { rank: "S" } }],
+    ["rift://friends?duelId=duel-9", { name: "Friends", params: { duelId: "duel-9" } }],
+    ["rift://spot-check?householdId=flat-3", { name: "SpotCheck", params: { householdId: "flat-3" } }],
+  ];
+  for (const [url, expected] of links) assert.deepEqual(parseDeepLink(url), expected, url);
+  const bad = [
+    "rift://rift?riftId=rift-desk", "rift://proof?proofId=p1", "rift://duel?duelId=d1", "rift://spot?householdId=h1", "rift://rota?householdId=h1",
+    "rift://proof/p1?appealId=bad%20id", "rift://rota/flat-3?day=-1", "rift://rota/flat-3?day=1.5",
+    "rift://constructor/1", "rift://__proto__/1", "rift://tostring/1",
+  ];
+  for (const url of bad) assert.equal(parseDeepLink(url), null, url);
+});

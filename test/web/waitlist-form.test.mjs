@@ -41,3 +41,23 @@ test("invalid_input maps to a non-retryable error", async () => {
   assert.equal(out.state.kind, "error");
   assert.equal(out.state.retryable, false);
 });
+
+const render = async (props) => {
+  const [{ createElement }, { renderToStaticMarkup }, { WaitlistForm }] = await Promise.all([
+    import("react"), import("react-dom/server"), import("../../apps/web/src/components/WaitlistForm.ts"),
+  ]);
+  return renderToStaticMarkup(createElement(WaitlistForm, props));
+};
+
+test("form renders the field, the banner and the submit label for each state", async () => {
+  const idle = await render({});
+  assert.match(idle, /<label for="waitlist-email">Email address<\/label><input id="waitlist-email"/);
+  assert.match(idle, />Join waitlist<\/button>/);
+  assert.doesNotMatch(idle, /role="alert"|disabled/);
+  assert.match(await render({ initialState: { kind: "submitting", email: "a@b.co" } }), /disabled="">Registering…<\/button>/);
+  const joined = await render({ initialState: { kind: "joined", receipt } });
+  assert.match(joined, /<input[^>]*disabled=""/);
+  assert.doesNotMatch(joined, /<button/);
+  assert.match(await render({ initialState: { kind: "offline" } }), /<section class="stack-sm" role="[a-z]+" aria-live="(assertive|polite)"><strong>/);
+  assert.match(await render({ closed: true }), /Sign-ups open soon/);
+});

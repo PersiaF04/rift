@@ -44,13 +44,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
       - name: Contracts compatibility check
         env:
           CONTRACTS_BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
         run: npm run check:contracts
       - name: Contract tests
         run: npm run test:contracts
-      - run: npm test
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Test
+        run: npm test
         env:
           DATABASE_URL: postgres://rift:rift@localhost:5432/rift

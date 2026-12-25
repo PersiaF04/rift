@@ -52,3 +52,14 @@ test("free plan renders Manage subscription but no Cancel subscription button", 
   assert.match(html, /Manage subscription/);
   assert.doesNotMatch(html, /Cancel subscription/);
 });
+
+test("ready export and deletion show status lines in place of their buttons", async () => {
+  const { account } = await createReplayAccountProvider("active").load();
+  const exportJob = { id: "exp_1", status: "ready", progress: 100, downloadUrl: "#export-json-images" };
+  const deletion = { scheduledHardDeleteAt: "2027-01-24", tombstoneNotice: "Audit tombstone kept." };
+  const html = renderToStaticMarkup(createElement(AccountArea, { initialState: { kind: "ready", account: { ...account, exportJob, deletion } } }));
+  assert.match(html, /Export ready \(100%\)\. <a href="#export-json-images">Download archive<\/a>/);
+  assert.match(html, /Deletion scheduled for 2027-01-24\. Audit tombstone kept\./);
+  assert.doesNotMatch(html, /Export my data|delete-confirm/);
+  assert.deepEqual(await runAxe(html), []);
+});
