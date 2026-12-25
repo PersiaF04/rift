@@ -63,3 +63,18 @@ test("a second preload waits for the first, so a cue played after it is loaded a
   assert.equal(await cue, true);
   assert.deepEqual(played, ["system-open"]);
 });
+
+test("play restarts the cue from 0, survives a throwing haptic or player, and reports false for a missing cue", async () => {
+  const seeks = [], played = [];
+  const sfx = createSfxController({
+    loadPlayer: (cue) => (cue === "rank-up" ? null
+      : cue === "stat-up" ? { play() { throw new Error("decoder"); } }
+      : { play: () => played.push(cue), seekTo: (s) => { seeks.push(s); } }),
+    haptic: () => { throw new Error("no taptic engine"); },
+  });
+  await sfx.preload();
+  assert.equal(sfx.play("button-tap", { userGesture: true }), true, "a throwing haptic never blocks the sound");
+  assert.deepEqual([seeks, played], [[0], ["button-tap"]]);
+  assert.equal(sfx.play("stat-up"), false, "a throwing player reports false instead of throwing");
+  assert.equal(sfx.play("rank-up"), false, "a cue whose file failed to load reports false");
+});
