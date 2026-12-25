@@ -22,3 +22,10 @@ test("hands-busy usability record covers every required voice scenario and hones
     assert.ok(usability.includes(term), `usability record missing: ${term}`);
   }
 });
+
+test("VoiceBar always shows a caption: the latest line, else a ready line naming this screen's cue", () => {
+  const src = readFileSync("apps/mobile/src/voice/VoiceBar.tsx", "utf8");
+  assert.match(src, /const caption = snap\.captions\.at\(-1\) \?\? readyCaption\(cue\);/);
+  assert.match(src, /readyCaption = \(cue: string \| undefined\) => \(cue \? `Voice ready\. Say "\$\{cue\}" or start hands-busy Recall\.` : 'Voice ready\.'\)/);
+  assert.match(src, /snap\.handsBusy\s*\? \{ borderColor: color\.action, borderWidth: border\.thick \}\s*: \{ borderColor: color\.border, borderWidth: border\.thin \}/);
+});

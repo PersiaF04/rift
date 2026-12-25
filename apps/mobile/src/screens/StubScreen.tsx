@@ -3,7 +3,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { StyleSheet, View } from 'react-native';
 import type { Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
-import { destination, opener, type ParamList } from '../navigation/linking.ts';
+import { destination, opener, withRift, type ParamList } from '../navigation/linking.ts';
 import { onboardingStep } from '../navigation/onboarding.ts';
 import { copyFor, route, type RouteName } from '../navigation/routes.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -88,12 +88,11 @@ function renderContent(name: RouteName, data: Loaded, color: ColorMap) {
 export function StubScreen({ navigation, route: nav, children }: Props) {
   const { color } = useTheme();
   const screen = route(nav.name);
-  const step = onboardingStep(nav.name, nav.params?.page);
-  const next = destination(nav.name, nav.params);
-  const { state, retry } = useScreen(nav.name, nav.params?.state, nav.params);
-  const nextParams = state.kind === 'ready' && state.data.riftId
-    ? { ...next?.params, riftId: state.data.riftId } : next?.params;
-  const pushNext = next ? () => opener(navigation).push(next.name, nextParams) : undefined;
+  const { page, state: preview } = nav.params ?? {};
+  const step = onboardingStep(nav.name, page);
+  const { state, retry } = useScreen(nav.name, preview, nav.params);
+  const next = withRift(destination(nav.name, nav.params), state.kind === 'ready' ? state.data.riftId : undefined);
+  const pushNext = next ? () => opener(navigation).push(next.name, next.params) : undefined;
   return (
     <ActionScroll>
       <View style={styles.stack}>

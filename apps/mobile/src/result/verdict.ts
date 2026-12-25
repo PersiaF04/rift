@@ -73,3 +73,7 @@ export function appealView(a: Appeal): AppealView {
       : { title: t('appeal.sentTitle'), note: t('appeal.sentNote') };
   }
 }
+
+// S8 shows no appeal box until there is an appeal, and links to the Inbox once one is open.
+export const appealViewOf = (a: Appeal | null): AppealView | null => (a ? appealView(a) : null);
+export const opensInbox = (a: Appeal | null): boolean => a?.kind === 'open';
