@@ -14,6 +14,7 @@ export async function freshDb({ migrate = true } = {}) {
   if (migrate) await runMigrations(db);
   return {
     db,
+    schema,
     async done() {
       await db.close();
       await admin.query(`DROP SCHEMA ${schema} CASCADE`);
