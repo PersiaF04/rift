@@ -38,6 +38,7 @@ async function harness(t) {
 const req = (nonce) => ({
   riftId: 'r1', taskType: 'chore', effort: 2, nonce,
   attestation: { kind: 'placeholder', nonce, token: null }, afterRef: 'redacted/after.jpg', onDeviceScore: 0.7,
+  redaction: { verdict: 'passed', regionCount: 0 },
 });
 
 test('8 concurrent duplicate submits plus a late retry: one proof, one job, one outbox row, same receipt', { skip }, async (t) => {

@@ -34,13 +34,16 @@ function nowMs(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
 
+// Reads a grid cell; every caller stays inside the GRID x GRID bounds, so 0 is never used in practice.
+const cell = (lum: Float32Array, gx: number, gy: number) => lum[gy * GRID + gx] ?? 0;
+
 function computeEdges(lum: Float32Array): [number, number] {
   let hSum = 0, vSum = 0;
   for (let gy = 0; gy < GRID; gy++) {
     for (let gx = 0; gx < GRID; gx++) {
-      const l = lum[gy * GRID + gx];
-      if (gy + 1 < GRID) hSum += Math.abs(lum[(gy + 1) * GRID + gx] - l);
-      if (gx + 1 < GRID) vSum += Math.abs(lum[gy * GRID + gx + 1] - l);
+      const l = cell(lum, gx, gy);
+      if (gy + 1 < GRID) hSum += Math.abs(cell(lum, gx, gy + 1) - l);
+      if (gx + 1 < GRID) vSum += Math.abs(cell(lum, gx + 1, gy) - l);
     }
   }
   const edges = GRID * (GRID - 1);
@@ -48,7 +51,8 @@ function computeEdges(lum: Float32Array): [number, number] {
 }
 
 function sampleCell(rgba: Frame['rgba'], idx: number) {
-  const r = rgba[idx] / 255, g = rgba[idx + 1] / 255, b = rgba[idx + 2] / 255;
+  // extractFeatures checks rgba.length === width * height * 4 first, so idx..idx+2 are in range.
+  const r = (rgba[idx] ?? 0) / 255, g = (rgba[idx + 1] ?? 0) / 255, b = (rgba[idx + 2] ?? 0) / 255;
   const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
   const s = mx > 1e-4 ? (mx - mn) / mx : 0;
@@ -59,11 +63,11 @@ export function extractFeatures(frame: Frame): { features: Features; structured:
   const { width, height, rgba } = frame;
   if (width <= 0 || height <= 0 || rgba.length !== width * height * 4) return null;
   const lum = new Float32Array(GRID * GRID);
-  const bandSum = [0, 0, 0], bandN = [0, 0, 0];
+  const bandSum: [number, number, number] = [0, 0, 0], bandN: [number, number, number] = [0, 0, 0];
   let warmth = 0, sat = 0, spec = 0, minL = 1, maxL = 0;
   for (let gy = 0; gy < GRID; gy++) {
     const y = Math.min(height - 1, Math.floor(((gy + 0.5) * height) / GRID));
-    const band = gy < 5 ? 0 : gy < 11 ? 1 : 2;
+    const band: 0 | 1 | 2 = gy < 5 ? 0 : gy < 11 ? 1 : 2;
     for (let gx = 0; gx < GRID; gx++) {
       const x = Math.min(width - 1, Math.floor(((gx + 0.5) * width) / GRID));
       const c = sampleCell(rgba, (y * width + x) * 4);
@@ -90,21 +94,21 @@ export function classifyScene(frame: Frame, opts: ClassifyOptions = {}): ScenePr
   if (!extracted) return { surface: null, confidence: 0, scores: [], elapsedMs: nowMs() - start };
   if (!extracted.structured) {
     const scores = SURFACES.map((surface) => ({ surface, confidence: 1 / SURFACES.length }));
-    return { surface: null, confidence: scores[0].confidence, scores, elapsedMs: nowMs() - start };
+    return { surface: null, confidence: 1 / SURFACES.length, scores, elapsedMs: nowMs() - start };
   }
   const logits = SURFACES.map((surface) => {
     const proto = PROTOTYPES[surface];
-    let d2 = 0;
-    for (let i = 0; i < proto.length; i++) d2 += WEIGHTS[i] * (extracted.features[i] - proto[i]) ** 2;
+    const d2 = proto.reduce((sum, p, i) => sum + (WEIGHTS[i] ?? 0) * ((extracted.features[i] ?? 0) - p) ** 2, 0);
     return -d2 / TEMPERATURE;
   });
   const maxLogit = Math.max(...logits);
   const exps = logits.map((z) => Math.exp(z - maxLogit));
   const sum = exps.reduce((a, b) => a + b, 0);
   const scores = SURFACES
-    .map((surface, i) => ({ surface, confidence: exps[i] / sum }))
+    .map((surface, i) => ({ surface, confidence: (exps[i] ?? 0) / sum }))
     .sort((a, b) => b.confidence - a.confidence);
   const best = scores[0];
+  if (!best) return { surface: null, confidence: 0, scores, elapsedMs: nowMs() - start };
   return {
     surface: best.confidence >= minConfidence ? best.surface : null,
     confidence: best.confidence,

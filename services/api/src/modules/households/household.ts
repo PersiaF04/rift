@@ -79,18 +79,20 @@ export async function leaveHousehold(d: Deps, a: Actor & { householdId: string; 
   return withIdempotency<LeaveResult>(d.db, `household.leave:${a.playerId}`, a.key, async (tx) => {
     await tx.query('SELECT 1 FROM households WHERE id=$1 FOR UPDATE', [a.householdId]);
     const me = await tx.query<{ role: string }>('SELECT role FROM members WHERE household_id=$1 AND player_id=$2', [a.householdId, a.playerId]);
-    if ((me.rowCount ?? 0) === 0) return { ok: false, reason: 'not_member' } as const;
+    const [member] = me.rows;
+    if (!member) return { ok: false, reason: 'not_member' } as const;
     const mine = "SELECT s.id FROM rota_slots s JOIN rota_weeks w ON w.id = s.week_id WHERE w.household_id=$1 AND s.owner_id=$2 AND s.status='assigned'";
     await tx.query(`UPDATE claims SET released_at=$3 WHERE player_id=$2 AND released_at IS NULL AND slot_id IN (${mine})`, [a.householdId, a.playerId, d.now()]);
     await tx.query(`UPDATE swaps SET status='expired' WHERE status='pending' AND (slot_a IN (${mine}) OR slot_b IN (${mine}))`, [a.householdId, a.playerId]);
     await tx.query(`UPDATE rota_slots SET owner_id=NULL, status='open' WHERE id IN (${mine})`, [a.householdId, a.playerId]);
     await tx.query('DELETE FROM members WHERE household_id=$1 AND player_id=$2', [a.householdId, a.playerId]);
     const rest = await tx.query<{ player_id: string }>('SELECT player_id FROM members WHERE household_id=$1 ORDER BY joined_at, player_id', [a.householdId]);
-    if ((rest.rowCount ?? 0) === 0) {
+    const [heir] = rest.rows;
+    if (!heir) {
       await tx.query('UPDATE households SET closed_at=$2 WHERE id=$1', [a.householdId, d.now()]);
       return { ok: true, closed: true } as const;
     }
-    if (me.rows[0].role === 'lead') await tx.query("UPDATE members SET role='lead' WHERE household_id=$1 AND player_id=$2", [a.householdId, rest.rows[0].player_id]);
+    if (member.role === 'lead') await tx.query("UPDATE members SET role='lead' WHERE household_id=$1 AND player_id=$2", [a.householdId, heir.player_id]);
     return { ok: true, closed: false } as const;
   });
 }

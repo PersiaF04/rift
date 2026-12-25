@@ -48,12 +48,14 @@ export async function sealAndSend({ riftId, before, after, provider, queue, key,
   return { ok: false, kind: sent.error.kind === 'invalid' ? 'invalid' : 'unavailable' };
 }
 
-export async function flushQueue(provider: RiftProvider, queue: UploadQueue): Promise<{ sent: ProofReceipt[]; pending: number; dropped: number }> {
-  const sent: ProofReceipt[] = [];
+export type SentProof = { riftId: string; receipt: ProofReceipt };
+
+export async function flushQueue(provider: RiftProvider, queue: UploadQueue): Promise<{ sent: SentProof[]; pending: number; dropped: number }> {
+  const sent: SentProof[] = [];
   let dropped = 0;
   for (const item of queue.list()) {
     const r = await submitProof(provider, item.proof, item.key);
-    if (r.ok) { queue.remove(item.key); sent.push(r.value); } else if (!isTransient(r.error)) { queue.remove(item.key); dropped++; }
+    if (r.ok) { queue.remove(item.key); sent.push({ riftId: item.proof.riftId, receipt: r.value }); } else if (!isTransient(r.error)) { queue.remove(item.key); dropped++; }
   }
   return { sent, pending: queue.list().length, dropped };
 }
@@ -61,6 +63,12 @@ export async function flushQueue(provider: RiftProvider, queue: UploadQueue): Pr
 // S6 -> S7 params: carry the id the server returned so S8 and its appeal address this proof.
 export const judgingParams = (riftId: string, receipt?: ProofReceipt): { riftId: string; proofId?: string } =>
   receipt ? { riftId, proofId: receipt.proofId } : { riftId };
+
+// After a flush, S7 opens on the Rift on screen if its proof was sent, else on the latest sent proof with its own Rift.
+export function flushedJudgingParams(sent: readonly SentProof[], riftId: string): { riftId: string; proofId?: string } | undefined {
+  const pick = [...sent].reverse().find((s) => s.riftId === riftId) ?? sent.at(-1);
+  return pick ? judgingParams(pick.riftId, pick.receipt) : undefined;
+}
 
 export function captureSummary(step: CapturedFrame | null, label: string): string {
   if (!step) return `${label}: not captured`;

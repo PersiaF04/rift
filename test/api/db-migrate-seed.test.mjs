@@ -5,21 +5,26 @@ import { seedPostgres } from '../../services/api/src/db/seed.ts';
 
 function fakeDb() {
   const migrations = new Map(), seedRuns = new Map(), players = new Map(), members = new Map(), locks = [], isolations = [];
-  const query = async (sql, params = []) => {
-    if (sql.includes('pg_advisory_xact_lock')) { locks.push(params[0]); return { rows: [] }; }
-    if (sql.startsWith('SELECT name, checksum FROM schema_migrations')) return { rows: [...migrations.entries()].map(([name, checksum]) => ({ name, checksum })) };
-    if (sql.startsWith('INSERT INTO schema_migrations')) { migrations.set(params[0], params[1]); return { rows: [] }; }
-    if (sql.startsWith('SELECT config FROM seed_runs')) return { rows: seedRuns.has(params[0]) ? [{ config: seedRuns.get(params[0]) }] : [] };
-    if (sql.startsWith('INSERT INTO seed_runs')) { seedRuns.set(params[0], params[1]); return { rows: [] }; }
-    if (sql.startsWith('INSERT INTO players')) {
-      const [ids, xps, hids] = params;
+  const none = () => ({ rows: [] });
+  // [statement prefix or fragment, handler]; the first match answers, anything else returns no rows.
+  const routes = [
+    [(sql) => sql.includes('pg_advisory_xact_lock'), (params) => { locks.push(params[0]); return none(); }],
+    ['SELECT name, checksum FROM schema_migrations', () => ({ rows: [...migrations.entries()].map(([name, checksum]) => ({ name, checksum })) })],
+    ['INSERT INTO schema_migrations', (params) => { migrations.set(params[0], params[1]); return none(); }],
+    ['SELECT config FROM seed_runs', (params) => ({ rows: seedRuns.has(params[0]) ? [{ config: seedRuns.get(params[0]) }] : [] })],
+    ['INSERT INTO seed_runs', (params) => { seedRuns.set(params[0], params[1]); return none(); }],
+    ['INSERT INTO players', ([ids, xps, hids]) => {
       for (let i = 0; i < ids.length; i++) if (!players.has(ids[i])) players.set(ids[i], { xp: xps[i], hid: hids[i] });
-    }
-    if (sql.startsWith('INSERT INTO household_members')) {
-      const [hids, pids, roles] = params;
+      return none();
+    }],
+    ['INSERT INTO household_members', ([hids, pids, roles]) => {
       for (let i = 0; i < pids.length; i++) if (!members.has(`${hids[i]}:${pids[i]}`)) members.set(`${hids[i]}:${pids[i]}`, { hid: hids[i], pid: pids[i], role: roles[i] });
-    }
-    return { rows: [] };
+      return none();
+    }],
+  ];
+  const query = async (sql, params = []) => {
+    const hit = routes.find(([match]) => (typeof match === 'string' ? sql.startsWith(match) : match(sql)));
+    return hit ? hit[1](params) : none();
   };
   return { query, async tx(fn, opts = {}) { isolations.push(opts.isolation); return fn({ query }); }, migrations, players, members, locks, isolations };
 }

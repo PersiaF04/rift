@@ -42,3 +42,11 @@ test("StubScreen puts the primary action below the voice bar, nearest the thumb"
   assert.ok(footer.indexOf("<PrimaryButton") > footer.indexOf("<VoiceBar"));
   assert.notEqual(footer.indexOf("<VoiceBar"), -1);
 });
+
+test("RankTrialScreen opens its window at the top and pins only the primary action to the footer", () => {
+  const src = screen("RankTrialScreen");
+  const footer = footerOf(src);
+  assert.doesNotMatch(footer, /<SystemWindow\b/, "a window inside the footer sinks to the bottom and leaves the top of the screen empty");
+  assert.ok(src.indexOf("</SystemWindow>") < src.indexOf("<ActionFooter>"), "the window comes before the footer");
+  assert.equal(footer.trim().split("\n").filter((l) => l.trim().startsWith("<")).length, 1, "the footer holds the primary action only");
+});

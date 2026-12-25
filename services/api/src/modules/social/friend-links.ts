@@ -45,6 +45,14 @@ export async function createFriendLink(deps: FriendLinkDeps, creatorId: string, 
   return link;
 }
 
+/** The link exists, is unused and unexpired, is not the redeemer's own, and no block stands between them. */
+async function assertRedeemable(deps: FriendLinkDeps, token: string, redeemerId: string, now: number): Promise<void> {
+  const link = await deps.links.getLink(token);
+  if (!link || link.usedAt !== null || link.expiresAt <= now) throw new Error('friends: invalid or expired link');
+  if (link.creatorId === redeemerId) throw new Error('friends: cannot friend self');
+  if (await deps.blocks.isBlockedEitherWay(redeemerId, link.creatorId)) throw new Error('friends: invalid or expired link');
+}
+
 export async function redeemFriendLink(
   deps: FriendLinkDeps,
   input: { idempotencyKey: string; redeemerId: string; token: string; privacy?: PrivacyLevel },
@@ -54,10 +62,8 @@ export async function redeemFriendLink(
   assertPrivacy(privacy);
   const existing = await deps.friends.getByIdempotencyKey(input.idempotencyKey);
   if (existing) return existing;
-  const link = await deps.links.getLink(input.token), now = deps.now();
-  if (!link || link.usedAt !== null || link.expiresAt <= now) throw new Error('friends: invalid or expired link');
-  if (link.creatorId === input.redeemerId) throw new Error('friends: cannot friend self');
-  if (await deps.blocks.isBlockedEitherWay(input.redeemerId, link.creatorId)) throw new Error('friends: invalid or expired link');
+  const now = deps.now();
+  await assertRedeemable(deps, input.token, input.redeemerId, now);
   const consumed = await deps.links.consumeLink(input.token, input.redeemerId, now);
   if (!consumed) throw new Error('friends: invalid or expired link');
   const [playerA, playerB] = canonicalPair(input.redeemerId, consumed.creatorId);

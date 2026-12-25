@@ -35,12 +35,15 @@ export function attestationModeFromEnv(env: Record<string, string | undefined>):
 }
 
 /** What the device attests to: the server nonce, the Rift, and both redacted frames' SHA-256. */
-export type AttestationBinding = { nonce: string; riftId: string; beforeSha256?: string; afterSha256?: string };
+export type AttestationBinding = { nonce: string; riftId: string; beforeSha256?: string | undefined; afterSha256?: string | undefined };
 
 const SHA256_HEX = /^[0-9a-f]{64}$/;
 
 /** Canonical clientDataHash: SHA-256 (hex) of a versioned, length-prefixed encoding, so fields cannot be shifted. */
-export function clientDataHash(b: Required<AttestationBinding>): string {
+/** A binding with both frame hashes present, which is the only kind that can be hashed. */
+export type CompleteBinding = { [K in keyof AttestationBinding]-?: NonNullable<AttestationBinding[K]> };
+
+export function clientDataHash(b: CompleteBinding): string {
   const parts = ['rift-proof-v1', b.nonce, b.riftId, b.beforeSha256, b.afterSha256];
   return createHash('sha256').update(parts.map((p) => `${p.length}:${p}`).join('|')).digest('hex');
 }

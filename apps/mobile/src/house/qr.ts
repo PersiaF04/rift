@@ -3,6 +3,9 @@ const SIZE = 25;
 const DATA_BYTES = 34;
 const EC_BYTES = 10;
 
+// Every index below stays inside arrays this file sizes itself; `?? 0` and the row guard only satisfy the checker.
+const xorAt = (a: number[], i: number, v: number) => { a[i] = (a[i] ?? 0) ^ v; };
+
 const gfMul = (a: number, b: number) => {
   let r = 0;
   for (let i = 0; i < 8; i++) {
@@ -18,7 +21,7 @@ const rsPoly = () => {
   for (let i = 0; i < EC_BYTES; i++) {
     const next = new Array<number>(g.length + 1).fill(0);
     const f = Array.from({ length: i }).reduce<number>((a) => gfMul(a, 2), 1);
-    for (let j = 0; j < g.length; j++) { next[j] ^= g[j]; next[j + 1] ^= gfMul(g[j], f); }
+    g.forEach((gj, j) => { xorAt(next, j, gj); xorAt(next, j + 1, gfMul(gj, f)); });
     g = next;
   }
   return g;
@@ -29,7 +32,7 @@ const rsEcc = (data: number[]) => {
   const rem = [...data, ...new Array<number>(EC_BYTES).fill(0)];
   for (let i = 0; i < data.length; i++) {
     const coef = rem[i];
-    if (coef) for (let j = 0; j < gen.length; j++) rem[i + j] ^= gfMul(gen[j], coef);
+    if (coef) gen.forEach((gj, j) => xorAt(rem, i + j, gfMul(gj, coef)));
   }
   return rem.slice(data.length);
 };
@@ -65,7 +68,8 @@ const placePatterns = (put: (r: number, c: number, v: boolean) => void) => {
   const fmt = formatBits();
   const c1: [number, number][] = [[8,0],[8,1],[8,2],[8,3],[8,4],[8,5],[8,7],[8,8],[7,8],[5,8],[4,8],[3,8],[2,8],[1,8],[0,8]];
   const c2: [number, number][] = [[24,8],[23,8],[22,8],[21,8],[20,8],[19,8],[18,8],[8,17],[8,18],[8,19],[8,20],[8,21],[8,22],[8,23],[8,24]];
-  for (let i = 0; i < 15; i++) { const b = Boolean((fmt >> (14 - i)) & 1); put(c1[i][0], c1[i][1], b); put(c2[i][0], c2[i][1], b); }
+  // c1 and c2 each carry the 15 format bits, most significant first.
+  [...c1, ...c2].forEach(([r, c], i) => put(r, c, Boolean((fmt >> (14 - (i % 15))) & 1)));
 };
 
 const placeData = (m: boolean[][], res: boolean[][], stream: number[]) => {
@@ -75,7 +79,9 @@ const placeData = (m: boolean[][], res: boolean[][], stream: number[]) => {
     const up = ((SIZE - 1 - col) >> 1) % 2 === 0;
     for (let step = 0; step < SIZE; step++) {
       const r = up ? SIZE - 1 - step : step;
-      for (const c of [col, col - 1]) if (!res[r][c]) m[r][c] = Boolean(stream[bi++] ?? 0) !== ((r + c) % 2 === 0);
+      const row = m[r], reserved = res[r];
+      if (!row || !reserved) continue;
+      for (const c of [col, col - 1]) if (!reserved[c]) row[c] = Boolean(stream[bi++] ?? 0) !== ((r + c) % 2 === 0);
     }
   }
 };
@@ -85,7 +91,10 @@ export function encodeQr(text: string): boolean[][] {
   if (bytes.length === 0 || bytes.length > DATA_BYTES - 2) throw new Error('QR payload must be 1..32 UTF-8 bytes');
   const m = Array.from({ length: SIZE }, () => new Array<boolean>(SIZE).fill(false));
   const res = Array.from({ length: SIZE }, () => new Array<boolean>(SIZE).fill(false));
-  placePatterns((r, c, v) => { if (r >= 0 && r < SIZE && c >= 0 && c < SIZE) { m[r][c] = v; res[r][c] = true; } });
+  placePatterns((r, c, v) => {
+    const row = m[r], reserved = res[r];
+    if (row && reserved && c >= 0 && c < SIZE) { row[c] = v; reserved[c] = true; }
+  });
   placeData(m, res, buildStream(bytes));
   return m;
 }
@@ -95,5 +104,5 @@ export const inviteLink = (code: string) => `rift://invite?code=${code.trim().to
 export function parseInviteCode(raw: string): string {
   const s = raw.trim();
   const q = s.match(/[?&]code=([A-Za-z0-9-]+)/i) ?? s.match(/\/invite\/([A-Za-z0-9-]+)/i);
-  return (q ? q[1] : s).toUpperCase();
+  return (q?.[1] ?? s).toUpperCase();
 }

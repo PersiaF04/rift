@@ -36,3 +36,11 @@ test('one device across 3 players, one player across 3 devices, and NOSCRIPT rel
   assert.equal((await consumeBoth(redis, { playerKey: 'rl:player:solo', deviceKey: 'rl:dev:x2', player: p2, device: d2, cost: 1, nowMs: 0 })).allowed, true);
   assert.equal((await consumeBoth(redis, { playerKey: 'rl:player:solo', deviceKey: 'rl:dev:x3', player: p2, device: d2, cost: 1, nowMs: 0 })).allowed, false);
 });
+
+test('the fake fails like the script when keys or arguments are missing', async () => {
+  const redis = createMemoryBucketRedis();
+  const sha = await redis.scriptLoad('x');
+  await assert.rejects(redis.evalsha(sha, ['p'], [1, 1, 1, 1, 1, 0]), /two keys/);
+  await assert.rejects(redis.evalsha(sha, ['p', 'd'], [1, 1, 1, 1, 1]), /six arguments/);
+  assert.deepEqual(await redis.evalsha(sha, ['p', 'd'], [1, 1, 1, 1, 1, 0]), [1, 0]);
+});

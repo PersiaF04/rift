@@ -22,10 +22,16 @@ export const KEEPER_TEMPLATES = {
 export const interpolate = (pattern: string, values: KeeperFacts): string =>
   pattern.replace(/\{\{(\w+)\}\}/g, (_, k: string) => (Object.hasOwn(values, k) ? String(values[k]) : ''));
 
-export function renderPlain(template: KeeperTemplate, facts: KeeperFacts): string {
+/** The facts the template's data slots name, on a null-prototype record. */
+export function dataFacts(template: KeeperTemplate, facts: KeeperFacts): Record<string, string | number> {
   const data: Record<string, string | number> = Object.create(null);
   for (const [k, s] of Object.entries(template.slots)) {
-    if (s.kind === 'data' && Object.hasOwn(facts, k)) data[k] = facts[k];
+    const v = s.kind === 'data' && Object.hasOwn(facts, k) ? facts[k] : undefined;
+    if (v !== undefined) data[k] = v;
   }
-  return interpolate(template.plain, data);
+  return data;
+}
+
+export function renderPlain(template: KeeperTemplate, facts: KeeperFacts): string {
+  return interpolate(template.plain, dataFacts(template, facts));
 }

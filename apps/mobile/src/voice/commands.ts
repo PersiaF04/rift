@@ -69,13 +69,16 @@ export function normalizeUtterance(text: string): string {
   return text.toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9\s]+/g, ' ').trim().replace(/\s+/g, ' ');
 }
 
+/** The tutorial's primary is the current step's action; finishing the last step goes Home. */
+function tutorialPrimary(stepIndex: number) {
+  const step = tutorial[stepIndex];
+  if (!step) return undefined;
+  const nextStep = nextTutorialStep(stepIndex);
+  return { label: step.action, next: nextStep === undefined ? ('Home' as RouteName) : undefined, nextParams: undefined, nextTutorialStep: nextStep };
+}
+
 function activePrimary(current: RouteName, ctx?: VoiceContext) {
-  if (current === 'Tutorial' && ctx?.tutorialStep !== undefined) {
-    const step = tutorial[ctx.tutorialStep];
-    if (!step) return undefined;
-    const nextStep = nextTutorialStep(ctx.tutorialStep);
-    return { label: step.action, next: nextStep === undefined ? ('Home' as RouteName) : undefined, nextParams: undefined, nextTutorialStep: nextStep };
-  }
+  if (current === 'Tutorial' && ctx?.tutorialStep !== undefined) return tutorialPrimary(ctx.tutorialStep);
   const { primary } = route(current);
   if (!primary) return undefined;
   const dest = destination(current, ctx?.page ? { page: ctx.page } : undefined);
@@ -167,26 +170,29 @@ export const primaryRoutes = (): readonly RouteName[] => routes.filter((r) => r.
 const hits = (text: string, phrases: readonly string[]) =>
   phrases.some((p) => text === p || text.includes(p));
 
+type Candidate = { action: VoiceAction; label: string; mustConfirm: boolean };
+
+/** Every action on this screen whose triggers the text hits; more than one means the command is ambiguous. */
+function candidateActions(name: RouteName, text: string): Candidate[] {
+  const matched: Candidate[] = [];
+  const primary = route(name).primary;
+  if (primary && hits(text, triggersFor(name))) matched.push({ action: 'primary', label: primary.label, mustConfirm: CONFIRM_PRIMARY.has(name) });
+  if (name !== 'Result') return matched;
+  if (hits(text, READ_RESULT_TRIGGERS)) matched.push({ action: 'read_result', label: 'Read result', mustConfirm: false });
+  if (hits(text, APPEAL_TRIGGERS)) matched.push({ action: 'appeal', label: 'Appeal', mustConfirm: true });
+  return matched;
+}
+
 export function matchVoiceCommand(name: RouteName, transcript: string, confidence: number): CommandMatch {
   const text = normalize(transcript);
   if (confidence < NOISY_BELOW) return { kind: 'noisy', confidence };
   if (!text) return { kind: 'unmatched', transcript };
   if (hits(text, PAUSE_TRIGGERS)) return { kind: 'execute', action: 'pause', label: 'Stop listening' };
 
-  const matched: { action: VoiceAction; label: string; mustConfirm: boolean }[] = [];
-  const primary = route(name).primary;
-  if (primary && hits(text, triggersFor(name))) {
-    matched.push({ action: 'primary', label: primary.label, mustConfirm: CONFIRM_PRIMARY.has(name) });
-  }
-  if (name === 'Result' && hits(text, READ_RESULT_TRIGGERS)) {
-    matched.push({ action: 'read_result', label: 'Read result', mustConfirm: false });
-  }
-  if (name === 'Result' && hits(text, APPEAL_TRIGGERS)) {
-    matched.push({ action: 'appeal', label: 'Appeal', mustConfirm: true });
-  }
+  const matched = candidateActions(name, text);
   if (matched.length > 1) return { kind: 'ambiguous', transcript };
-  if (matched.length === 0) return { kind: 'unmatched', transcript };
   const [one] = matched;
+  if (!one) return { kind: 'unmatched', transcript };
   return one.mustConfirm || confidence < CONFIRM_BELOW
     ? { kind: 'confirm', action: one.action, label: one.label, transcript }
     : { kind: 'execute', action: one.action, label: one.label };

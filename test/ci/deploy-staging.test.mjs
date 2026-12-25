@@ -20,6 +20,7 @@ test('every service has a fly.toml targeting lhr, its Dockerfile target, and hea
   assert.doesNotMatch(apiCfg, /release_command/);
   assert.match(apiCfg, /RUN_NOTIFIER\s*=\s*'1'/);
   assert.match(apiCfg, /RUN_REALTIME\s*=\s*'1'/);
+  assert.match(apiCfg, /RUN_WORKERS\s*=\s*'1'/);
   assert.match(apiCfg, /min_machines_running\s*=\s*1/);
   assert.match(apiCfg, /auto_stop_machines\s*=\s*'stop'/);
 });

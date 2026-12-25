@@ -43,7 +43,7 @@ test('generates weekly Ledgers for 3 seeded players off the critical path under 
   for (const [i, playerId] of ['aria', 'ben', 'cora'].entries()) {
     h.jobs.push({ id: `job-${i}`, playerId, weekId: WEEK, sheddable: true });
   }
-  while (await h.worker.tick()) {}
+  while (await h.worker.tick()) { /* drain the queue */ }
   assert.deepEqual(h.acked, ['job-0', 'job-1', 'job-2']);
   assert.deepEqual(h.nacked, []);
   for (const p of ['aria', 'ben', 'cora']) {

@@ -5,7 +5,7 @@ import { STORES, EVENT_KINDS, createMemoryBillingSystem, runBillingJourney } fro
 
 const fixtureUrl = new URL('../../fixtures/billing/sandbox-runs.json', import.meta.url);
 
-test('recorded sandbox runs cover every store and billing lifecycle event', async () => {
+test('synthetic sandbox journeys cover every store and billing lifecycle event', async () => {
   const data = JSON.parse(await readFile(fixtureUrl, 'utf8'));
   const stores = new Set(data.journeys.map((j) => j.store));
   const kinds = new Set(data.journeys.flatMap((j) => j.steps.flatMap((s) => (s.event ? [s.event.kind] : []))));
@@ -45,4 +45,16 @@ test('runBillingJourney fails loudly when app state drifts from server entitleme
     }),
     /drift#0/,
   );
+});
+
+test('grace falls back to the period end then the current end; cancel stays paid until it lapses', async () => {
+  const sys = createMemoryBillingSystem();
+  const at = (d) => `2026-12-${d}T00:00:00Z`;
+  const send = (eventId, kind, d, extra = {}) => sys.ingest({ eventId, store: 'play', kind, playerId: 'p9', at: at(d), ...extra });
+  await send('g1', 'purchase', '01', { periodEnd: at('10') });
+  assert.equal((await send('g2', 'grace', '05', { periodEnd: at('12') })).entitlement.validUntil, at('12'));
+  assert.deepEqual((await send('g3', 'grace', '06')).entitlement, { tier: 'paid', status: 'grace', store: 'play', validUntil: at('12') });
+  assert.equal((await send('g4', 'grace', '07', { graceEnd: at('14'), periodEnd: at('20') })).entitlement.validUntil, at('14'));
+  assert.deepEqual((await send('g5', 'cancel', '08')).entitlement, { tier: 'paid', status: 'canceled', store: 'play', validUntil: at('14') });
+  assert.deepEqual((await send('g6', 'renew', '15')).entitlement, { tier: 'free', status: 'expired', store: 'play', validUntil: at('14') });
 });

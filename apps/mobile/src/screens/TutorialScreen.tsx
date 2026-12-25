@@ -1,7 +1,7 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
@@ -18,12 +18,12 @@ import { copyFor } from '../navigation/routes.ts';
 import { lens, provider } from '../providers/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
 import { StateView } from '../states/StateView.tsx';
-import { border, glow, haptics, radius, space } from '../theme/tokens.ts';
+import { border, haptics, radius, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
 import { PrimaryButton } from '../ui/Button.tsx';
-import { panelTag } from '../ui/primitives.ts';
 import { RiftGlyph } from '../ui/RiftGlyph.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { useScreen } from './useScreen.ts';
 
@@ -31,15 +31,12 @@ type Props = NativeStackScreenProps<ParamList, 'Tutorial'>;
 type ScanOk = Extract<DeskScan, { ok: true }>;
 const newKey = createKeyFactory(randomUUID);
 
-function ProgressBar({ index, kicker }: { index: number; kicker: string }) {
+function ProgressBar({ index }: { index: number }) {
   const { color } = useTheme();
   const label = t('tutorial.stepCounter', { n: index + 1, m: tutorial.length });
   return (
     <View style={styles.progressWrap}>
-      <View style={styles.progressRow}>
-        <Text variant="label" style={{ color: color.action }}>{panelTag(kicker)}</Text>
-        <Text variant="label" muted>{label}</Text>
-      </View>
+      <Text variant="label" muted>{label}</Text>
       <View accessible accessibilityRole="progressbar" accessibilityLabel={label}
         accessibilityValue={{ min: 1, max: tutorial.length, now: index + 1 }} style={styles.track}>
         {tutorial.map((_, i) => (
@@ -54,34 +51,36 @@ function ProgressBar({ index, kicker }: { index: number; kicker: string }) {
 }
 
 function AssignmentCard({ index, xp, scan, note, offlineLine }: { index: number; xp: number; scan: ScanOk | null; note?: string; offlineLine?: string }) {
-  const { scheme, color } = useTheme();
+  const { color } = useTheme();
   const step = tutorial[index];
-  const webGlow = Platform.OS === 'web' ? ({ boxShadow: `0 0 18px ${glow[scheme]}` } as object) : undefined;
+  // The step's kicker sits on the panel it labels; the live region announces each new step.
   return (
-    <View accessibilityLiveRegion="polite" style={[styles.card, { backgroundColor: color.surface, borderColor: color.action }, webGlow]}>
-      <RiftGlyph surface={scan?.surface ?? 'desk'} active={index > 0} />
-      <View style={styles.copy}>
-        <Text variant="display">{step.title}</Text>
-        <Text variant="body">{step.body}</Text>
-      </View>
-      <View style={styles.metrics}>
-        <View style={[styles.metricCell, { backgroundColor: color.ground, borderColor: color.action }]}>
-          <Text variant="label" muted>{t('tutorial.rewardLabel')}</Text>
-          <Text variant="title" style={[styles.num, { color: color.action }]}>{t('tutorial.rewardValue', { xp })}</Text>
+    <View accessibilityLiveRegion="polite">
+      <SystemPanel kicker={step.kicker} accent>
+        <RiftGlyph surface={scan?.surface ?? 'desk'} active={index > 0} />
+        <View style={styles.copy}>
+          <Text variant="display">{step.title}</Text>
+          <Text variant="body">{step.body}</Text>
         </View>
-        <View style={[styles.metricCell, { backgroundColor: color.ground, borderColor: color.border }]}>
-          <Text variant="label" muted>{t('tutorial.timeLabel')}</Text>
-          <Text variant="title" style={styles.num}>{t('tutorial.timeValue')}</Text>
+        <View style={styles.metrics}>
+          <View style={[styles.metricCell, { backgroundColor: color.ground, borderColor: color.action }]}>
+            <Text variant="label" muted>{t('tutorial.rewardLabel')}</Text>
+            <Text variant="title" style={[styles.num, { color: color.action }]}>{t('tutorial.rewardValue', { xp })}</Text>
+          </View>
+          <View style={[styles.metricCell, { backgroundColor: color.ground, borderColor: color.border }]}>
+            <Text variant="label" muted>{t('tutorial.timeLabel')}</Text>
+            <Text variant="title" style={styles.num}>{t('tutorial.timeValue')}</Text>
+          </View>
         </View>
-      </View>
-      {index < 3 ? (
-        <View style={[styles.proofBox, { borderTopColor: color.border }]}>
-          <Text variant="label" style={{ color: color.action }}>{t('tutorial.proofLabel')}</Text>
-          <Text variant="body" muted>{t(proofMethodKey(scan))}</Text>
-        </View>
-      ) : null}
-      {offlineLine ? <Text variant="label" muted>{offlineLine}</Text> : null}
-      {note && note !== offlineLine ? <Text variant="label" muted accessibilityLiveRegion="polite">{note}</Text> : null}
+        {index < 3 ? (
+          <View style={[styles.proofBox, { borderTopColor: color.border }]}>
+            <Text variant="label" style={{ color: color.action }}>{t('tutorial.proofLabel')}</Text>
+            <Text variant="body" muted>{t(proofMethodKey(scan))}</Text>
+          </View>
+        ) : null}
+        {offlineLine ? <Text variant="label" muted>{offlineLine}</Text> : null}
+        {note && note !== offlineLine ? <Text variant="label" muted accessibilityLiveRegion="polite">{note}</Text> : null}
+      </SystemPanel>
     </View>
   );
 }
@@ -107,13 +106,14 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
   }, [state.kind]);
 
   const step = tutorial[index], next = nextTutorialStep(index);
+  // Each server step keeps its idempotency key until it succeeds, so a retry never double-sends.
+  const accept = () => acceptTutorial(provider, lens, keys.current.accept ??= newKey(), before.current);
+  const seal = () => sealTutorial(provider, lens, before.current, keys.current.seal ??= newKey());
   const advance = async () => {
     if (next === undefined) return opener(navigation).replace(tutorialComplete.name, tutorialComplete.params);
     if (index !== 0 && index !== 2) { setNote(undefined); return setIndex(next); }
     setBusy(true);
-    const res = index === 0
-      ? await acceptTutorial(provider, lens, keys.current.accept ??= newKey(), before.current)
-      : await sealTutorial(provider, lens, before.current, keys.current.seal ??= newKey());
+    const res = await (index === 0 ? accept() : seal());
     setBusy(false);
     setNote(res.note);
     if (!res.ok) return;
@@ -132,7 +132,7 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
       {!ready ? <StateView state={state} copy={copyFor('Tutorial')} onAction={retry} /> : (
         <>
           <View style={styles.top}>
-            <ProgressBar index={index} kicker={step.kicker} />
+            <ProgressBar index={index} />
             <AssignmentCard index={index} xp={parseTutorialReward(state.data.lines[0])} scan={scan} note={note} offlineLine={state.data.lines[1]} />
           </View>
           <ActionFooter>
@@ -147,10 +147,8 @@ export function TutorialScreen({ navigation, route: nav }: Props) {
 const styles = StyleSheet.create({
   top: { gap: space[3] },
   progressWrap: { gap: space[2] },
-  progressRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: space[2] },
   track: { flexDirection: 'row', gap: space[2] },
   seg: { flex: 1, height: space[1], borderWidth: border.thin, borderRadius: radius.sm },
-  card: { alignSelf: 'stretch', borderWidth: border.thin, borderRadius: radius.md, padding: space[4], gap: space[4] },
   copy: { gap: space[2] },
   metrics: { flexDirection: 'row', gap: space[3] },
   metricCell: { flex: 1, borderWidth: border.thin, borderRadius: radius.sm, padding: space[3], gap: space[1] },

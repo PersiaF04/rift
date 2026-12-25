@@ -8,15 +8,16 @@ export const notificationKinds: readonly { kind: NotificationKind; label: string
   { kind: 'rank_up', label: 'Rank up' },
   { kind: 'ledger_ready', label: 'Ledger ready' },
   { kind: 'duel_result', label: 'Duel result' },
+  { kind: 'spot_check', label: 'Spot-check' },
 ];
 
-export type TargetRouteName = 'RotaWeek' | 'RiftWindow' | 'Result' | 'RankUp' | 'Ledger' | 'Friends';
+export type TargetRouteName = 'RotaWeek' | 'RiftWindow' | 'Result' | 'RankUp' | 'Ledger' | 'Friends' | 'SpotCheck';
 export type DeepLinkDestination = { name: TargetRouteName; params: Record<string, string | number> };
 
 const ranks = new Set<Rank>(['E', 'D', 'C', 'B', 'A', 'S']);
 const validId = (v: string | null | undefined): v is string => !!v && /^[A-Za-z0-9._-]+$/.test(v);
 const routePaths: Record<TargetRouteName, string> = {
-  RotaWeek: 'rota-week', RiftWindow: 'rift-window', Result: 'result', RankUp: 'rank-up', Ledger: 'ledger', Friends: 'friends',
+  RotaWeek: 'rota-week', RiftWindow: 'rift-window', Result: 'result', RankUp: 'rank-up', Ledger: 'ledger', Friends: 'friends', SpotCheck: 'spot-check',
 };
 
 export function routeForTarget(t: NotificationTarget): DeepLinkDestination {
@@ -28,6 +29,7 @@ export function routeForTarget(t: NotificationTarget): DeepLinkDestination {
     case 'rank_up': return { name: 'RankUp', params: { rank: t.rank } };
     case 'ledger_ready': return { name: 'Ledger', params: { ledgerId: t.ledgerId } };
     case 'duel_result': return { name: 'Friends', params: { duelId: t.duelId } };
+    case 'spot_check': return { name: 'SpotCheck', params: { householdId: t.householdId } };
   }
 }
 
@@ -59,6 +61,7 @@ export function parseDeepLink(raw: string): DeepLinkDestination | null {
   }
   if (host === 'rank-up') { const rank = (segs[0] ?? q('rank') ?? '') as Rank; return ranks.has(rank) ? { name: 'RankUp', params: { rank } } : null; }
   if (host === 'friends' || host === 'duel') { const duelId = id('duel', 'duelId'); return validId(duelId) ? { name: 'Friends', params: { duelId } } : null; }
+  if (host === 'spot-check' || host === 'spot') { const householdId = id('spot', 'householdId'); return validId(householdId) ? { name: 'SpotCheck', params: { householdId } } : null; }
   return null;
 }
 

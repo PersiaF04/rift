@@ -19,6 +19,7 @@ test("every E11.R2 kind round-trips through deepLinkFor and parseDeepLink to its
     [{ kind: "rank_up", rank: "D" }, { name: "RankUp", params: { rank: "D" } }],
     [{ kind: "ledger_ready", ledgerId: "2026-W49" }, { name: "Ledger", params: { ledgerId: "2026-W49" } }],
     [{ kind: "duel_result", duelId: "duel-9" }, { name: "Friends", params: { duelId: "duel-9" } }],
+    [{ kind: "spot_check", householdId: "flat-3", proofId: "proof-42" }, { name: "SpotCheck", params: { householdId: "flat-3" } }],
   ];
   assert.deepEqual(new Set(cases.map(([t]) => t.kind)), new Set(notificationKinds.map((k) => k.kind)));
   for (const [target, expected] of cases) {
@@ -36,6 +37,7 @@ test("shorthand entity deep links open the exact Rift, proof, appeal, Ledger, ro
     ["rift://rota/flat-3?day=4", { name: "RotaWeek", params: { householdId: "flat-3", day: 4 } }],
     ["rift://rank-up/A", { name: "RankUp", params: { rank: "A" } }],
     ["rift://duel/duel-9", { name: "Friends", params: { duelId: "duel-9" } }],
+    ["rift://spot/flat-3", { name: "SpotCheck", params: { householdId: "flat-3" } }],
   ];
   for (const [url, expected] of links) assert.deepEqual(parseDeepLink(url), expected, url);
   for (const bad of ["not a url", "https://rift.app/rift/1", "rift://unknown/1", "rift://rift/", "rift://result", "rift://ledger", "rift://rank-up/Z", "rift://rota/flat-3?day=9", "rift://rift/bad%20id", "rift://appeal/only-one"]) {

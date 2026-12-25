@@ -70,7 +70,7 @@ test('submitProof defaults to production: placeholder is rejected without burnin
     rateLimiter: createMemoryRateLimiter({ limit: 10, windowMs: 60_000, now: () => t }) };
   const n = await issueNonce(nonces, 'p1', 'r1');
   const b = binding({ nonce: n.value });
-  const req = (attestation) => ({ riftId: 'r1', taskType: 'chore', effort: 2, nonce: n.value, attestation, beforeSha256: B, afterSha256: A });
+  const req = (attestation) => ({ riftId: 'r1', taskType: 'chore', effort: 2, nonce: n.value, attestation, beforeSha256: B, afterSha256: A, redaction: { verdict: 'passed', regionCount: 2, beforeSha256: B, afterSha256: A } });
   assert.deepEqual(await submitProof(deps, 'p1', 'k1', req(signed(b, 'placeholder'))), { ok: false, error: { kind: 'attestation_failed', reason: 'placeholder_not_allowed' } });
   assert.deepEqual(await submitProof(deps, 'p1', 'k1', { ...req(signed(b)), afterSha256: sha('edited') }), { ok: false, error: { kind: 'attestation_failed', reason: 'payload_hash_mismatch' } });
   assert.equal(mem.proofs.size, 0);

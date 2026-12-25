@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fairShare, planWeek } from "@rift/rules";
 
-import { emptyDraft, previewRota, toCreateInput, validateDraft } from "../../apps/mobile/src/house/setup.ts";
+import { emptyDraft, fairAssignments, previewRota, toCreateInput, validateDraft } from "../../apps/mobile/src/house/setup.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
 
 const valid = () => ({
@@ -55,4 +55,12 @@ test("replay createHousehold: empty scenario starts with no house, is idempotent
   const h = (await p.getHousehold()).value;
   assert.equal(h.members.length, 4);
   assert.equal(h.chores.length, 6);
+});
+
+test("fairAssignments gives the heaviest chore first to the least-loaded member and is empty without members", () => {
+  const sam = { id: "m-a", name: "Sam" }, ali = { id: "m-b", name: "Ali" };
+  const chores = [{ name: "Bins", effort: 1 }, { name: "Bathroom", effort: 3 }, { name: "Dishes", effort: 2 }];
+  assert.deepEqual(fairAssignments([ali, sam], chores).map((a) => `${a.chore}:${a.member.name}`), ["Bathroom:Sam", "Dishes:Ali", "Bins:Ali"]);
+  assert.deepEqual(fairAssignments([], chores), []);
+  assert.deepEqual(fairAssignments([sam], []), []);
 });

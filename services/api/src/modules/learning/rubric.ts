@@ -27,6 +27,16 @@ export function getRubric(version: string): SystemDesignRubric {
   return r;
 }
 
+/** The raw score given for one criterion; throws when it is missing or outside 0..maxScore. */
+function criterionScore(scores: Record<string, number>, c: SystemDesignRubric['criteria'][number]): number {
+  if (!Object.hasOwn(scores, c.id)) throw new Error(`missing rubric criterion: ${c.id}`);
+  const raw = scores[c.id];
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0 || raw > c.maxScore) {
+    throw new Error(`invalid score for ${c.id}: must be between 0 and ${c.maxScore}`);
+  }
+  return raw;
+}
+
 /** Pure weighted scorer for a system design mock against a versioned rubric. */
 export function scoreSystemDesign(scores: Record<string, number>, rubric: SystemDesignRubric = SYSTEM_DESIGN_RUBRIC_V1): RubricEvaluation {
   const validIds = new Set(rubric.criteria.map((c) => c.id));
@@ -35,11 +45,7 @@ export function scoreSystemDesign(scores: Record<string, number>, rubric: System
   let totalWeight = 0;
   const breakdown: RubricCriterionResult[] = [];
   for (const c of rubric.criteria) {
-    if (!Object.hasOwn(scores, c.id)) throw new Error(`missing rubric criterion: ${c.id}`);
-    const raw = scores[c.id];
-    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0 || raw > c.maxScore) {
-      throw new Error(`invalid score for ${c.id}: must be between 0 and ${c.maxScore}`);
-    }
+    const raw = criterionScore(scores, c);
     weighted += (raw / c.maxScore) * c.weight;
     totalWeight += c.weight;
     breakdown.push({ id: c.id, score: raw, maxScore: c.maxScore, weight: c.weight });

@@ -8,22 +8,43 @@ import { t } from '../i18n/index.ts';
 import { opener, type ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { questBoard } from '../quests/board.ts';
+import { savedBoardStatus } from '../quests/boardCache.ts';
+import type { ScreenState } from '../states/screenState.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button, PrimaryButton } from '../ui/Button.tsx';
+import { ChoiceGroup } from '../ui/ChoiceGroup.tsx';
 import { ListRow } from '../ui/ListRow.tsx';
 import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { VoiceBar } from '../voice/VoiceBar.tsx';
+import { type Loaded } from './load.ts';
 import { useScreen } from './useScreen.ts';
+
+const cachedNote = (state: ScreenState<Loaded>) =>
+  state.kind === 'ready' && state.data.cached && state.data.savedAt ? savedBoardStatus(state.data.savedAt) : undefined;
+const announceText = (loaded: boolean, cached?: string, note?: string) => (loaded ? cached ?? note : undefined);
+
+function CachedBanner({ status }: { status?: string }) {
+  const { color } = useTheme();
+  if (!status) return null;
+  return (
+    <View accessible accessibilityRole="text" accessibilityLiveRegion="polite"
+      style={[styles.cachedBanner, { borderColor: color.border, backgroundColor: color.ground }]}>
+      <Text variant="caption">{status}</Text>
+    </View>
+  );
+}
 
 const cadences: readonly Cadence[] = ['daily', 'weekly'];
 const energies: readonly Energy[] = ['low', 'medium', 'high'];
-const quickLinks: readonly { route: 'Status' | 'Household' | 'Ledger' | 'Settings'; key: 'home.navStatus' | 'home.navHouse' | 'home.navLedger' | 'home.navSettings' }[] = [
+const boardLabel = (o: Cadence | Energy) => t(`board.${o}`);
+const quickLinks: readonly { route: 'Status' | 'Household' | 'Ledger' | 'Settings' | 'Inbox'; key: 'home.navStatus' | 'home.navHouse' | 'home.navLedger' | 'home.navSettings' | 'home.navInbox' }[] = [
   { route: 'Status', key: 'home.navStatus' },
   { route: 'Household', key: 'home.navHouse' },
   { route: 'Ledger', key: 'home.navLedger' },
+  { route: 'Inbox', key: 'home.navInbox' },
   { route: 'Settings', key: 'home.navSettings' },
 ];
 
@@ -35,8 +56,9 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
   const [energy, setEnergy] = useState<Energy>('medium');
   useEffect(() => navigation.addListener('focus', retry), [navigation, retry]);
   const loaded = state.kind === 'ready' || state.kind === 'empty';
+  const cachedStatus = cachedNote(state);
   const { rifts, note } = questBoard((state.kind === 'ready' && state.data.rifts) || [], cadence, energy);
-  useAnnounce(loaded ? note : undefined);
+  useAnnounce(announceText(loaded, cachedStatus, note));
   const openRift = (id: string) => navigation.push('RiftWindow', { riftId: id, ...(nav.params?.noCamera ? { noCamera: true } : {}) });
   const openTop = () => openRift(rifts[0].id);
   return (
@@ -44,8 +66,9 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
       <SystemPanel kicker={t('home.kicker')} accent={loaded}>
         {loaded ? (
           <>
-            <Choice label={t('board.cadence')} options={cadences} value={cadence} onChange={setCadence} />
-            <Choice label={t('board.energy')} options={energies} value={energy} onChange={setEnergy} />
+            <CachedBanner status={cachedStatus} />
+            <ChoiceGroup label={t('board.cadence')} options={cadences} value={cadence} labelFor={boardLabel} onChange={setCadence} />
+            <ChoiceGroup label={t('board.energy')} options={energies} value={energy} labelFor={boardLabel} onChange={setEnergy} />
             {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
             {rifts.map((r, i) => {
               const xp = t('board.xp', { xp: r.xpPreview });
@@ -90,30 +113,9 @@ export function HomeScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
   );
 }
 
-type ChoiceProps<T> = { label: string; options: readonly T[]; value: T; onChange: (next: T) => void };
-function Choice<T extends Cadence | Energy>({ label, options, value, onChange }: ChoiceProps<T>) {
-  const { color } = useTheme();
-  return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={styles.choice}>
-      <Text variant="caption" muted style={styles.choiceLabel}>{label}</Text>
-      {options.map((o) => {
-        const active = o === value;
-        return (
-          <Pressable key={o} accessibilityRole="radio" accessibilityLabel={t(`board.${o}`)} aria-checked={active} onPress={() => onChange(o)}
-            style={[styles.option, { borderColor: active ? color.action : color.border, borderWidth: active ? border.thick : border.thin, backgroundColor: active ? color.ground : color.surface }]}>
-            <Text variant="label" style={{ color: active ? color.action : color.text }}>{t(`board.${o}`)}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   content: { flexGrow: 1, gap: space[4], padding: space[4], paddingBottom: space[6] },
-  choice: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  choiceLabel: { width: '100%' },
-  option: { flex: 1, minHeight: touchTarget, minWidth: touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm },
+  cachedBanner: { borderWidth: border.thin, borderRadius: radius.sm, paddingHorizontal: space[2], paddingVertical: space[1], alignSelf: 'flex-start' },
   trail: { alignItems: 'flex-end', gap: 2 },
   xp: { fontVariant: ['tabular-nums'] },
   navRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },

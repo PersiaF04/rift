@@ -9,7 +9,7 @@ export function createMemoryRateLimiter(opts: { limit: number; windowMs: number;
       const t = opts.now(), kept = (hits.get(userId) ?? []).filter((ts) => t - ts < opts.windowMs);
       if (kept.length >= opts.limit) {
         hits.set(userId, kept);
-        return { ok: false, retryAfterSeconds: Math.max(1, Math.ceil((opts.windowMs - (t - kept[0])) / 1000)) };
+        return { ok: false, retryAfterSeconds: Math.max(1, Math.ceil((opts.windowMs - (t - (kept[0] ?? t))) / 1000)) };
       }
       kept.push(t);
       hits.set(userId, kept);

@@ -43,28 +43,39 @@ export function validateNonCameraSubmission(input: unknown): ValidationResult<No
   return checked.ok ? { ok: true, value: { idempotencyKey, playerId, riftId, proof: checked.value } } : checked;
 }
 
-function validateProofPayload(p: Record<string, unknown>, playerId: string): ValidationResult<NonCameraProofInput> {
-  if (p.kind === 'linked_service') {
-    if (!LINKED_SERVICE_PROVIDERS.includes(p.provider as LinkedServiceProvider)) return err('unsupported linked_service provider');
-    if (!isNonEmpty(p.externalEventId)) return err('externalEventId is required');
-    if (!isIsoDate(p.occurredAt)) return err('occurredAt must be a valid ISO timestamp');
-    if (p.referenceUrl !== undefined && !isNonEmpty(p.referenceUrl)) return err('referenceUrl must be non-empty when set');
-    return { ok: true, value: { kind: 'linked_service', provider: p.provider as LinkedServiceProvider, externalEventId: p.externalEventId, occurredAt: p.occurredAt, ...(p.referenceUrl ? { referenceUrl: p.referenceUrl } : {}) } };
-  }
-  if (p.kind === 'housemate') {
-    if (!isNonEmpty(p.householdId)) return err('householdId is required');
-    if (!isNonEmpty(p.confirmerId)) return err('confirmerId is required');
-    if (p.confirmerId === playerId) return err('confirmerId must differ from playerId');
-    if (!isIsoDate(p.tappedAt)) return err('tappedAt must be a valid ISO timestamp');
-    if (p.note !== undefined && typeof p.note !== 'string') return err('note must be a string');
-    return { ok: true, value: { kind: 'housemate', householdId: p.householdId, confirmerId: p.confirmerId, tappedAt: p.tappedAt, ...(p.note !== undefined ? { note: p.note } : {}) } };
-  }
-  if (p.kind === 'recall') {
-    if (!isNonEmpty(p.audioRef)) return err('audioRef is required');
-    if (!isNonEmpty(p.transcript)) return err('transcript is required');
-    if (typeof p.promptsAnswered !== 'number' || !Number.isInteger(p.promptsAnswered) || p.promptsAnswered < MIN_RECALL_PROMPTS) return err(`promptsAnswered must be an integer >= ${MIN_RECALL_PROMPTS}`);
-    if (typeof p.durationSeconds !== 'number' || !Number.isFinite(p.durationSeconds) || p.durationSeconds <= 0) return err('durationSeconds must be > 0');
-    return { ok: true, value: { kind: 'recall', audioRef: p.audioRef, transcript: p.transcript, promptsAnswered: p.promptsAnswered, durationSeconds: p.durationSeconds } };
-  }
+type ProofFields = Record<string, unknown>;
+
+function validateLinkedService(p: ProofFields): ValidationResult<LinkedServiceProof> {
+  if (!LINKED_SERVICE_PROVIDERS.includes(p.provider as LinkedServiceProvider)) return err('unsupported linked_service provider');
+  if (!isNonEmpty(p.externalEventId)) return err('externalEventId is required');
+  if (!isIsoDate(p.occurredAt)) return err('occurredAt must be a valid ISO timestamp');
+  if (p.referenceUrl !== undefined && !isNonEmpty(p.referenceUrl)) return err('referenceUrl must be non-empty when set');
+  return { ok: true, value: { kind: 'linked_service', provider: p.provider as LinkedServiceProvider, externalEventId: p.externalEventId, occurredAt: p.occurredAt, ...(p.referenceUrl ? { referenceUrl: p.referenceUrl } : {}) } };
+}
+
+function validateHousemate(p: ProofFields, playerId: string): ValidationResult<HousemateTapProof> {
+  if (!isNonEmpty(p.householdId)) return err('householdId is required');
+  if (!isNonEmpty(p.confirmerId)) return err('confirmerId is required');
+  if (p.confirmerId === playerId) return err('confirmerId must differ from playerId');
+  if (!isIsoDate(p.tappedAt)) return err('tappedAt must be a valid ISO timestamp');
+  if (p.note !== undefined && typeof p.note !== 'string') return err('note must be a string');
+  return { ok: true, value: { kind: 'housemate', householdId: p.householdId, confirmerId: p.confirmerId, tappedAt: p.tappedAt, ...(p.note !== undefined ? { note: p.note } : {}) } };
+}
+
+const isIntegerAtLeast = (v: unknown, min: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min;
+const isPositiveFinite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+function validateRecall(p: ProofFields): ValidationResult<SpokenRecallProof> {
+  if (!isNonEmpty(p.audioRef)) return err('audioRef is required');
+  if (!isNonEmpty(p.transcript)) return err('transcript is required');
+  if (!isIntegerAtLeast(p.promptsAnswered, MIN_RECALL_PROMPTS)) return err(`promptsAnswered must be an integer >= ${MIN_RECALL_PROMPTS}`);
+  if (!isPositiveFinite(p.durationSeconds)) return err('durationSeconds must be > 0');
+  return { ok: true, value: { kind: 'recall', audioRef: p.audioRef, transcript: p.transcript, promptsAnswered: p.promptsAnswered, durationSeconds: p.durationSeconds } };
+}
+
+function validateProofPayload(p: ProofFields, playerId: string): ValidationResult<NonCameraProofInput> {
+  if (p.kind === 'linked_service') return validateLinkedService(p);
+  if (p.kind === 'housemate') return validateHousemate(p, playerId);
+  if (p.kind === 'recall') return validateRecall(p);
   return err('unsupported non-camera proof kind');
 }

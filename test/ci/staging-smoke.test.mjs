@@ -13,6 +13,10 @@ test('resolveSmokeConfig skips only when staging env/URL is absent, defaults to 
   assert.throws(() => resolveSmokeConfig({ STAGING_API_URL: 'not-a-url' }), /Invalid STAGING_API_URL/);
   assert.throws(() => resolveSmokeConfig({ STAGING_API_URL: 'ftp://rift-staging-api.fly.dev' }), /http or https/);
   assert.throws(() => resolveSmokeConfig({ STAGING_API_URL: 'http://rift-staging-api.fly.dev', STAGING_SMOKE_TOKEN: 'sec' }), /requires an https/);
+  for (const host of ['localhost:8080', '127.0.0.1']) assert.equal(resolveSmokeConfig({ STAGING_API_URL: `http://${host}`, STAGING_SMOKE_TOKEN: 'sec' }).token, 'sec');
+  assert.equal(resolveSmokeConfig({ STAGING_API_URL: 'http://rift-staging-api.fly.dev', STAGING_SMOKE_TOKEN: '  ' }).token, null);
+  const fallbacks = resolveSmokeConfig({ STAGING_API_URL: 'https://x.test', STAGING_SMOKE_TIMEOUT_MS: '-5', STAGING_SMOKE_POLL_MS: '1.5', STAGING_SMOKE_MAX_POLLS: '3' });
+  assert.deepEqual([fallbacks.timeoutMs, fallbacks.pollMs, fallbacks.maxPolls], [10_000, 1_000, 3]);
   const cfg = resolveSmokeConfig({ STAGING_API_URL: 'https://rift-staging-api.fly.dev///', STAGING_SMOKE_TOKEN: 'sec' });
   assert.deepEqual({ skip: cfg.skip, baseUrl: cfg.baseUrl, token: cfg.token, maxPolls: cfg.maxPolls }, { skip: false, baseUrl: DEFAULT_STAGING_API_URL, token: 'sec', maxPolls: 20 });
 });

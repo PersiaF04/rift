@@ -16,6 +16,14 @@ export type SceneEvalReport = {
   meetsFpsTarget: boolean;
 };
 
+/** Mean and p95 frame time, and the fps the mean implies (infinite when frames take no measurable time). */
+function frameStats(timings: readonly number[]): { avgFrameMs: number; p95FrameMs: number; fps: number } {
+  const sorted = [...timings].sort((a, b) => a - b);
+  const avgFrameMs = timings.reduce((a, b) => a + b, 0) / Math.max(1, timings.length);
+  const p95FrameMs = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] ?? 0;
+  return { avgFrameMs, p95FrameMs, fps: avgFrameMs > 0 ? 1000 / avgFrameMs : Number.POSITIVE_INFINITY };
+}
+
 export function evaluateSceneFixtures(
   fixtures: readonly SceneFixture[] = loadSceneFixtures(),
   width = 320,
@@ -46,10 +54,7 @@ export function evaluateSceneFixtures(
     }
   }
 
-  const sorted = [...timings].sort((a, b) => a - b);
-  const avgFrameMs = timings.reduce((a, b) => a + b, 0) / Math.max(1, timings.length);
-  const p95FrameMs = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))] ?? 0;
-  const fps = avgFrameMs > 0 ? 1000 / avgFrameMs : Number.POSITIVE_INFINITY;
+  const { avgFrameMs, p95FrameMs, fps } = frameStats(timings);
 
   return {
     total: fixtures.length,

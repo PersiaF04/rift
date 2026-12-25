@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 
 import { routeForTarget } from "../../apps/mobile/src/notifications/deepLinks.ts";
 import {
-  inboxRowLabel, kindLabel, resolveSelection, selectDefaultItem, unreadCount, unreadSummary,
+  inboxRowLabel, kindLabel, resolveSelection, rowAction, selectDefaultItem, unreadCount, unreadSummary,
 } from "../../apps/mobile/src/notifications/inbox.ts";
 
 const items = [
@@ -25,6 +25,11 @@ test("S21 inbox keeps a present selection and falls back when the item is gone",
   assert.equal(resolveSelection(items, "gone"), "e2");
   assert.equal(resolveSelection(items, null), "e2");
   assert.equal(resolveSelection([], "e1"), null);
+});
+
+test("every notice row carries one action that opens its own target", () => {
+  assert.deepEqual(rowAction(items[0]), { label: "Open", name: "Result", params: { proofId: "p-9" } });
+  assert.deepEqual(rowAction(items[1]), { label: "Open", name: "Ledger", params: { ledgerId: "2026-W51" } });
 });
 
 test("inboxRowLabel spells out kind, title, body, read and selected state for screen readers", () => {
