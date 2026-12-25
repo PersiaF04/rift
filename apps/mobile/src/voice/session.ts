@@ -59,20 +59,31 @@ export function createVoiceSession({
     return say("Rift accepted. Say recall when you're ready to prove it.");
   }
 
-  async function proveByRecall() {
-    stopped = false; const rift = state.activeRift;
-    if (!rift) return say('No active Rift. Say start rift first.', 'empty');
+  type RecallTurn = { answer: string } | { retry: true } | { done: VoiceSnapshot };
+  async function recallTurn(question: string, step: 1 | 2): Promise<RecallTurn> {
+    emit({ recallStep: step }); await say(question); if (stopped) return { done: state };
+    const heard = await listenOnce(); if (stopped || heard === null) return { done: state };
+    const cmd = parseVoiceCommand(heard, 'ActiveRift');
+    if (!heard.trim() || cmd.kind === 'repeat') return { retry: true };
+    if (cmd.kind === 'hands_busy' && !cmd.on) { emit({ handsBusy: false }); return { done: await say('Hands-busy mode off.') }; }
+    if (cmd.kind === 'stop') return { done: await say('Recall paused.') };
+    return { answer: heard.trim() };
+  }
+
+  /** The answers, or the snapshot to return when the player paused, stopped or left hands-busy mode. */
+  async function collectAnswers(rift: Rift): Promise<string[] | VoiceSnapshot> {
     const questions = recallQuestions(rift), answers: string[] = [];
     for (let i = 0; i < questions.length; i++) {
       const question = questions[i]; if (question === undefined) break;
-      emit({ recallStep: (i + 1) as 1 | 2 }); await say(question); if (stopped) return state;
-      const heard = await listenOnce(); if (stopped || heard === null) return state;
-      const cmd = parseVoiceCommand(heard, 'ActiveRift');
-      if (!heard.trim() || cmd.kind === 'repeat') { i--; continue; }
-      if (cmd.kind === 'hands_busy' && !cmd.on) { emit({ handsBusy: false }); return say('Hands-busy mode off.'); }
-      if (cmd.kind === 'stop') return say('Recall paused.');
-      answers.push(heard.trim()); emit({ answers: [...answers] });
+      const turn = await recallTurn(question, (i + 1) as 1 | 2);
+      if ('done' in turn) return turn.done;
+      if ('retry' in turn) { i--; continue; }
+      answers.push(turn.answer); emit({ answers: [...answers] });
     }
+    return answers;
+  }
+
+  async function submitRecall(rift: Rift, answers: string[]) {
     const nonceRes = await provider.getProofNonce(rift.id);
     if (!nonceRes.ok) return failApi(nonceRes.error, "Proof couldn't be prepared. Nothing was lost.");
     keys.proof ??= newKey();
@@ -85,11 +96,37 @@ export function createVoiceSession({
     return say(verdictSpeech(verdict.value));
   }
 
+  async function proveByRecall() {
+    stopped = false; const rift = state.activeRift;
+    if (!rift) return say('No active Rift. Say start rift first.', 'empty');
+    const answers = await collectAnswers(rift);
+    return Array.isArray(answers) ? submitRecall(rift, answers) : answers;
+  }
+
   async function appealLast() {
     if (!state.lastProofId || state.lastVerdict?.status !== 'rejected') return say('Nothing to appeal.');
     keys.appeal ??= newKey();
     const res = await provider.appeal(state.lastProofId, keys.appeal);
     return res.ok ? say(appealSpeech(res.value)) : failApi(res.error, "The appeal didn't send. Try again.");
+  }
+
+  type Route = Parameters<typeof parseVoiceCommand>[1];
+  type Command = ReturnType<typeof parseVoiceCommand>;
+  const currentRoute = (): Route => (state.lastVerdict ? 'Result' : state.accepted ? 'ActiveRift' : state.activeRift ? 'RiftWindow' : 'Home');
+  const endsHandsBusy = (cmd: Command) => cmd.kind === 'stop' || (cmd.kind === 'hands_busy' && !cmd.on);
+  const startsRecall = (cmd: Command, route: Route) => cmd.kind === 'recall' || (cmd.kind === 'primary' && route === 'ActiveRift');
+  const hintFor = (cmd: Command) => (cmd.kind === 'unknown' ? cmd.hint : 'Say accept, recall, or stop.');
+
+  /** Acts on one hands-busy command; false ends the loop. */
+  async function handsBusyTurn(cmd: Command, route: Route): Promise<boolean> {
+    if (endsHandsBusy(cmd)) { emit({ handsBusy: false }); await say('Hands-busy mode off.'); return false; }
+    if (cmd.kind === 'repeat') { await say(state.captions.at(-1) ?? 'Nothing to repeat.'); return true; }
+    if (cmd.kind === 'primary' && route === 'RiftWindow') { await acceptActive(); return true; }
+    // Keep listening after a rejected verdict, so the player can say appeal.
+    if (startsRecall(cmd, route)) { await proveByRecall(); return !stopped && state.lastVerdict?.status === 'rejected'; }
+    if (cmd.kind === 'appeal') { await appealLast(); return false; }
+    await say(hintFor(cmd));
+    return true;
   }
 
   async function runHandsBusy(maxTurns = 8) {
@@ -98,14 +135,8 @@ export function createVoiceSession({
     for (let turn = 0; turn < maxTurns && state.handsBusy && !stopped; turn++) {
       const heard = await listenOnce();
       if (stopped || heard === null) break;
-      const route = state.lastVerdict ? 'Result' : state.accepted ? 'ActiveRift' : state.activeRift ? 'RiftWindow' : 'Home';
-      const cmd = parseVoiceCommand(heard, route);
-      if (cmd.kind === 'stop' || (cmd.kind === 'hands_busy' && !cmd.on)) { emit({ handsBusy: false }); await say('Hands-busy mode off.'); break; }
-      if (cmd.kind === 'repeat') { await say(state.captions.at(-1) ?? 'Nothing to repeat.'); continue; }
-      if (cmd.kind === 'primary' && route === 'RiftWindow') { await acceptActive(); continue; }
-      if (cmd.kind === 'recall' || (cmd.kind === 'primary' && route === 'ActiveRift')) { await proveByRecall(); if (stopped || state.lastVerdict?.status !== 'rejected') break; continue; }
-      if (cmd.kind === 'appeal') { await appealLast(); break; }
-      await say(cmd.kind === 'unknown' ? cmd.hint : 'Say accept, recall, or stop.');
+      const route = currentRoute();
+      if (!(await handsBusyTurn(parseVoiceCommand(heard, route), route))) break;
     }
     return emit({ handsBusy: false });
   }

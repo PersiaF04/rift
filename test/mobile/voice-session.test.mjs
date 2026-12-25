@@ -54,3 +54,22 @@ test("retrying acceptActive reuses the same idempotency key for that Rift", asyn
   await session.startTopRift(); await session.acceptActive(); await session.acceptActive();
   assert.equal(seen.length, 2); assert.equal(seen[0], seen[1]);
 });
+
+test("hands-busy loop repeats the last line, hints on a navigate command, and stops on stop", async () => {
+  const speechIn = createScriptedSpeechIn(["repeat", "home", "stop", "accept"]);
+  const session = createVoiceSession({ provider: createReplayProvider({ sleep: fast }), speechIn, newKey: makeKeys() });
+  const snap = await session.runHandsBusy();
+  const [prompt, again, hint, off] = snap.captions;
+  assert.equal(again, prompt);
+  assert.equal(hint, "Say accept, recall, or stop.");
+  assert.equal(off, "Hands-busy mode off.");
+  assert.equal(snap.captions.length, 4); assert.equal(snap.accepted, false); assert.equal(snap.handsBusy, false);
+});
+
+test("Recall re-asks on silence, and an approved verdict ends the hands-busy loop", async () => {
+  const speechIn = createScriptedSpeechIn(["accept", "recall", "  ", "Cleared the desk", "Nothing left", "appeal"]);
+  const snap = await createVoiceSession({ provider: createReplayProvider({ sleep: fast }), speechIn, newKey: makeKeys() }).runHandsBusy();
+  assert.deepEqual(snap.answers, ["Cleared the desk", "Nothing left"]);
+  assert.equal(snap.lastVerdict.status, "approved");
+  assert.ok(!snap.captions.some((c) => /Appeal/.test(c)), "the loop ended before the extra appeal");
+});
