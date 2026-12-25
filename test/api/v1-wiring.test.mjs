@@ -28,6 +28,7 @@ test('sign in anonymously, read status, open a Rift from the board and get its n
     assert.deepEqual([status.rank, status.xp, status.xpToNextRank, status.trialEligible], ['E', 0, 500, false]);
     assert.equal((await fetch(url('/v1/player/status'))).status, 401);
     const bearer = { authorization: `Bearer ${auth.token}` };
+    assert.deepEqual(await fetch(url('/v1/account'), { headers: bearer }).then((r) => r.json()), { playerId: auth.playerId, anonymous: true });
     const riftId = (await (await fetch(url('/v1/quests/board'), { headers: bearer })).json()).rifts[0].id;
     const accept = () => fetch(url(`/v1/rifts/${encodeURIComponent(riftId)}/accept`), { method: 'POST', headers: { ...bearer, 'idempotency-key': 'wiring-accept-1' } }).then((r) => r.json());
     const opened = await accept();
