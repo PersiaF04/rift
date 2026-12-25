@@ -1,6 +1,6 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
@@ -72,6 +72,30 @@ function NoCameraProof({ navigation, route: nav }: Props) {
   );
 }
 
+type Shot = CapturedFrame | null;
+
+// Before, then after: each slot shows what was hidden on this phone and offers a capture or a retake.
+function CaptureSlots({ before, after, onShoot }: { before: Shot; after: Shot; onShoot: (slot: 'before' | 'after') => void }) {
+  return (
+    <>
+      <Text muted>{captureSummary(before, t('realityDiff.before'))}</Text>
+      <GhostButton label={t(before ? 'proof.retakeBefore' : 'proof.captureBefore')} onPress={() => onShoot('before')} />
+      <Text muted>{captureSummary(after, t('realityDiff.after'))}</Text>
+      <GhostButton label={t(after ? 'proof.retakeAfter' : 'proof.captureAfter')} onPress={() => onShoot('after')} />
+    </>
+  );
+}
+
+// Offline offers to send the queued proofs; every other state returns to capture.
+function CaptureState({ view, onBack, onFlush }: { view: ComponentProps<typeof StateView>['state']; onBack: () => void; onFlush: () => void }) {
+  return (
+    <>
+      <StateView state={view} copy={copyFor('ProofCapture')} onAction={onBack} />
+      {view.kind === 'offline' && proofQueue.list().length > 0 ? <GhostButton label={t('proof.sendQueued')} onPress={onFlush} /> : null}
+    </>
+  );
+}
+
 function CameraProof({ navigation, route: nav }: Props) {
   const { play } = useSfx();
   const riftId = nav.params?.riftId ?? defaultRiftId;
@@ -108,19 +132,9 @@ function CameraProof({ navigation, route: nav }: Props) {
   return (
     <ActionScroll>
       <SystemPanel kicker={t('proof.kicker')} accent={view.kind === 'ready'}>
-        {view.kind !== 'ready' ? (
-          <>
-            <StateView state={view} copy={copyFor('ProofCapture')} onAction={() => setPhase({ kind: 'ready', data: null })} />
-            {view.kind === 'offline' && proofQueue.list().length > 0 ? <GhostButton label={t('proof.sendQueued')} onPress={flush} /> : null}
-          </>
-        ) : (
-          <>
-            <Text muted>{captureSummary(before, t('realityDiff.before'))}</Text>
-            <GhostButton label={t(before ? 'proof.retakeBefore' : 'proof.captureBefore')} onPress={() => shoot('before')} />
-            <Text muted>{captureSummary(after, t('realityDiff.after'))}</Text>
-            <GhostButton label={t(after ? 'proof.retakeAfter' : 'proof.captureAfter')} onPress={() => shoot('after')} />
-          </>
-        )}
+        {view.kind !== 'ready'
+          ? <CaptureState view={view} onBack={() => setPhase({ kind: 'ready', data: null })} onFlush={flush} />
+          : <CaptureSlots before={before} after={after} onShoot={shoot} />}
       </SystemPanel>
       {view.kind === 'ready' ? (
         <ActionFooter><PrimaryButton label={t('route.ProofCapture.primary')} disabled={!before || !after} onPress={seal} /></ActionFooter>
