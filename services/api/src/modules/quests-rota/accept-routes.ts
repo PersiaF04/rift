@@ -5,7 +5,11 @@ import { HttpError } from '../../http/router.ts';
 import type { Route } from '../../http/router.ts';
 
 /** Records that a player opened a Rift; a second accept the same UTC day returns the first start. */
-export interface RiftStarts { start(playerId: string, riftId: string, at: number): Promise<{ startedAt: number }> }
+export interface RiftStarts {
+  start(playerId: string, riftId: string, at: number): Promise<{ startedAt: number }>;
+  /** True when the player accepted this Rift on the UTC day of `at`. */
+  opened(playerId: string, riftId: string, at: number): Promise<boolean>;
+}
 
 export type AcceptRouteDeps = {
   /** True when the Rift is on the player's board right now: the server, not the client, decides what can open. */
@@ -32,12 +36,14 @@ export function acceptRoutes(deps: AcceptRouteDeps): Route[] {
   }];
 }
 
+/** The UTC day of the epoch-ms third parameter. */
+const day = `(to_timestamp($3::float8 / 1000) AT TIME ZONE 'UTC')::date`;
+
 /** Postgres RiftStarts on `rift_starts`; the primary key, not a prior read, makes concurrent accepts agree. */
 export function createPgRiftStarts(db: Db): RiftStarts {
   return {
     async start(playerId, riftId, at) {
       const args = [playerId, riftId, at];
-      const day = `(to_timestamp($3::float8 / 1000) AT TIME ZONE 'UTC')::date`;
       await db.query(
         `INSERT INTO rift_starts (player_id, rift_id, day, started_at) VALUES ($1, $2, ${day}, to_timestamp($3::float8 / 1000))
          ON CONFLICT DO NOTHING`, args);
@@ -45,6 +51,10 @@ export function createPgRiftStarts(db: Db): RiftStarts {
         `SELECT round(extract(epoch from started_at) * 1000)::float8 AS ms FROM rift_starts
          WHERE player_id = $1 AND rift_id = $2 AND day = ${day}`, args);
       return { startedAt: Number(r.rows[0]?.ms ?? at) };
+    },
+    async opened(playerId, riftId, at) {
+      const r = await db.query(`SELECT 1 FROM rift_starts WHERE player_id = $1 AND rift_id = $2 AND day = ${day}`, [playerId, riftId, at]);
+      return r.rows.length > 0;
     },
   };
 }

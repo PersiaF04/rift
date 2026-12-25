@@ -13,7 +13,7 @@ test('without SESSION_SECRET no /v1 router is built', () => {
   assert.throws(() => createV1(db, { SESSION_SECRET: 'short' }), /at least 32/);
 });
 
-test('sign in anonymously, read status, open a Rift from the board, all on Postgres', { skip }, async () => {
+test('sign in anonymously, read status, open a Rift from the board and get its nonce, all on Postgres', { skip }, async () => {
   const { db, done } = await freshDb();
   const server = createServer({ db, clock: () => new Date(0), v1: createV1(db, { SESSION_SECRET: SECRET }) });
   await new Promise((r) => server.listen(0, r));
@@ -33,6 +33,8 @@ test('sign in anonymously, read status, open a Rift from the board, all on Postg
     const opened = await accept();
     assert.deepEqual([opened.riftId, Number.isNaN(Date.parse(opened.startedAt))], [riftId, false]);
     assert.deepEqual(await accept(), opened);
+    const nonce = await fetch(url(`/v1/rifts/${encodeURIComponent(riftId)}/nonce`), { method: 'POST', headers: bearer }).then((r) => r.json());
+    assert.equal(typeof nonce.value, 'string');
   } finally {
     await new Promise((r) => server.close(r));
     await done();
