@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createWorkersModule, pgJudgeDeps } from '../../services/workers/src/module.ts';
+import { createWorkersModule, pgJudgeDeps, PRUNE_EVERY_MS } from '../../services/workers/src/module.ts';
 import { createMemoryJobQueue } from '../../services/workers/src/queue.ts';
 import { freshDb, skip } from '../api/helper.mjs';
 
-const noDb = { query: async () => { throw new Error('unused'); }, tx: async () => { throw new Error('unused'); } };
+const noDb = { query: async (sql) => { if (sql.startsWith('DELETE FROM nonces')) return { rows: [], rowCount: 0 }; throw new Error('unused'); }, tx: async () => { throw new Error('unused'); } };
 const job = (i, over = {}) => ({ id: `j${i}`, proofId: `p${i}`, taskType: 'chore', skipOnDevice: false, onDeviceScore: 0.95, ...over });
 
 function fakes() {
@@ -91,4 +91,30 @@ test('workers module: checkReady fails after 3 consecutive failed drains and rec
     await mod.tick();
     await mod.checkReady();
   } finally { await mod.stop(); }
+});
+
+test('workers module: a drain prunes expired nonces at most once a minute', async () => {
+  const f = fakes();
+  let t = 0, prunes = 0;
+  const mod = createWorkersModule(noDb, {}, { judge: f.judge, intervalMs: 3_600_000, checkDb: async () => {}, now: () => t, prune: async () => ++prunes });
+  try {
+    await mod.tick();
+    t = PRUNE_EVERY_MS - 1;
+    await mod.tick();
+    assert.equal(prunes, 1);
+    t = PRUNE_EVERY_MS;
+    await mod.tick();
+    assert.equal(prunes, 2);
+  } finally { await mod.stop(); }
+});
+
+test('workers module: the default prune deletes expired nonces on Postgres and keeps live ones', { skip }, async () => {
+  const { db, done } = await freshDb();
+  const f = fakes();
+  const mod = createWorkersModule(db, {}, { judge: f.judge, intervalMs: 3_600_000, checkDb: async () => {}, now: () => 10_000 });
+  try {
+    await db.query("INSERT INTO nonces (value, player_id, rift_id, expires_at) VALUES ('old', 'p', 'r', to_timestamp(5)), ('live', 'p', 'r', to_timestamp(60))");
+    await mod.tick();
+    assert.deepEqual((await db.query('SELECT value FROM nonces')).rows.map((r) => r.value), ['live']);
+  } finally { await mod.stop(); await done(); }
 });
