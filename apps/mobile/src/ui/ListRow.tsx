@@ -19,6 +19,27 @@ type Props = {
   hint?: string;
 };
 
+type RowView = ReturnType<typeof describeRow>;
+
+function RowCopy({ view, borderColor }: { view: RowView; borderColor: string }) {
+  return (
+    <View
+      accessible={!view.interactive}
+      accessibilityRole={view.interactive ? undefined : view.role}
+      accessibilityLabel={view.interactive ? undefined : view.label}
+      style={styles.copy}
+    >
+      {view.statusText ? (
+        <View style={[styles.status, { borderColor }]}>
+          <Text variant="caption">{view.statusText}</Text>
+        </View>
+      ) : null}
+      <Text variant="label">{view.title}</Text>
+      {view.detail ? <Text variant="caption" muted>{view.detail}</Text> : null}
+    </View>
+  );
+}
+
 export function ListRow({ title, subtitle, trailing, trailingLabel, status = 'ready', onPress, onRetry, hint }: Props) {
   const { color } = useTheme();
   const view = describeRow({ title, subtitle, trailingLabel, status, interactive: Boolean(onPress) });
@@ -27,20 +48,7 @@ export function ListRow({ title, subtitle, trailing, trailingLabel, status = 're
 
   const body = (
     <View style={styles.main}>
-      <View
-        accessible={!view.interactive}
-        accessibilityRole={view.interactive ? undefined : view.role}
-        accessibilityLabel={view.interactive ? undefined : view.label}
-        style={styles.copy}
-      >
-        {view.statusText ? (
-          <View style={[styles.status, { borderColor }]}>
-            <Text variant="caption">{view.statusText}</Text>
-          </View>
-        ) : null}
-        <Text variant="label">{view.title}</Text>
-        {view.detail ? <Text variant="caption" muted>{view.detail}</Text> : null}
-      </View>
+      <RowCopy view={view} borderColor={borderColor} />
       {status === 'ready' && trailing ? <View style={styles.trailing}>{trailing}</View> : null}
       {status === 'error' && onRetry ? <Button variant="secondary" label={t('common.retry')} onPress={onRetry} /> : null}
     </View>
