@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Db, Queryable } from './db/ports.ts';
 import { onlyRow } from './db/rows.ts';
 
@@ -22,6 +23,19 @@ export async function withIdempotency<T>(
   });
 }
 
+const current = new AsyncLocalStorage<Queryable>();
+
 /** The router's idempotency port on Postgres: key row and effect commit together. */
 export const dbIdempotency = (db: Db) =>
-  <T>(scope: string, key: string, effect: () => Promise<T>) => withIdempotency(db, scope, key, () => effect());
+  <T>(scope: string, key: string, effect: () => Promise<T>) => withIdempotency(db, scope, key, (tx) => current.run(tx, effect));
+
+/**
+ * `db`, except that inside a `dbIdempotency` effect it runs on that effect's transaction: the key, the stored reply
+ * and the effect commit together on one connection, so a full pool can't deadlock on a second checkout.
+ */
+export function inIdempotentTx(db: Db): Db {
+  return {
+    query: (sql, params) => (current.getStore() ?? db).query(sql, params),
+    tx: (fn, opts) => { const tx = current.getStore(); return tx ? fn(tx) : db.tx(fn, opts); },
+  };
+}
