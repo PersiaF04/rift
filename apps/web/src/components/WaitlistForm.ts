@@ -6,6 +6,25 @@ import { runWaitlistSubmit } from "../waitlist/submit.ts";
 
 export type WaitlistFormProps = { provider?: WaitlistProvider; initialState?: WaitlistState; closed?: boolean };
 
+type Banner = ReturnType<typeof describeWaitlistState>;
+type EmailFieldProps = { email: string; disabled: boolean; fieldError: string | null; onEmail: (value: string) => void };
+
+function EmailField({ email, disabled, fieldError, onEmail }: EmailFieldProps) {
+  const errorId = fieldError ? "waitlist-email-error" : undefined;
+  return [
+    h("label", { key: "label", htmlFor: "waitlist-email" }, "Email address"),
+    h("input", { key: "input", id: "waitlist-email", className: "field", type: "email", autoComplete: "email", value: email, disabled, "aria-invalid": fieldError ? "true" : undefined, "aria-describedby": errorId, onChange: (e: { target: { value: string } }) => onEmail(e.target.value) }),
+    fieldError ? h("p", { key: "error", id: errorId, role: "alert" }, fieldError) : null,
+  ];
+}
+
+function BannerSection({ banner }: { banner: NonNullable<Banner> }) {
+  return h("section", { className: "stack-sm", role: banner.role, "aria-live": banner.role === "alert" ? "assertive" : "polite" },
+    h("strong", null, `${banner.tag} ${banner.title}`), h("p", { className: "muted" }, banner.body));
+}
+
+const submitLabel = (banner: Banner, busy: boolean) => banner?.action ?? (busy ? "Registering…" : "Join waitlist");
+
 export function WaitlistForm({ provider, initialState = { kind: "idle" }, closed = false }: WaitlistFormProps) {
   const [state, setState] = useState<WaitlistState>(initialState);
   const [email, setEmail] = useState("");
@@ -32,11 +51,8 @@ export function WaitlistForm({ provider, initialState = { kind: "idle" }, closed
   return h("form", { className: "panel stack", "aria-labelledby": "waitlist-heading", noValidate: true, onSubmit: (e: { preventDefault(): void }) => { e.preventDefault(); void submit(); } },
     h("h2", { id: "waitlist-heading" }, "Join the waitlist"),
     closed ? h("p", { className: "muted", role: "status" }, "Sign-ups open soon. Check back shortly.") : null,
-    h("label", { htmlFor: "waitlist-email" }, "Email address"),
-    h("input", { id: "waitlist-email", className: "field", type: "email", autoComplete: "email", value: email, disabled: busy || closed || joined, "aria-invalid": fieldError ? "true" : undefined, "aria-describedby": fieldError ? "waitlist-email-error" : undefined, onChange: (e: { target: { value: string } }) => onEmail(e.target.value) }),
-    fieldError ? h("p", { id: "waitlist-email-error", role: "alert" }, fieldError) : null,
-    banner ? h("section", { className: "stack-sm", role: banner.role, "aria-live": banner.role === "alert" ? "assertive" : "polite" },
-      h("strong", null, `${banner.tag} ${banner.title}`), h("p", { className: "muted" }, banner.body)) : null,
-    joined ? null : h("div", null, h("button", { type: "submit", className: "primary", disabled: busy || closed }, banner?.action ?? (busy ? "Registering…" : "Join waitlist"))),
+    ...EmailField({ email, disabled: busy || closed || joined, fieldError, onEmail }),
+    banner ? h(BannerSection, { banner }) : null,
+    joined ? null : h("div", null, h("button", { type: "submit", className: "primary", disabled: busy || closed }, submitLabel(banner, busy))),
   );
 }

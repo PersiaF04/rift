@@ -34,8 +34,22 @@ function readInput(text: string, key: string): { email: string } | Reply {
   return problems.length ? invalid("invalid_input", problems) : { email };
 }
 
+function pickProvider(pick: WaitlistDeps["provider"]): DetailedWaitlistProvider | null {
+  try { return pick(); } catch { return null; }
+}
+
+function errorReply(e: unknown): Reply {
+  if (e instanceof WaitlistError) {
+    const [status, error] = ERRORS[e.code];
+    return { status, outcome: e.code, body: { error, problems: [e.message] } };
+  }
+  // Class name only: the message could carry the email.
+  const errorClass = typeof e === "object" && e !== null ? e.constructor?.name ?? "Object" : typeof e;
+  return { status: 500, outcome: "internal", body: { error: "internal" }, errorClass };
+}
+
 async function submit(pick: WaitlistDeps["provider"], email: string, key: string): Promise<Reply> {
-  const provider = ((): DetailedWaitlistProvider | null => { try { return pick(); } catch { return null; } })();
+  const provider = pickProvider(pick);
   if (!provider) return UNAVAILABLE("no_provider");
   try {
     const { receipt, replayed } = await provider.submitDetailed({ email, idempotencyKey: key });
@@ -43,13 +57,7 @@ async function submit(pick: WaitlistDeps["provider"], email: string, key: string
     // A retry gets the original status and body; only the header marks it as replayed.
     return { status: receipt.alreadyJoined ? 200 : 201, outcome, body: { receipt }, headers: replayed ? { "Idempotent-Replayed": "true" } : {} };
   } catch (e) {
-    if (!(e instanceof WaitlistError)) {
-      // Class name only: the message could carry the email.
-      const errorClass = typeof e === "object" && e !== null ? e.constructor?.name ?? "Object" : typeof e;
-      return { status: 500, outcome: "internal", body: { error: "internal" }, errorClass };
-    }
-    const [status, error] = ERRORS[e.code];
-    return { status, outcome: e.code, body: { error, problems: [e.message] } };
+    return errorReply(e);
   }
 }
 
