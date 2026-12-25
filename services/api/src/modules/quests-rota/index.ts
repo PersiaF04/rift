@@ -14,3 +14,5 @@ export type { SuggestionStore } from './suggestions.ts';
 
 export { boardRoutes, dailyBoard } from './board-routes.ts';
 export type { BoardRift, BoardRouteDeps } from './board-routes.ts';
+export { acceptRoutes, createPgRiftStarts } from './accept-routes.ts';
+export type { AcceptRouteDeps, RiftStarts } from './accept-routes.ts';

@@ -6,7 +6,7 @@ import { createRouter } from './http/router.ts';
 import type { Router } from './http/router.ts';
 import { dbIdempotency } from './idempotency.ts';
 import { createPgProgressReader, statusRoutes } from './modules/progression/index.ts';
-import { boardRoutes, createVerificationGate, loadCatalogue } from './modules/quests-rota/index.ts';
+import { acceptRoutes, boardRoutes, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue } from './modules/quests-rota/index.ts';
 import type { Chore } from './modules/quests-rota/index.ts';
 
 /** The chore catalogue the image ships (`.dockerignore` keeps `fixtures/chores`); read once; a failed read is retried. */
@@ -24,10 +24,13 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
   if (!secret) return undefined;
   const sessions = createSessionSigner(secret, now);
   const catalogue = once((): Promise<Chore[]> => loadCatalogue(CATALOGUE_PATH, { readFile: (p) => readFile(p, 'utf8') }));
+  // Fail-closed gate: no task type has passed camera verification yet, so the board offers housemate proof.
+  const gate = createVerificationGate();
+  const onBoard = async (playerId: string, riftId: string, at: number) => dailyBoard(await catalogue(), gate, playerId, at).some((r) => r.id === riftId);
   return createRouter([
     ...accountRoutes({ accounts: { store: createPgAccountStore(db), now }, sessions }),
     ...statusRoutes({ progress: createPgProgressReader(db, now), sessions, now }),
-    // Fail-closed gate: no task type has passed camera verification yet, so the board offers housemate proof.
-    ...boardRoutes({ catalogue, gate: createVerificationGate(), sessions, now }),
+    ...boardRoutes({ catalogue, gate, sessions, now }),
+    ...acceptRoutes({ onBoard, starts: createPgRiftStarts(db), sessions, now }),
   ], { idempotency: dbIdempotency(db) });
 }
