@@ -20,6 +20,8 @@ export interface Route {
   path: string;
   /** Requires an Idempotency-Key header; the reply is stored with the key and replayed on retries. */
   idempotent?: boolean;
+  /** Who is calling (checked before any replay); an idempotent reply is stored per caller and concrete path. */
+  principal?(ctx: RouteCtx): string;
   handle(ctx: RouteCtx): Promise<Reply>;
   /** Runs after the stored reply on first call and on replay, so values like tokens are never stored. */
   finish?(body: unknown): unknown;
@@ -63,12 +65,14 @@ function compile(route: Route) {
   };
 }
 
-async function dispatch(route: Route, params: Record<string, string>, req: IncomingMessage, idempotency: Idempotency): Promise<Reply> {
+async function dispatch(route: Route, params: Record<string, string>, req: IncomingMessage, idempotency: Idempotency, path: string): Promise<Reply> {
   const ctx = { params, body: route.method === 'POST' ? await readJson(req) : {}, headers: req.headers };
   if (!route.idempotent) return route.handle(ctx);
+  const who = route.principal?.(ctx);
   const key = req.headers['idempotency-key'];
   if (typeof key !== 'string' || !KEY_RE.test(key)) throw new HttpError(400, 'idempotency_key_required');
-  return (await idempotency(`${route.method} ${route.path}`, key, () => route.handle(ctx))).response;
+  const scope = who === undefined ? `${route.method} ${route.path}` : `${route.method} ${path} ${who}`;
+  return (await idempotency(scope, key, () => route.handle(ctx))).response;
 }
 
 /** The `/v1` business API: JSON in and out, one error envelope, idempotency keys on effectful routes. */
@@ -78,7 +82,7 @@ export function createRouter(routes: Route[], deps: { idempotency: Idempotency }
     const [path = ''] = (req.url ?? '').split('?');
     for (const { route, match } of table) {
       const params = match(req.method ?? 'GET', path);
-      if (params) return { route, params };
+      if (params) return { route, params, path };
     }
     return undefined;
   };
@@ -93,7 +97,7 @@ export function createRouter(routes: Route[], deps: { idempotency: Idempotency }
       const found = find(req);
       try {
         if (!found) throw new HttpError(404, 'not_found');
-        const reply = await dispatch(found.route, found.params, req, deps.idempotency);
+        const reply = await dispatch(found.route, found.params, req, deps.idempotency, found.path);
         send(res, reply.status, found.route.finish ? found.route.finish(reply.body) : reply.body);
       } catch (err) {
         if (err instanceof HttpError) return send(res, err.status, { error: { code: err.code, message: err.message } }), true;

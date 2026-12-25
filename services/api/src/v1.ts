@@ -4,7 +4,7 @@ import { accountRoutes, createPgAccountStore, createSessionSigner } from './acco
 import type { Db } from './db/ports.ts';
 import { createRouter } from './http/router.ts';
 import type { Router } from './http/router.ts';
-import { dbIdempotency } from './idempotency.ts';
+import { dbIdempotency, inIdempotentTx } from './idempotency.ts';
 import { createPgProgressReader, statusRoutes } from './modules/progression/index.ts';
 import { acceptRoutes, boardRoutes, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue } from './modules/quests-rota/index.ts';
 import type { Chore } from './modules/quests-rota/index.ts';
@@ -31,6 +31,6 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...accountRoutes({ accounts: { store: createPgAccountStore(db), now }, sessions }),
     ...statusRoutes({ progress: createPgProgressReader(db, now), sessions, now }),
     ...boardRoutes({ catalogue, gate, sessions, now }),
-    ...acceptRoutes({ onBoard, starts: createPgRiftStarts(db), sessions, now }),
+    ...acceptRoutes({ onBoard, starts: createPgRiftStarts(inIdempotentTx(db)), sessions, now }),
   ], { idempotency: dbIdempotency(db) });
 }

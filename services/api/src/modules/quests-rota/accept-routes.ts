@@ -21,6 +21,7 @@ export function acceptRoutes(deps: AcceptRouteDeps): Route[] {
     method: 'POST',
     path: '/v1/rifts/:riftId/accept',
     idempotent: true,
+    principal: (ctx) => bearerPlayer(deps.sessions, ctx.headers),
     async handle(ctx) {
       const playerId = bearerPlayer(deps.sessions, ctx.headers);
       const riftId = ctx.params.riftId ?? '';
@@ -32,7 +33,8 @@ export function acceptRoutes(deps: AcceptRouteDeps): Route[] {
   }];
 }
 
-/** Postgres RiftStarts on `rift_starts`; the primary key, not a prior read, makes concurrent accepts agree. */
+/** Postgres RiftStarts on `rift_starts`; the primary key, not a prior read, makes concurrent accepts agree.
+ * Pass `inIdempotentTx(db)` so a start commits with its Idempotency-Key reply. */
 export function createPgRiftStarts(db: Db): RiftStarts {
   return {
     async start(playerId, riftId, at) {
