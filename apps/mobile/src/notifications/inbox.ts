@@ -1,6 +1,6 @@
 import type { InboxItem, NotificationKind } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
-import { notificationKinds } from './deepLinks.ts';
+import { notificationKinds, routeForTarget, type DeepLinkDestination } from './deepLinks.ts';
 
 // S21 (E11.R1, E11.R4): selection, unread count and screen-reader labels for the push-mirror inbox.
 
@@ -26,3 +26,8 @@ export const unreadSummary = (items: readonly InboxItem[]): string => {
   const n = unreadCount(items);
   return n === 0 ? t('inbox.allRead') : t('inbox.unreadCount', { count: n });
 };
+
+// The one action a notice row carries: open the item's own deep-link target.
+export function rowAction(item: InboxItem): { label: string } & DeepLinkDestination {
+  return { label: t('route.Inbox.primary'), ...routeForTarget(item.target) };
+}

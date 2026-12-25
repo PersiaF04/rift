@@ -40,10 +40,11 @@ function CachedBanner({ status }: { status?: string }) {
 const cadences: readonly Cadence[] = ['daily', 'weekly'];
 const energies: readonly Energy[] = ['low', 'medium', 'high'];
 const boardLabel = (o: Cadence | Energy) => t(`board.${o}`);
-const quickLinks: readonly { route: 'Status' | 'Household' | 'Ledger' | 'Settings'; key: 'home.navStatus' | 'home.navHouse' | 'home.navLedger' | 'home.navSettings' }[] = [
+const quickLinks: readonly { route: 'Status' | 'Household' | 'Ledger' | 'Settings' | 'Inbox'; key: 'home.navStatus' | 'home.navHouse' | 'home.navLedger' | 'home.navSettings' | 'home.navInbox' }[] = [
   { route: 'Status', key: 'home.navStatus' },
   { route: 'Household', key: 'home.navHouse' },
   { route: 'Ledger', key: 'home.navLedger' },
+  { route: 'Inbox', key: 'home.navInbox' },
   { route: 'Settings', key: 'home.navSettings' },
 ];
 
