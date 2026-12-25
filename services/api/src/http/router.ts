@@ -5,8 +5,11 @@ import type { Log } from '../telemetry/log.ts';
 export class HttpError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string, message: string = code) {
+  /** Extra response headers, such as Retry-After on a 429. */
+  readonly headers: Record<string, string>;
+  constructor(status: number, code: string, message: string = code, headers: Record<string, string> = {}) {
     super(message);
+    this.headers = headers;
     this.name = 'HttpError';
     this.status = status;
     this.code = code;
@@ -86,8 +89,8 @@ export function createRouter(routes: Route[], deps: { idempotency: Idempotency }
     }
     return undefined;
   };
-  const send = (res: ServerResponse, status: number, body: unknown) => {
-    res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+  const send = (res: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => {
+    res.writeHead(status, { ...headers, 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(body));
   };
   return {
@@ -100,7 +103,7 @@ export function createRouter(routes: Route[], deps: { idempotency: Idempotency }
         const reply = await dispatch(found.route, found.params, req, deps.idempotency, found.path);
         send(res, reply.status, found.route.finish ? found.route.finish(reply.body) : reply.body);
       } catch (err) {
-        if (err instanceof HttpError) return send(res, err.status, { error: { code: err.code, message: err.message } }), true;
+        if (err instanceof HttpError) return send(res, err.status, { error: { code: err.code, message: err.message } }, err.headers), true;
         log('error', 'v1 route failed');
         send(res, 500, { error: { code: 'internal', message: 'internal error' } });
       }

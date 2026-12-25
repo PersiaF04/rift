@@ -6,6 +6,7 @@ import { createRouter } from './http/router.ts';
 import type { Router } from './http/router.ts';
 import { dbIdempotency, inIdempotentTx } from './idempotency.ts';
 import { createPgProgressReader, statusRoutes } from './modules/progression/index.ts';
+import { createPgProofIntake, nonceRoutes } from './modules/proof/index.ts';
 import { acceptRoutes, boardRoutes, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue } from './modules/quests-rota/index.ts';
 import type { Chore } from './modules/quests-rota/index.ts';
 
@@ -27,10 +28,12 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
   // Fail-closed gate: no task type has passed camera verification yet, so the board offers housemate proof.
   const gate = createVerificationGate();
   const onBoard = async (playerId: string, riftId: string, at: number) => dailyBoard(await catalogue(), gate, playerId, at).some((r) => r.id === riftId);
+  const starts = createPgRiftStarts(inIdempotentTx(db));
   return createRouter([
     ...accountRoutes({ accounts: { store: createPgAccountStore(db), now }, sessions }),
     ...statusRoutes({ progress: createPgProgressReader(db, now), sessions, now }),
     ...boardRoutes({ catalogue, gate, sessions, now }),
-    ...acceptRoutes({ onBoard, starts: createPgRiftStarts(inIdempotentTx(db)), sessions, now }),
+    ...acceptRoutes({ onBoard, starts, sessions, now }),
+    ...nonceRoutes({ opened: (p, r, at) => starts.opened(p, r, at), nonces: { store: createPgProofIntake(db).nonces, now }, sessions }),
   ], { idempotency: dbIdempotency(db) });
 }

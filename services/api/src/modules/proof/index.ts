@@ -5,6 +5,8 @@ export type Port = Record<string, never>;
 
 export { issueNonce, consumeNonce, pruneNonces, createMemoryNonceStore, NonceLimitError, DEFAULT_MAX_ACTIVE_NONCES } from './nonce.ts';
 export type { NonceStore, NonceDeps, CappedInsert } from './nonce.ts';
+export { nonceRoutes } from './nonce-routes.ts';
+export type { NonceRouteDeps } from './nonce-routes.ts';
 export { createFakeVerifier, attestationModeFromEnv, clientDataHash, checkAttestation } from './attestation.ts';
 export type { AttestationVerifier, AttestationResult, AttestationMode, AttestationBinding } from './attestation.ts';
 export { createMemoryRateLimiter } from './rate-limit.ts';
