@@ -56,16 +56,28 @@ export function KeeperSettingsScreen({ route: nav }: NativeStackScreenProps<Para
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       {active.kind !== 'ready' ? <StateView state={active} copy={copyFor('KeeperSettings')} onAction={load} /> : draft ? (
-        <>
-          <SystemPanel kicker={t('keeper.toneKicker')} title={t('keeper.tone')} accent>
-            <ToneGroup tone={draft.tone} onChange={(tone) => setDraft({ ...draft, tone })} />
-          </SystemPanel>
-          <QuietHoursPanel quiet={draft.quietHours} onChange={setQuiet} />
-          {invalid || note ? <Text variant="caption" style={invalid ? { color: color.danger } : undefined} muted={!invalid} accessibilityLiveRegion="polite">{invalid ?? note}</Text> : null}
-          <PrimaryButton label={saving ? t('keeper.saving') : t('route.KeeperSettings.primary')} disabled={saving || !!invalid} onPress={save} />
-        </>
+        <KeeperEditor draft={draft} invalid={invalid} note={note} saving={saving} onDraft={setDraft} onQuiet={setQuiet} onSave={save} />
       ) : null}
     </ScrollView>
+  );
+}
+
+type EditorProps = {
+  draft: KeeperSettingsInput; invalid: string | null; note: string; saving: boolean;
+  onDraft: (d: KeeperSettingsInput) => void; onQuiet: QuietProps['onChange']; onSave: () => void;
+};
+// The editor: tone, quiet hours, the validation or save note, and Save as the one primary action.
+function KeeperEditor({ draft, invalid, note, saving, onDraft, onQuiet, onSave }: EditorProps) {
+  const { color } = useTheme();
+  return (
+    <>
+      <SystemPanel kicker={t('keeper.toneKicker')} title={t('keeper.tone')} accent>
+        <ToneGroup tone={draft.tone} onChange={(tone) => onDraft({ ...draft, tone })} />
+      </SystemPanel>
+      <QuietHoursPanel quiet={draft.quietHours} onChange={onQuiet} />
+      {invalid || note ? <Text variant="caption" style={invalid ? { color: color.danger } : undefined} muted={!invalid} accessibilityLiveRegion="polite">{invalid ?? note}</Text> : null}
+      <PrimaryButton label={saving ? t('keeper.saving') : t('route.KeeperSettings.primary')} disabled={saving || !!invalid} onPress={onSave} />
+    </>
   );
 }
 

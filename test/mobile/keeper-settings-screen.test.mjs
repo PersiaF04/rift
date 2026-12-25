@@ -21,3 +21,10 @@ test("KeeperSettingsScreen frames tone and quiet hours in SystemPanels with Save
   assert.doesNotMatch(screen, /\(selected\)|keeper\.selected/, "selection is a radio state, not a label suffix");
   for (const key of ["keeper.toneKicker", "keeper.quietKicker", "keeper.quietTitle"]) assert.match(en, new RegExp(`'${key.replace(".", "\\.")}'`));
 });
+
+test("KeeperSettingsScreen blocks Save while saving or invalid and shows the validation error before any save note", () => {
+  const screen = readFileSync("apps/mobile/src/screens/KeeperSettingsScreen.tsx", "utf8");
+  assert.match(screen, /<PrimaryButton label=\{saving \? t\('keeper\.saving'\) : t\('route\.KeeperSettings\.primary'\)\} disabled=\{saving \|\| !!invalid\}/);
+  assert.match(screen, /accessibilityLiveRegion="polite">\{invalid \?\? note\}<\/Text>/);
+  assert.match(screen, /if \(!draft \|\| invalid\) return;/, "save() refuses an invalid draft too");
+});
