@@ -55,32 +55,50 @@ const own = (o: Record<string, unknown>, k: string): unknown => (Object.hasOwn(o
 
 const enumValues = (k: string): ReadonlySet<string> | undefined => (Object.hasOwn(ENUM_PROPS, k) ? ENUM_PROPS[k] : undefined);
 
-export function parseAnalyticsEvent(input: unknown): ParseResult<AnalyticsEvent> {
-  if (!isRecord(input)) return { ok: false, error: 'event must be an object' };
-  for (const k of Object.keys(input)) if (!TOP_KEYS.has(k)) return { ok: false, error: `disallowed field: ${k}` };
-  const eventId = own(input, 'eventId');
-  const eventName = own(input, 'eventName');
-  const subjectId = own(input, 'subjectId');
-  const occurredAt = own(input, 'occurredAt');
-  const schemaVersion = own(input, 'schemaVersion');
-  const rawProps = Object.hasOwn(input, 'props') ? input.props : {};
-  if (typeof eventId !== 'string' || !ID_RE.test(eventId)) return { ok: false, error: 'invalid eventId' };
-  if (typeof eventName !== 'string' || !EVENT_SET.has(eventName)) return { ok: false, error: 'unknown eventName' };
-  if (typeof subjectId !== 'string' || !ID_RE.test(subjectId)) return { ok: false, error: 'invalid subjectId' };
-  if (typeof occurredAt !== 'string' || !ISO_RE.test(occurredAt) || Number.isNaN(Date.parse(occurredAt))) return { ok: false, error: 'invalid occurredAt' };
-  if (schemaVersion !== EVENT_SCHEMA_VERSION) return { ok: false, error: 'unsupported schemaVersion' };
+const isId = (v: unknown): v is string => typeof v === 'string' && ID_RE.test(v);
+const isIso = (v: unknown): v is string => typeof v === 'string' && ISO_RE.test(v) && !Number.isNaN(Date.parse(v));
+
+// Checked in this order, so the first failing field names the error.
+const FIELD_CHECKS: ReadonlyArray<readonly [string, (v: unknown) => boolean, string]> = [
+  ['eventId', isId, 'invalid eventId'],
+  ['eventName', (v) => typeof v === 'string' && EVENT_SET.has(v), 'unknown eventName'],
+  ['subjectId', isId, 'invalid subjectId'],
+  ['occurredAt', isIso, 'invalid occurredAt'],
+  ['schemaVersion', (v) => v === EVENT_SCHEMA_VERSION, 'unsupported schemaVersion'],
+];
+
+function topLevelError(input: Record<string, unknown>): string | undefined {
+  for (const k of Object.keys(input)) if (!TOP_KEYS.has(k)) return `disallowed field: ${k}`;
+  for (const [k, check, error] of FIELD_CHECKS) if (!check(own(input, k))) return error;
+  return undefined;
+}
+
+function propError(k: string, v: unknown): string | undefined {
+  const allowed = enumValues(k);
+  if (allowed) return typeof v === 'string' && allowed.has(v) ? undefined : `invalid enum prop: ${k}`;
+  if (NUM_PROPS.has(k)) return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? undefined : `invalid numeric prop: ${k}`;
+  if (BOOL_PROPS.has(k)) return typeof v === 'boolean' ? undefined : `invalid boolean prop: ${k}`;
+  return `disallowed prop: ${k}`;
+}
+
+function parseProps(rawProps: unknown): ParseResult<EventProps> {
   if (!isRecord(rawProps)) return { ok: false, error: 'props must be an object' };
-  const props: Record<string, string | number | boolean> = {};
+  const props: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(rawProps)) {
-    const allowed = enumValues(k);
-    if (allowed) {
-      if (typeof v !== 'string' || !allowed.has(v)) return { ok: false, error: `invalid enum prop: ${k}` };
-    } else if (NUM_PROPS.has(k)) {
-      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) return { ok: false, error: `invalid numeric prop: ${k}` };
-    } else if (BOOL_PROPS.has(k)) {
-      if (typeof v !== 'boolean') return { ok: false, error: `invalid boolean prop: ${k}` };
-    } else return { ok: false, error: `disallowed prop: ${k}` };
+    const error = propError(k, v);
+    if (error) return { ok: false, error };
     props[k] = v;
   }
-  return { ok: true, value: { eventId, eventName: eventName as EventName, subjectId, occurredAt, schemaVersion, props: props as EventProps } };
+  return { ok: true, value: props as EventProps };
+}
+
+export function parseAnalyticsEvent(input: unknown): ParseResult<AnalyticsEvent> {
+  if (!isRecord(input)) return { ok: false, error: 'event must be an object' };
+  const error = topLevelError(input);
+  if (error) return { ok: false, error };
+  const props = parseProps(Object.hasOwn(input, 'props') ? input.props : {});
+  if (!props.ok) return props;
+  // topLevelError proved these four are valid strings.
+  const { eventId, eventName, subjectId, occurredAt } = input as Record<'eventId' | 'eventName' | 'subjectId' | 'occurredAt', string>;
+  return { ok: true, value: { eventId, eventName: eventName as EventName, subjectId, occurredAt, schemaVersion: EVENT_SCHEMA_VERSION, props: props.value } };
 }
