@@ -83,9 +83,10 @@ function StepVisual({ n, progress }: { n?: number; progress: Animated.Value }) {
 export function WelcomeScreen({ navigation, route: nav }: Props) {
   const { color, textScale } = useTheme();
   const insets = useSafeAreaInsets();
-  const scale = parseScale(nav.params?.scale);
-  const { step, n, m, title, body, primary, next, secondary, skip: target } = welcomeContent(nav.name, nav.params?.page);
-  const { state, retry } = useScreen(nav.name, nav.params?.state);
+  const { scale: rawScale, page, state: preview } = nav.params ?? {};
+  const scale = parseScale(rawScale);
+  const { step, n, m, title, body, primary, next, secondary, skip: target } = welcomeContent(nav.name, page);
+  const { state, retry } = useScreen(nav.name, preview);
   const progress = useEntrance(state.kind === 'ready');
   const { play, preload, unlock } = useSfx();
   useEffect(() => { firstClearTimer.start(); }, []);
