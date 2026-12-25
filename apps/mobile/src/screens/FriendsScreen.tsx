@@ -19,6 +19,57 @@ import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 const newKey = createKeyFactory(randomUUID);
+type Friend = SocialBoard['friends'][number];
+type ChallengeView = ReturnType<typeof challengeView>;
+type Opponent = Pick<Friend, 'id' | 'name'>;
+
+function ScopeToggle({ scope, onScope }: { scope: BoardScope; onScope: (s: BoardScope) => void }) {
+  return (
+    <View style={styles.row}>
+      <Button label={t(scope === 'friends' ? 'friends.scopeFriendsShown' : 'friends.scopeFriends')} variant="secondary" onPress={() => onScope('friends')} />
+      <Button label={t(scope === 'household' ? 'friends.scopeHouseholdShown' : 'friends.scopeHousehold')} variant="secondary" onPress={() => onScope('household')} />
+    </View>
+  );
+}
+
+function BoardSection({ board, scope }: { board: SocialBoard; scope: BoardScope }) {
+  if (scope === 'friends' && !board.friends.length) return <View style={styles.section}><Text muted>{t('friends.noFriends', { handle: board.inviteHandle })}</Text></View>;
+  const rows = scope === 'household' ? board.householdBoard : board.friendsBoard;
+  return <View style={styles.section}>{boardLines(rows, scope, board.resetsAt).map((l) => <Text key={l}>{l}</Text>)}</View>;
+}
+
+function DuelsSection({ duels }: { duels: SocialBoard['duels'] }) {
+  return (
+    <View style={styles.section}>
+      <Text variant="label">{t('friends.weeklyDuels')}</Text>
+      {duels.length ? duels.map((d) => <Text key={d.duelId}>{duelLine(d)}</Text>) : <Text muted>{t('friends.noDuels')}</Text>}
+    </View>
+  );
+}
+
+type ChallengeProps = {
+  challenge: ChallengeState; view: ChallengeView; available: Friend[];
+  onPick: (id: string | undefined) => void; onSend: (f: Opponent) => void; onCancel: () => void;
+};
+// Pick an opponent, send, or retry a failed send; the first tap opens the picker on the first friend.
+function ChallengeControls({ challenge, view, available, onPick, onSend, onCancel }: ChallengeProps) {
+  if (challenge.kind === 'picking') {
+    return (
+      <View style={styles.section}>
+        {available.map((f) => <Button key={f.id} variant="secondary" label={`${f.name} (${f.handle})${challenge.selectedId === f.id ? t('friends.selectedSuffix') : ''}`}
+          onPress={() => onPick(f.id)} />)}
+        <Button label={view.action!} onPress={() => { const f = available.find((x) => x.id === challenge.selectedId); if (f) onSend(f); }} />
+        <Button label={t('common.cancel')} variant="secondary" onPress={onCancel} />
+      </View>
+    );
+  }
+  if (challenge.kind === 'failed') return <Button label={view.action!} onPress={() => onSend({ id: challenge.opponentId, name: challenge.opponentName })} />;
+  return (
+    <Button label={challenge.kind === 'sending' ? view.action! : t('route.Friends.primary')} disabled={view.busy || !available.length}
+      onPress={() => onPick(available[0]?.id)} />
+  );
+}
+
 // S20: friends, household/friends weekly leaderboards and weekly XP duel challenge flow.
 export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, RouteName>) {
   const { color } = useTheme();
@@ -52,28 +103,14 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       <SystemPanel kicker={t('friends.kicker')} title={t('friends.boardsTitle')} accent>
-      <View style={styles.row}>
-        <Button label={t(scope === 'friends' ? 'friends.scopeFriendsShown' : 'friends.scopeFriends')} variant="secondary" onPress={() => setScope('friends')} />
-        <Button label={t(scope === 'household' ? 'friends.scopeHouseholdShown' : 'friends.scopeHousehold')} variant="secondary" onPress={() => setScope('household')} />
-      </View>
-      <View style={styles.section}>{scope === 'friends' && !board.friends.length ? <Text muted>{t('friends.noFriends', { handle: board.inviteHandle })}</Text>
-        : boardLines(scope === 'household' ? board.householdBoard : board.friendsBoard, scope, board.resetsAt).map((l) => <Text key={l}>{l}</Text>)}</View>
-      <View style={styles.section}>
-        <Text variant="label">{t('friends.weeklyDuels')}</Text>
-        {board.duels.length ? board.duels.map((d) => <Text key={d.duelId}>{duelLine(d)}</Text>) : <Text muted>{t('friends.noDuels')}</Text>}
-      </View>
+      <ScopeToggle scope={scope} onScope={setScope} />
+      <BoardSection board={board} scope={scope} />
+      <DuelsSection duels={board.duels} />
       {view.title ? <Text variant="label">{view.title}</Text> : null}
       {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
-      {challenge.kind === 'picking' ? <View style={styles.section}>
-        {available.map((f) => <Button key={f.id} variant="secondary" label={`${f.name} (${f.handle})${challenge.selectedId === f.id ? t('friends.selectedSuffix') : ''}`}
-          onPress={() => { key.current = null; setChallenge({ kind: 'picking', selectedId: f.id }); }} />)}
-        <Button label={view.action!} onPress={() => { const f = available.find((x) => x.id === challenge.selectedId); if (f) send(f.id, f.name); }} />
-        <Button label={t('common.cancel')} variant="secondary" onPress={() => { key.current = null; setChallenge({ kind: 'idle' }); }} />
-      </View>
-        : challenge.kind === 'failed' ? <Button label={view.action!} onPress={() => send(challenge.opponentId, challenge.opponentName)} /> : (
-        <Button label={challenge.kind === 'sending' ? view.action! : t('route.Friends.primary')} disabled={view.busy || !available.length}
-          onPress={() => { key.current = null; if (available[0]) setChallenge({ kind: 'picking', selectedId: available[0].id }); }} />
-      )}
+      <ChallengeControls challenge={challenge} view={view} available={available} onSend={(f) => send(f.id, f.name)}
+        onPick={(id) => { key.current = null; if (id !== undefined) setChallenge({ kind: 'picking', selectedId: id }); }}
+        onCancel={() => { key.current = null; setChallenge({ kind: 'idle' }); }} />
       </SystemPanel>
     </ScrollView>
   );
