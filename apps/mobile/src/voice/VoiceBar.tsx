@@ -61,6 +61,8 @@ const browserSpeechOut = (): SpeechOutPort => {
   };
 };
 
+const readyCaption = (cue: string | undefined) => (cue ? `Voice ready. Say "${cue}" or start hands-busy Recall.` : 'Voice ready.');
+
 // Hands-busy voice control bar with always-on live captions (E7.R2, E16.R2, E16.R3).
 export function VoiceBar({ route, onPrimary, speechIn, speechOut }: Props) {
   const { color } = useTheme();
@@ -72,7 +74,7 @@ export function VoiceBar({ route, onPrimary, speechIn, speechOut }: Props) {
   useEffect(() => () => { sessionRef.current?.stop(); inRef.current?.stop(); }, []);
 
   const cue = voicePhrasesFor(route)[0];
-  const caption = snap.captions.at(-1) ?? (cue ? `Voice ready. Say "${cue}" or start hands-busy Recall.` : 'Voice ready.');
+  const caption = snap.captions.at(-1) ?? readyCaption(cue);
   useAnnounce(snap.captions.at(-1));
   const getIn = () => (inRef.current ??= speechIn ?? browserSpeechIn());
   const toggleHandsBusy = () => {
@@ -101,10 +103,9 @@ export function VoiceBar({ route, onPrimary, speechIn, speechOut }: Props) {
   };
 
   return (
-    <View style={[styles.box, {
-      backgroundColor: color.surface, borderColor: snap.handsBusy ? color.action : color.border,
-      borderWidth: snap.handsBusy ? border.thick : border.thin,
-    }]}>
+    <View style={[styles.box, { backgroundColor: color.surface }, snap.handsBusy
+      ? { borderColor: color.action, borderWidth: border.thick }
+      : { borderColor: color.border, borderWidth: border.thin }]}>
       <Text variant="label">{snap.handsBusy ? 'Hands-busy voice: On' : 'Hands-busy voice: Off'}</Text>
       <Text variant="caption" muted accessibilityLiveRegion="polite" accessibilityRole="text">{caption}</Text>
       {cue ? <Text variant="caption" muted>{`Voice cue: "${cue}"`}</Text> : null}
