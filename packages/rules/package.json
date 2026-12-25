@@ -7,6 +7,6 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "npm run coverage",
-    "coverage": "node --test --experimental-test-coverage --test-coverage-include=**/rules/src/rank.ts --test-coverage-include=**/rules/src/xp.ts --test-coverage-include=**/rules/src/proof.ts --test-coverage-include=**/rules/src/echoes.ts --test-coverage-include=**/rules/src/suggestions.ts --test-coverage-include=**/rules/src/stats.ts --test-coverage-include=**/rules/src/gate.ts --test-coverage-include=**/rules/src/trial.ts --test-coverage-branches=100 --test-coverage-lines=100 \"../../test/rules/*.test.mjs\""
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=**/rules/src/rank.ts --test-coverage-include=**/rules/src/xp.ts --test-coverage-include=**/rules/src/proof.ts --test-coverage-include=**/rules/src/echoes.ts --test-coverage-include=**/rules/src/suggestions.ts --test-coverage-include=**/rules/src/stats.ts --test-coverage-include=**/rules/src/gate.ts --test-coverage-include=**/rules/src/trial.ts --test-coverage-include=**/rules/src/collusion.ts --test-coverage-branches=100 --test-coverage-lines=100 \"../../test/rules/*.test.mjs\""
   }
 }

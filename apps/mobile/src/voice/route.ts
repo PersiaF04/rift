@@ -21,23 +21,31 @@ const RETRY_LINES = {
 const isAction = (c: VoiceCommand) => c.kind === 'primary' || c.kind === 'appeal' || c.kind === 'recall';
 const askFor = (c: VoiceCommand) => (c.kind === 'primary' ? c.label : c.kind === 'appeal' ? 'Appeal' : 'Recall');
 
+/** The trigger table accepts phrases the alias table lacks; resolve a trigger match to the same command. */
+function commandFromMatch(match: ReturnType<typeof matchVoiceCommand>, current: RouteName, ctx?: VoiceContext): VoiceCommand | null {
+  if (match.kind !== 'execute' && match.kind !== 'confirm') return null;
+  if (match.action === 'pause') return { kind: 'stop' };
+  if (match.action === 'read_result') return { kind: 'repeat' };
+  if (match.action === 'appeal') return { kind: 'appeal' };
+  return parseVoiceCommand(match.label, current, ctx);
+}
+
+/** Actions ask first when confidence is middling, when they are irreversible (appeal), or when the screen's primary is. */
+function mustConfirm(command: VoiceCommand, confidence: number, current: RouteName): boolean {
+  if (!isAction(command)) return false;
+  return confidence < CONFIRM_BELOW || command.kind === 'appeal' || (command.kind === 'primary' && CONFIRM_PRIMARY.has(current));
+}
+
 export function routeVoice(current: RouteName, outcome: RecognitionOutcome, ctx?: VoiceContext): VoiceDecision {
   if (outcome.kind === 'noisy') return { kind: 'noisy', line: NOISY_LINE };
   if (outcome.kind !== 'heard') return { kind: 'retry', reason: outcome.kind, line: RETRY_LINES[outcome.kind] };
   const { transcript, confidence } = outcome;
   const match = matchVoiceCommand(current, transcript, confidence);
   if (match.kind === 'noisy') return { kind: 'noisy', line: NOISY_LINE };
-  let command = parseVoiceCommand(transcript, current, ctx);
-  // The trigger table accepts phrases the alias table lacks; resolve them to the same command.
-  if (command.kind === 'unknown' && (match.kind === 'execute' || match.kind === 'confirm')) {
-    if (match.action === 'pause') command = { kind: 'stop' };
-    else if (match.action === 'read_result') command = { kind: 'repeat' };
-    else if (match.action === 'appeal') command = { kind: 'appeal' };
-    else command = parseVoiceCommand(match.label, current, ctx);
-  }
+  const parsed = parseVoiceCommand(transcript, current, ctx);
+  const command = parsed.kind === 'unknown' ? (commandFromMatch(match, current, ctx) ?? parsed) : parsed;
   if (command.kind === 'unknown') return { kind: 'unknown', line: command.hint };
-  const mustAsk = isAction(command) && (confidence < CONFIRM_BELOW || command.kind === 'appeal' || (command.kind === 'primary' && CONFIRM_PRIMARY.has(current)));
-  return mustAsk
+  return mustConfirm(command, confidence, current)
     ? { kind: 'confirm', command, prompt: `Did you say ${askFor(command)}? Say yes or no.` }
     : { kind: 'execute', command };
 }

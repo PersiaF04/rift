@@ -15,6 +15,8 @@ test('Dockerfile builds all four non-root Node 22 targets and .dockerignore excl
     assert.match(df, new RegExp(`FROM base AS ${t}`));
     assert.match(df, new RegExp(`services/${t}/src/main\\.ts`));
   }
+  const apiStage = df.split(/^FROM /m).find((s) => s.startsWith('base AS api'));
+  for (const s of ['notifier', 'realtime', 'workers']) assert.match(apiStage, new RegExp(`COPY .*services/${s} `), `api image bundles ${s}`);
   assert.match(readFileSync('.dockerignore', 'utf8'), /^\*\*\/\.env$/m);
 });
 test('docker-compose wires postgres, redis and all four services; .env.example lists names only', () => {

@@ -61,6 +61,13 @@ export async function consumeBoth(redis: RedisLike, input: ConsumeBothInput): Pr
   return raw[0] === 1 ? { allowed: true, retryAfterSec: 0 } : { allowed: false, retryAfterSec: Math.max(1, Math.ceil(raw[1])) };
 }
 
+type ScriptArgs = [pCap: number, pRef: number, dCap: number, dRef: number, cost: number, now: number];
+/** The six numeric ARGV of CONSUME_BOTH_LUA; the script fails on any other count, and so does the fake. */
+function scriptArgs(args: readonly (string | number)[]): ScriptArgs {
+  if (args.length !== 6) throw new Error('ERR the script needs six arguments');
+  return args.map(Number) as ScriptArgs;
+}
+
 /** In-memory fake with CONSUME_BOTH_LUA semantics for unit tests. */
 export function createMemoryBucketRedis(): RedisLike & { flushScripts(): void } {
   const buckets = new Map<string, { t: number; ts: number }>();
@@ -74,7 +81,8 @@ export function createMemoryBucketRedis(): RedisLike & { flushScripts(): void } 
     async scriptLoad(script) { loaded = `fake:${script.length}`; return loaded; },
     async evalsha(sha, [pk, dk], args) {
       if (sha !== loaded) throw new Error('NOSCRIPT No matching script');
-      const [pCap, pRef, dCap, dRef, cost, now] = args.map(Number);
+      if (pk === undefined || dk === undefined) throw new Error('ERR the script needs two keys');
+      const [pCap, pRef, dCap, dRef, cost, now] = scriptArgs(args);
       const pt = tokens(pk, pCap, pRef, now);
       const dt = tokens(dk, dCap, dRef, now);
       if (pt >= cost && dt >= cost) {

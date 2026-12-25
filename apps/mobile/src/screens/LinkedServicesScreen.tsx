@@ -5,8 +5,9 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { IdempotencyKey, LinkedService } from '../api/types.ts';
+import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
-import { copyFor, route } from '../navigation/routes.ts';
+import { copyFor } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
 import { afterConnect, afterDisconnect, previewServices, primaryServiceId, serviceView } from '../services/linked.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -14,6 +15,7 @@ import type { ScreenState } from '../states/screenState.ts';
 import { border, radius, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState, toState } from './load.ts';
 
@@ -44,19 +46,38 @@ export function LinkedServicesScreen({ route: nav }: NativeStackScreenProps<Para
   const primaryId = state.kind === 'ready' ? primaryServiceId(state.data) : undefined;
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">{route('LinkedServices').title}</Text>
-      {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('LinkedServices')} onAction={load} /> : state.data.map((s) => {
-        const v = serviceView(s);
-        return (
-          <View key={s.id} style={[styles.card, { backgroundColor: color.surface, borderColor: color.border }]}>
-            <View style={styles.row}><Text variant="label">{s.name}</Text><View accessible accessibilityRole={v.alert ? 'alert' : 'text'} accessibilityLabel={`${s.name}: ${v.badge}`} style={[styles.badge, { borderColor: color.border, borderWidth: v.alert ? border.thick : border.thin }]}><Text variant="caption">{v.badge}</Text></View></View>
-            <Text variant="caption" muted accessibilityLiveRegion="polite">{v.note}</Text>
-            <Button label={v.action} hint={s.name} variant={s.id === primaryId ? 'primary' : 'secondary'} disabled={v.busy} onPress={() => v.intent && act(s, v.intent)} />
-          </View>
-        );
-      })}
+      {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('LinkedServices')} onAction={load} /> : (
+        <SystemPanel kicker={t('linked.kicker')}>
+          <Text variant="body" muted>{t('linked.intro')}</Text>
+          {state.data.map((s) => <ServiceRow key={s.id} service={s} primary={s.id === primaryId} onAct={act} />)}
+        </SystemPanel>
+      )}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] }, badge: { paddingHorizontal: space[2], paddingVertical: space[1] }, card: { gap: space[3], padding: space[4], borderWidth: border.thin, borderRadius: radius.sm }, row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space[2] } });
+function ServiceRow({ service: s, primary, onAct }: { service: LinkedService; primary: boolean; onAct: (s: LinkedService, intent: 'connect' | 'disconnect') => void }) {
+  const { color } = useTheme();
+  const v = serviceView(s);
+  const tone = v.alert ? color.danger : color.textMuted;
+  return (
+    <View style={[styles.row, { borderTopColor: color.border }]}>
+      <View style={styles.head}>
+        <Text variant="label">{s.name}</Text>
+        <View accessible accessibilityRole={v.alert ? 'alert' : 'text'} accessibilityLabel={`${s.name}: ${v.badge}`}
+          style={[styles.badge, { borderColor: tone, borderWidth: v.alert ? border.thick : border.thin }]}>
+          <Text variant="caption" style={{ color: v.alert ? color.danger : color.text }}>{v.badge}</Text>
+        </View>
+      </View>
+      <Text variant="caption" muted accessibilityLiveRegion="polite">{v.note}</Text>
+      <Button label={v.action} hint={s.name} variant={primary ? 'primary' : 'secondary'} disabled={v.busy} onPress={() => v.intent && onAct(s, v.intent)} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { gap: space[4], padding: space[4] },
+  row: { gap: space[2], borderTopWidth: border.thin, paddingTop: space[3] },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space[2] },
+  badge: { paddingHorizontal: space[2], paddingVertical: space[1], borderRadius: radius.sm },
+});

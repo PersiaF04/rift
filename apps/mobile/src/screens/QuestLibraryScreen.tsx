@@ -1,31 +1,34 @@
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { randomUUID } from 'expo-crypto';
 import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
-import type { IdempotencyKey, QuestKind } from '../api/types.ts';
+import type { IdempotencyKey } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
-import { filterLibrary, questLibrary } from '../quests/library.ts';
+import { filterLibrary, libraryFilterIds, libraryFilterLabel, questDetail, questLibrary, type LibraryFilter } from '../quests/library.ts';
 import { StateView } from '../states/StateView.tsx';
-import { space } from '../theme/tokens.ts';
+import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
-import { Button } from '../ui/Button.tsx';
+import { ActionFooter, ActionScroll } from '../ui/ActionScroll.tsx';
+import { Button, PrimaryButton } from '../ui/Button.tsx';
+import { ChoiceGroup } from '../ui/ChoiceGroup.tsx';
+import { choiceSpec } from '../ui/primitives.ts';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { useScreen } from './useScreen.ts';
 
 const newKey = createKeyFactory(randomUUID);
-const kinds: readonly (QuestKind | 'all')[] = ['all', 'chore', 'coding', 'reading'];
 
 // S26: Quest library across chores, coding and reading; one primary action adds the selected quest.
 export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreenProps<ParamList, 'QuestLibrary'>) {
-  const { color } = useTheme();
+  const { scheme } = useTheme();
   const { state, retry } = useScreen('QuestLibrary', nav.params?.state);
-  const [kind, setKind] = useState<QuestKind | 'all'>('all');
+  const [kind, setKind] = useState<LibraryFilter>('all');
   const [selectedId, setSelectedId] = useState(questLibrary[0].id);
   const [note, setNote] = useState<string | null>(null);
   useAnnounce(note ?? undefined);
@@ -33,6 +36,7 @@ export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreen
   const key = useRef<IdempotencyKey | null>(null);
   const list = filterLibrary(kind);
   const selected = list.find((q) => q.id === selectedId) ?? list[0];
+  const pick = (apply: () => void) => { apply(); key.current = null; setNote(null); };
 
   const add = async () => {
     key.current ??= newKey();
@@ -44,25 +48,44 @@ export function QuestLibraryScreen({ navigation, route: nav }: NativeStackScreen
     else setNote(t('questLibrary.addFailed'));
   };
 
+  const ready = state.kind === 'ready';
   return (
-    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('QuestLibrary')} onAction={retry} /> : (
-        <>
-          <View style={styles.row}>
-            {kinds.map((k) => <Button key={k} variant="secondary" label={kind === k ? `${k} (on)` : k} onPress={() => { setKind(k); key.current = null; setNote(null); }} />)}
-          </View>
-          {list.map((q) => (
-            <Button key={q.id} variant="secondary"
-              label={`${q.id === selected.id ? 'Selected: ' : ''}${q.title} (effort ${q.effort}, ${q.cadence})`}
-              onPress={() => { setSelectedId(q.id); key.current = null; setNote(null); }} />
-          ))}
+    <ActionScroll>
+      <SystemPanel kicker={t('questLibrary.kicker')} accent={ready}>
+        {!ready ? <StateView state={state} copy={copyFor('QuestLibrary')} onAction={retry} /> : (
+          <>
+            <Text muted>{t('questLibrary.intro')}</Text>
+            <ChoiceGroup label={t('questLibrary.filter')} options={libraryFilterIds} value={kind}
+              labelFor={(id) => libraryFilterLabel[id]} onChange={(id) => pick(() => setKind(id))} />
+            {list.map((q) => {
+              const on = q.id === selected.id, spec = choiceSpec(on, scheme), detail = questDetail(q);
+              return (
+                <Pressable key={q.id} accessibilityRole="radio" accessibilityLabel={`${q.title}. ${detail}`}
+                  accessibilityState={{ selected: on }} onPress={() => pick(() => setSelectedId(q.id))} style={[styles.quest, spec.box]}>
+                  <View style={[styles.marker, spec.marker]} />
+                  <View style={styles.copy}>
+                    <Text variant="label">{q.title}</Text>
+                    <Text variant="caption" muted>{detail}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </>
+        )}
+      </SystemPanel>
+      {ready ? (
+        <ActionFooter>
           {note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{note}</Text> : null}
-          <Button label={t('route.QuestLibrary.primary')} disabled={busy} onPress={add} />
+          <PrimaryButton label={t('route.QuestLibrary.primary')} hint={selected.title} disabled={busy} onPress={add} />
           <Button variant="link" label={t('questEditor.writeOwn')} onPress={() => navigation.push('QuestEditor')} />
-        </>
-      )}
-    </ScrollView>
+        </ActionFooter>
+      ) : null}
+    </ActionScroll>
   );
 }
 
-const styles = StyleSheet.create({ content: { gap: space[4], padding: space[4] }, row: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] } });
+const styles = StyleSheet.create({
+  quest: { minHeight: touchTarget, minWidth: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space[3], borderRadius: radius.sm },
+  marker: { width: space[3], height: space[3], borderWidth: border.thin, borderRadius: radius.none },
+  copy: { flex: 1, gap: space[1] },
+});

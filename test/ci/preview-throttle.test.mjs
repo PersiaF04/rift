@@ -44,3 +44,15 @@ test("preview.yml no longer publishes to gh-pages and retains maestro-e2e", () =
   assert.match(yml, /maestro-e2e:/);
   assert.doesNotMatch(yml, /peaceiris\/actions-gh-pages|gh-pages|main-preview:|web-preview:|cleanup-preview:/);
 });
+
+test("falls back to the author date, allows an undated commit and rethrows non-404 errors", async () => {
+  const at = (date) => ({ commit: { message: "chore: publish", author: { date } } });
+  const authored = fakeGithub({ commits: [at("2026-12-21T14:58:00Z")] });
+  assert.deepEqual(await shouldPublishPreview({ ...base, github: authored }), { allow: false, reason: "throttled", ageMs: 120_000, retryAfterMs: COOLDOWN_MS - 120_000 });
+  assert.deepEqual(await shouldPublishPreview({ ...base, github: fakeGithub({ commits: [{ commit: { message: "x" } }] }) }), { allow: true, reason: "unknown-timestamp" });
+  assert.deepEqual(await shouldPublishPreview({ ...base, github: fakeGithub({ commits: [{}] }) }), { allow: true, reason: "unknown-timestamp" });
+  await assert.rejects(shouldPublishPreview({ ...base, github: fakeGithub({ status: 500 }) }), (e) => e.status === 500);
+  const github = fakeGithub();
+  await shouldPublishPreview({ ...base, github });
+  assert.deepEqual(github.calls, [{ owner: "PersiaF04", repo: "rift", sha: "gh-pages", path: "pr-9", per_page: 1 }]);
+});

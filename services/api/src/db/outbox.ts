@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Isolation } from './ports.ts';
 
 export type OutboxRow = { id: string; pos: number; type: string; payload: unknown; idempotencyKey: string };
-export type DeadLetter = { consumer: string; pos: number; id?: string; error: string };
+export type DeadLetter = { consumer: string; pos: number; id?: string | undefined; error: string };
 export interface OutboxTx {
   get<T = unknown>(key: string): T | undefined;
   put(key: string, value: unknown): void;

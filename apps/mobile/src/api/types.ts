@@ -41,7 +41,11 @@ export type ProofSubmission = {
   afterRef?: string;
   recallAnswers?: readonly string[];
   nonce?: string; attestation?: Attestation; // the server nonce and device attestation the capture is bound to
+  redaction?: RedactionReceipt; // camera only: intake refuses a camera proof without one
 };
+
+/** The phone's statement that on-device redaction passed on the submitted frames. */
+export type RedactionReceipt = { verdict: 'passed'; regionCount: number };
 
 export type ProofNonce = { value: string; expiresAt: string };
 export type Attestation = { kind: 'placeholder' | 'app_attest' | 'play_integrity'; nonce: string; token: string | null };
@@ -112,9 +116,9 @@ export type Friend = { id: string; handle: string; name: string; rank: Rank; wee
 export type BoardEntry = { id: string; name: string; rank: Rank; xp: number; me?: boolean };
 export type Duel = { duelId: string; opponentId: string; opponentName: string; status: 'pending' | 'active' | 'won' | 'lost' | 'draw'; myXp: number; opponentXp: number; endsAt: string };
 export type SocialBoard = { inviteHandle: string; friends: Friend[]; householdBoard: BoardEntry[]; friendsBoard: BoardEntry[]; duels: Duel[]; resetsAt: string };
-// E11.R1–R4: push mirror inbox, 7 notification kinds, quiet hours, per-kind toggles and weekly cap.
+// E11.R1–R4: push mirror inbox, 8 notification kinds, quiet hours, per-kind toggles and weekly cap.
 export type NotificationKind =
-  | 'rota_turn' | 'rift_waiting' | 'proof_judged' | 'appeal_outcome' | 'rank_up' | 'ledger_ready' | 'duel_result';
+  | 'rota_turn' | 'rift_waiting' | 'proof_judged' | 'appeal_outcome' | 'rank_up' | 'ledger_ready' | 'duel_result' | 'spot_check';
 
 export type NotificationTarget =
   | { kind: 'rota_turn'; householdId: string; day?: number }
@@ -123,7 +127,8 @@ export type NotificationTarget =
   | { kind: 'appeal_outcome'; proofId: string; appealId: string }
   | { kind: 'rank_up'; rank: Rank }
   | { kind: 'ledger_ready'; ledgerId: string }
-  | { kind: 'duel_result'; duelId: string };
+  | { kind: 'duel_result'; duelId: string }
+  | { kind: 'spot_check'; householdId: string; proofId: string };
 
 export type InboxItem = {
   id: string; kind: NotificationKind; title: string; body: string;

@@ -22,6 +22,21 @@ test("trialView formats tasks for VoiceOver and handles eligible, open, passed, 
   assert.equal(trialView(sample, "starting").action.busy, true);
 });
 
+test("trialView notes: a failed or offline start explains itself first, then the note follows the status", () => {
+  const notes = [
+    [sample, "idle", "Clear every task in the set before the trial expires to promote."],
+    [{ ...sample, status: "open", expiresAt: "2026-12-12T00:00:00Z" }, "idle", "Trial open until 2026-12-12. You can resume any time."],
+    [{ ...sample, status: "open" }, "idle", "Trial open. You can resume any time."],
+    [{ ...sample, status: "passed" }, "idle", "Rank D earned."],
+    [{ ...sample, status: "expired" }, "idle", "Your previous trial expired. Begin a new one when ready."],
+    [{ ...sample, status: "passed" }, "failed", "The trial didn't start. Try again."],
+    [{ ...sample, status: "open" }, "offline", "Resume later. Your trial progress is saved."],
+  ];
+  for (const [trial, phase, note] of notes) assert.equal(trialView(trial, phase).note, note, `${trial.status}/${phase}`);
+  assert.deepEqual(trialView({ ...sample, status: "passed" }, "starting").action, { label: "Starting trial", busy: true, kind: "start" });
+  assert.deepEqual(trialView({ ...sample, status: "open" }).action, { label: "Open quest board", busy: false, kind: "home" });
+});
+
 test("ReplayProvider starts a Rank Trial idempotently and supports empty/offline scenarios", async () => {
   const p = createReplayProvider({ sleep: async () => {} });
   assert.equal((await p.getStatus()).value.trialEligible, true);

@@ -43,3 +43,12 @@ test("non-retryable error renders one primary 'Back to sign in' action with no a
   assert.match(html, /class="primary"[^>]*>Back to sign in<\/button>/);
   assert.deepEqual(await runAxe(html), []);
 });
+
+test("free plan renders Manage subscription but no Cancel subscription button", async () => {
+  const initialState = await createReplayAccountProvider("free").load();
+  assert.equal(initialState.account.subscription.tier, "free");
+  const html = renderToStaticMarkup(createElement(AccountArea, { initialState, scenario: "free" }));
+  assert.equal((html.match(/class="primary"/g) ?? []).length, 1);
+  assert.match(html, /Manage subscription/);
+  assert.doesNotMatch(html, /Cancel subscription/);
+});

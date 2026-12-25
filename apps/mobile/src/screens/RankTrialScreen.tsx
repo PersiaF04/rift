@@ -73,22 +73,23 @@ export function RankTrialScreen({ navigation, route: nav }: NativeStackScreenPro
 
   return (
     <ActionScroll>
+      <SystemWindow visible kicker={view.kicker} title={view.title}>
+        <View style={styles.ranks} accessible accessibilityLabel={`From Rank ${trial.fromRank} to Rank ${trial.targetRank}. ${view.progress}`}>
+          <RankBadge rank={trial.fromRank} /><Text variant="label">{t('common.to')}</Text><RankBadge rank={trial.targetRank} />
+        </View>
+        <Text variant="label">{view.progress}</Text>
+        <View style={styles.list}>
+          {view.tasks.map((task) => (
+            <View key={task.id} accessible accessibilityLabel={task.accessibilityLabel} style={[styles.task, { borderColor: color.border }]}>
+              <Text variant="body">{task.title}</Text><Text variant="caption" muted>{task.statusText}</Text>
+            </View>
+          ))}
+        </View>
+        <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text>
+      </SystemWindow>
+      {/* The window reads from the top; only the primary action sinks to the thumb zone. */}
       <ActionFooter>
-        <SystemWindow visible kicker={view.kicker} title={view.title}>
-          <View style={styles.ranks} accessible accessibilityLabel={`From Rank ${trial.fromRank} to Rank ${trial.targetRank}. ${view.progress}`}>
-            <RankBadge rank={trial.fromRank} /><Text variant="label">{t('common.to')}</Text><RankBadge rank={trial.targetRank} />
-          </View>
-          <Text variant="label">{view.progress}</Text>
-          <View style={styles.list}>
-            {view.tasks.map((task) => (
-              <View key={task.id} accessible accessibilityLabel={task.accessibilityLabel} style={[styles.task, { borderColor: color.border }]}>
-                <Text variant="body">{task.title}</Text><Text variant="caption" muted>{task.statusText}</Text>
-              </View>
-            ))}
-          </View>
-          <Button label={view.action.label} disabled={view.action.busy} onPress={onPrimary} />
-          <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text>
-        </SystemWindow>
+        <Button label={view.action.label} disabled={view.action.busy} onPress={onPrimary} />
       </ActionFooter>
     </ActionScroll>
   );

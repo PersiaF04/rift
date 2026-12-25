@@ -79,3 +79,22 @@ test('utcHourOf matches Date across zones and rejects junk without a clock', () 
   for (const at of samples) assert.equal(utcHourOf(at), new Date(at).getUTCHours(), at);
   for (const bad of ['bad', '', '2026-12-01T6:30Z', '2026-12-01T06:30:00+0200']) assert.ok(Number.isNaN(utcHourOf(bad)), bad);
 });
+
+test('custom rules: one-sided hour windows, field filters and the moments each rule kind credits', () => {
+  const def = (rule) => ({ id: 'x', name: 'X', hint: 'h', purchasable: false, rule });
+  const late = def({ kind: 'count', min: 2, filter: { hourFrom: 20 } });
+  assert.deepEqual(evaluateEcho(late, [ev(1, { localHour: 19 }), ev(2, { localHour: 20 }), ev(3, { at: 'bad' }), ev(4, { localHour: 23 })]), { id: 'x', momentIds: ['m2', 'm4'] });
+  const early = def({ kind: 'count', min: 1, filter: { hourTo: 6 } });
+  assert.equal(evaluateEcho(early, [ev(1, { localHour: 6 })]), null);
+  assert.deepEqual(evaluateEcho(early, [ev(1, { localHour: 0 })]), { id: 'x', momentIds: ['m1'] });
+  const hard = def({ kind: 'count', min: 1, filter: { taskType: 'workout', proofKind: 'camera', minEffort: 2 } });
+  assert.equal(evaluateEcho(hard, [ev(1, { taskType: 'workout', proofKind: 'camera' }), ev(2, { taskType: 'workout', proofKind: 'housemate', effort: 3 })]), null);
+  assert.deepEqual(evaluateEcho(hard, [ev(3, { taskType: 'workout', proofKind: 'camera', effort: 2 })]), { id: 'x', momentIds: ['m3'] });
+  const days = def({ kind: 'distinct_days', min: 2, filter: {} });
+  assert.deepEqual(evaluateEcho(days, [ev(1), ev(29), ev(2)]), { id: 'x', momentIds: ['m1', 'm2'] });
+  const kinds = def({ kind: 'distinct_field', field: 'proofKind', min: 2, filter: {} });
+  assert.deepEqual(evaluateEcho(kinds, [ev(1), ev(2, { proofKind: 'recall' }), ev(3, { proofKind: 'recall' }), ev(4, { proofKind: 'camera' })]), { id: 'x', momentIds: ['m2', 'm4'] });
+  const burst = def({ kind: 'single_day', min: 2, filter: {} });
+  assert.equal(evaluateEcho(burst, [ev(1), ev(2), ev(3)]), null);
+  assert.deepEqual(evaluateEcho(burst, [ev(1), ev(2), ev(29)]), { id: 'x', momentIds: ['m1', 'm29'] });
+});

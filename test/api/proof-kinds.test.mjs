@@ -70,3 +70,27 @@ test('rejects missing envelope fields and camera or unknown kinds', () => {
   assert.equal(validateNonCameraSubmission({ ...base, riftId: '', proof }).ok, false);
   assert.equal(validateNonCameraSubmission({ ...base, proof: { kind: 'camera' } }).ok, false);
 });
+
+test('each invalid proof field gets its own error, and optional fields pass through only when set', () => {
+  const at = '2026-12-21T10:00:00Z';
+  const link = { kind: 'linked_service', provider: 'csv_import', externalEventId: 'row-4', occurredAt: at };
+  const mate = { kind: 'housemate', householdId: 'h1', confirmerId: 'p2', tappedAt: at };
+  const recall = { kind: 'recall', audioRef: 'a', transcript: 't', promptsAnswered: 2, durationSeconds: 10 };
+  const error = (proof) => validateNonCameraSubmission({ ...base, proof }).error;
+  assert.equal(error({ ...link, referenceUrl: ' ' }), 'referenceUrl must be non-empty when set');
+  assert.equal(error({ ...mate, householdId: '' }), 'householdId is required');
+  assert.equal(error({ ...mate, confirmerId: undefined }), 'confirmerId is required');
+  assert.equal(error({ ...mate, tappedAt: 'soon' }), 'tappedAt must be a valid ISO timestamp');
+  assert.equal(error({ ...mate, note: 5 }), 'note must be a string');
+  assert.equal(error({ ...recall, audioRef: '' }), 'audioRef is required');
+  assert.equal(error({ ...recall, transcript: ' ' }), 'transcript is required');
+  assert.equal(error({ ...recall, promptsAnswered: 2.5 }), 'promptsAnswered must be an integer >= 2');
+  assert.equal(error({ ...recall, promptsAnswered: '3' }), 'promptsAnswered must be an integer >= 2');
+  assert.equal(error({ ...recall, durationSeconds: Infinity }), 'durationSeconds must be > 0');
+  assert.equal(error({ kind: 'mystery' }), 'unsupported non-camera proof kind');
+  const proofOf = (proof) => validateNonCameraSubmission({ ...base, proof }).value.proof;
+  assert.deepEqual(proofOf(link), link);
+  assert.deepEqual(proofOf({ ...link, referenceUrl: 'https://x.test/4', extra: 1 }), { ...link, referenceUrl: 'https://x.test/4' });
+  assert.deepEqual(proofOf({ ...mate, note: '' }), { ...mate, note: '' });
+  assert.deepEqual(proofOf({ ...recall, promptsAnswered: 3, extra: 1 }), { ...recall, promptsAnswered: 3 });
+});

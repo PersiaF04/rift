@@ -32,10 +32,16 @@ export function checkEasPreviewEnv({ env = {} } = {}) {
   return { ok: missing.length === 0, missing };
 }
 
+/** The installable artifact URL of one `eas build --json` entry, or '' when it has none. */
+function artifactUrl(entry) {
+  const artifacts = entry?.artifacts;
+  return artifacts?.buildUrl || artifacts?.applicationArchiveUrl || '';
+}
+
 export function extractEasBuildUrls(jsonText) {
   const parsed = JSON.parse(jsonText);
   const entry = Array.isArray(parsed) ? parsed[0] : parsed;
-  const buildUrl = normalizeHttpsUrl(entry?.artifacts?.buildUrl || entry?.artifacts?.applicationArchiveUrl || '');
+  const buildUrl = normalizeHttpsUrl(artifactUrl(entry));
   const detailsUrl = normalizeHttpsUrl(entry?.buildDetailsPageUrl || '');
   if (!buildUrl && !detailsUrl) throw new Error('Missing EAS build URL in eas build JSON output');
   return { buildUrl: buildUrl || detailsUrl, detailsUrl };

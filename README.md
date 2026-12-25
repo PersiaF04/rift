@@ -31,7 +31,7 @@ Hand-drawn from the team's book notes (Clean Architecture, DDIA, SRE, Real-World
 | --- | --- | --- |
 | **1. See** | The Lens reads the room on the phone; faces, screens and documents are redacted before anything leaves it. | The Keeper opens a Rift over what needs doing. |
 | **2. Do** | You do the real thing: the dishes, a LeetCode problem, a chapter, a system design mock. | Energy-aware: rest days still pay. |
-| **3. Prove** | Before and after capture, linked services, a housemate's tap, or a spoken Recall check. | Camera proof pays full XP only for task types that pass a measured accuracy gate; an appeal is one tap away. |
+| **3. Prove** | Before and after capture, linked services, a housemate's tap, or a spoken Recall check. | Camera proof pays full XP only for task types that pass a measured accuracy gate; an appeal is one tap away, and its outcome, spot-check requests and Keeper notices land in the Inbox. |
 | **4. Rise** | The server awards XP with the shared rules; the rank-up plays. | E, D, C, B, A, S, each gated by a Rank Trial. |
 
 ## Why it's different

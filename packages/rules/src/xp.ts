@@ -10,5 +10,5 @@ export const XP_TABLE: Record<TaskType, readonly [number, number, number]> = {
 };
 
 export function xpFor(taskType: TaskType, effort: Effort): number {
-  return XP_TABLE[taskType][effort - 1];
+  return XP_TABLE[taskType][(effort - 1) as 0 | 1 | 2];
 }

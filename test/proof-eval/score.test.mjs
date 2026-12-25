@@ -76,3 +76,18 @@ test('runJudge over the committed synthetic seed excludes every row', async () =
   assert.equal(Object.values(table).reduce((n, s) => n + s.excluded, 0), fixtures.length);
   assert.ok(Object.values(table).every((s) => s.genuine === 0 && s.cheats === 0 && s.costPerVerifiedTask === null));
 });
+
+test('a cheat without a kind still counts as a cheat, and each task type keeps its own rates', () => {
+  const t = scoreTaskTypes([
+    ev(fx('c1', 'chore', 'cheat'), 'approve', 0.01),
+    ev(fx('g1', 'coding', 'genuine'), 'approve', 0.03),
+    ev(fx('g2', 'coding', 'genuine'), 'approve', 0.01),
+  ]);
+  assert.equal(t.chore.cheats, 1);
+  assert.equal(Object.values(t.chore.cheatsByKind).reduce((a, b) => a + b, 0), 0);
+  assert.equal(t.chore.falseApprovalRate, 1);
+  assert.equal(t.chore.costPerVerifiedTask, null);
+  assert.equal(t.coding.falseApprovalRate, null);
+  assert.equal(t.coding.falseRejectionRate, 0);
+  assert.ok(Math.abs(t.coding.costPerVerifiedTask - 0.02) < 1e-12);
+});

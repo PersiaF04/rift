@@ -68,3 +68,7 @@ test('GET /flags serves live flag updates on a running server without restart', 
     await new Promise((r) => server.close(r));
   }
 });
+
+test('evaluateFlag: a rolled-out flag with no variants serves its fallback', () => {
+  assert.deepEqual(evaluateFlag({ ...onboarding, variants: [], overrides: undefined }, 'p1'), { key: 'onboarding_copy', enabled: true, variant: 'control', reason: 'variant' });
+});

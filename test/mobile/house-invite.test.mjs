@@ -46,3 +46,11 @@ test("joinHousehold validates codes, rejects expired invites and replays by idem
   assert.equal(joined.ok, true);
   assert.deepEqual(await p.joinHousehold("IGNORED", "k-join"), joined);
 });
+
+test("encodeQr output for the sample invite link is pinned to the reviewed matrix", async () => {
+  // Locks the exact modules so refactors (like the noUncheckedIndexedAccess cleanup) can't shift a bit.
+  const { createHash } = await import("node:crypto");
+  const m = encodeQr("rift://invite?code=FLAT3-7Q2K");
+  const digest = createHash("sha256").update(m.map((r) => r.map(Number).join("")).join("\n")).digest("hex");
+  assert.equal(digest, "27984abb6fca1740e58fbfc6573f3c3d30aeff00474b8b56721f5df1a747b122");
+});

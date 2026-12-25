@@ -35,7 +35,8 @@ export function fallbackQuestions(ctx: RecallContext): [string, string] {
 export async function askRecallQuestions(deps: RecallDeps, ctx: RecallContext): Promise<RecallQuestions> {
   const res = await deps.guards.writer.run((signal) => deps.writer.write(ctx, signal));
   const qs = res.ok && Array.isArray(res.value) ? res.value.filter((q) => typeof q === 'string').map((q) => q.trim()).filter(Boolean) : [];
-  if (qs.length >= 2) return { recallId: ctx.recallId, questions: [qs[0], qs[1]], source: 'keeper' };
+  const [q1, q2] = qs;
+  if (q1 !== undefined && q2 !== undefined) return { recallId: ctx.recallId, questions: [q1, q2], source: 'keeper' };
   return { recallId: ctx.recallId, questions: fallbackQuestions(ctx), source: 'fallback' };
 }
 
@@ -51,9 +52,14 @@ export async function judgeRecallAnswer(
   if (!transcript) return { recallId, outcome: 'failed', reason: 'no_answer' };
   const judged = await deps.guards.judge.run((signal) => deps.judge.judge({ context: ctx, questions, transcript }, signal));
   if (!judged.ok) return { recallId, outcome: 'pending', reason: judged.reason };
-  const { verdict, confidence } = judged.value ?? ({} as Partial<JudgeVerdict>);
+  return judgementFromVerdict(recallId, judged.value, deps.minConfidence ?? 0.7);
+}
+
+/** Turns the judge's raw output into a judgement; malformed or unsure verdicts wait as pending. */
+function judgementFromVerdict(recallId: string, value: JudgeVerdict | undefined, minConfidence: number): RecallJudgement {
+  const { verdict, confidence } = value ?? ({} as Partial<JudgeVerdict>);
   if ((verdict !== 'pass' && verdict !== 'fail') || typeof confidence !== 'number') return { recallId, outcome: 'pending', reason: 'bad_output' };
-  if (!Number.isFinite(confidence) || confidence < (deps.minConfidence ?? 0.7)) return { recallId, outcome: 'pending', reason: 'low_confidence' };
+  if (!Number.isFinite(confidence) || confidence < minConfidence) return { recallId, outcome: 'pending', reason: 'low_confidence' };
   return { recallId, outcome: verdict === 'pass' ? 'passed' : 'failed', reason: 'judged' };
 }
 

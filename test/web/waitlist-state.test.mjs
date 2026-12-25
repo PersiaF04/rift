@@ -55,3 +55,11 @@ test("replay waitlist provider enforces idempotency keys, email dedupe and error
   await assert.rejects(() => createReplayWaitlistProvider("error").submit({ email: "a@rift.example", idempotencyKey: KEY_1 }), (e) => e instanceof WaitlistError && e.code === "unavailable");
   assert.throws(() => selectWaitlistProvider({ RIFT_PROVIDERS: "live" }));
 });
+
+test("replay submitDetailed flags same-key retries and rejects a key reused for another email", async () => {
+  const provider = createReplayWaitlistProvider();
+  const first = await provider.submitDetailed({ email: "Player@rift.example", idempotencyKey: KEY_1 });
+  assert.deepEqual(await provider.submitDetailed({ email: " player@rift.example", idempotencyKey: KEY_1 }), { receipt: first.receipt, replayed: true });
+  assert.equal(first.replayed, false);
+  await assert.rejects(() => provider.submit({ email: "other@rift.example", idempotencyKey: KEY_1 }), (e) => e instanceof WaitlistError && e.code === "key_reused");
+});

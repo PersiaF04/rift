@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { createKeyFactory } from "../../apps/mobile/src/api/idempotency.ts";
-import { detectTimezone, energyOptionSpec, rankAvatarSpec, ranks, showsProfileForm, validateHandle, validateTimezone } from "../../apps/mobile/src/profile/profile.ts";
+import { detectTimezone, energyOptionSpec, energyPattern, energyPatterns, rankAvatarSpec, ranks, showsProfileForm, validateHandle, validateTimezone } from "../../apps/mobile/src/profile/profile.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
 import { loadScreen } from "../../apps/mobile/src/screens/load.ts";
 
@@ -100,4 +100,14 @@ test("ProfileSetupScreen frames the form in one System panel with Save profile a
   assert.match(src, /<SystemPanel kicker=\{t\('profile\.kicker'\)\}/);
   assert.equal(src.match(/<Button\b/g).length, 1);
   assert.doesNotMatch(src, /color\.action/);
+});
+
+test("ProfileSetup's energy picker is the shared ChoiceGroup radio group with hints, not a hand-rolled row", () => {
+  const src = readFileSync("apps/mobile/src/screens/ProfileSetupScreen.tsx", "utf8");
+  assert.equal(src.match(/<ChoiceGroup\b/g)?.length, 1);
+  assert.match(src, /<ChoiceGroup label=\{t\('profile\.energy'\)\}[\s\S]*?hintFor=\{[\s\S]*?\/>/);
+  assert.doesNotMatch(src, /accessibilityRole="radio/, "radio semantics live in ui/ChoiceGroup.tsx only");
+  const group = readFileSync("apps/mobile/src/ui/ChoiceGroup.tsx", "utf8");
+  assert.match(group, /const spec = choiceSpec\(on, scheme\)/, "hinted rows keep the no-shift picked style pinned above");
+  for (const p of energyPatterns) assert.equal(energyPattern(p.id), p, "every option gets its own label and hint");
 });

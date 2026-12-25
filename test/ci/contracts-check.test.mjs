@@ -72,3 +72,15 @@ test("runContractsCheck detects breaking change in a real git repo", () => {
     assert.equal(runContractsCheck({ baseRef: "HEAD~2", cwd: dir }).ok, true);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test("parser ignores brackets, commas and escaped quotes inside strings and splits bare newline statements", () => {
+  const check = (head) => checkContracts({ baseVersion: "0.1.0", headVersion: "0.1.0", baseFiles: { "a.ts": BASE }, headFiles: { "a.ts": head } });
+  const quoted = `export const RankSchema = z.enum(["E", "D"]);\nexport const PlayerSchema = z.strictObject({ id: z.string().describe("a, (b] \\\\" }"), xp: z.number() });`;
+  assert.deepEqual(check(quoted).reasons, ["breaking change requires a major version bump (0.1.0 -> 0.1.0): changed a.ts:PlayerSchema"]);
+  const newlines = `export const RankSchema = z.enum(["E", "D"])\nexport const PlayerSchema = z.strictObject({ id: z.string(), xp: z.number() })`;
+  assert.deepEqual(check(newlines), { ok: true, requiredBump: "none", actualBump: "none", reasons: [] });
+  const nestedOptional = `export const RankSchema = z.enum(["E", "D"]);\nexport const PlayerSchema = z.strictObject({ id: z.string(), xp: z.number(), tag: z.string().optional(), meta: z.object({ a: z.string().optional() }) });`;
+  assert.deepEqual(check(nestedOptional).requiredBump, "major");
+  const optionalOnly = `export const RankSchema = z.enum(["E", "D"]);\nexport const PlayerSchema = z.strictObject({ id: z.string(), xp: z.number(), tag: z.string().optional() });`;
+  assert.deepEqual(check(optionalOnly).requiredBump, "minor");
+});

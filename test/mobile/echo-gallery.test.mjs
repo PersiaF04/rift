@@ -41,3 +41,15 @@ test("EchoGallery loads recorded Echoes and reaches designed empty, offline and 
   assert.deepEqual(await loadScreen("EchoGallery", replay("offline")), { kind: "offline" });
   assert.deepEqual(await loadScreen("EchoGallery", replay("error")), { kind: "error", retryable: true });
 });
+
+test("EchoGalleryScreen frames the gallery and the opened Echo in SystemPanels under the PRD primary", async () => {
+  const { readFileSync } = await import("node:fs");
+  const screen = readFileSync("apps/mobile/src/screens/EchoGalleryScreen.tsx", "utf8");
+  const en = readFileSync("apps/mobile/src/i18n/en.ts", "utf8");
+  assert.match(screen, /<SystemPanel kicker=\{t\('echo\.kicker'\)\} title=\{gallerySummary\(list\)\.line\}>/);
+  assert.match(screen, /<SystemPanel kicker=\{t\('echo\.detailKicker'\)\} title=\{open\.title\} accent>/);
+  assert.match(en, /'echo\.kicker':\s*'KEEPER \/\/ ECHOES'/);
+  assert.match(en, /'echo\.open':\s*'Open an Echo'/, "primary label stays as docs/prd/screens.md names it");
+  assert.equal(screen.match(/<Button /g)?.length, 1, "one primary action");
+  assert.doesNotMatch(screen, /<Text variant="title">/, "the nav header already names the screen");
+});

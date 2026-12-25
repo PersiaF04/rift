@@ -13,14 +13,15 @@ import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 
 type SettingsLink = {
-  route: 'KeeperSettings' | 'ProfileSetup' | 'Privacy';
-  titleKey: 'settings.keeperTitle' | 'settings.profileTitle' | 'settings.privacyTitle';
-  subKey: 'settings.keeperSub' | 'settings.profileSub' | 'settings.privacySub';
+  route: 'KeeperSettings' | 'ProfileSetup' | 'Privacy' | 'Paywall';
+  titleKey: 'settings.keeperTitle' | 'settings.profileTitle' | 'settings.privacyTitle' | 'settings.subscriptionTitle';
+  subKey: 'settings.keeperSub' | 'settings.profileSub' | 'settings.privacySub' | 'settings.subscriptionSub';
 };
 
 const links: readonly SettingsLink[] = [
   { route: 'KeeperSettings', titleKey: 'settings.keeperTitle', subKey: 'settings.keeperSub' },
   { route: 'ProfileSetup', titleKey: 'settings.profileTitle', subKey: 'settings.profileSub' },
+  { route: 'Paywall', titleKey: 'settings.subscriptionTitle', subKey: 'settings.subscriptionSub' },
   { route: 'Privacy', titleKey: 'settings.privacyTitle', subKey: 'settings.privacySub' },
 ];
 

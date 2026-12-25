@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createWorkersModule, pgJudgeDeps } from '../../services/workers/src/module.ts';
+import { createMemoryJobQueue } from '../../services/workers/src/queue.ts';
+import { freshDb, skip } from '../api/helper.mjs';
+
+const noDb = { query: async () => { throw new Error('unused'); }, tx: async () => { throw new Error('unused'); } };
+const job = (i, over = {}) => ({ id: `j${i}`, proofId: `p${i}`, taskType: 'chore', skipOnDevice: false, onDeviceScore: 0.95, ...over });
+
+function fakes() {
+  const { queue, rows } = createMemoryJobQueue({ now: () => 0, visibilityMs: 1000 });
+  const delivered = [];
+  const router = { async route() { return { kind: 'unavailable', reason: 'vendors_unavailable' }; } };
+  const sink = { async deliver(m) { delivered.push(m); } };
+  return { queue, rows, delivered, judge: { queue, router, sink } };
+}
+
+test('workers module: a tick drains the queue through the judge and acks delivered jobs', async () => {
+  const f = fakes();
+  await f.queue.enqueue(job(1));
+  await f.queue.enqueue(job(2, { onDeviceScore: 0.1 }));
+  const mod = createWorkersModule(noDb, {}, { judge: f.judge, intervalMs: 3_600_000, checkDb: async () => {} });
+  try {
+    await mod.tick();
+    assert.deepEqual(f.delivered.map((m) => [m.proofId, m.approved, m.vendorId]), [['p1', true, 'on_device']]);
+    assert.equal(f.rows.find((r) => r.job.id === 'j1').acked, true);
+    assert.equal(f.rows.find((r) => r.job.id === 'j2').acked, false, 'vendor outage leaves the proof pending, never rejected');
+  } finally { await mod.stop(); }
+});
+
+test('workers module: overlapping ticks share one drain, and stop waits for it then ignores later ticks', async () => {
+  const f = fakes();
+  let release, claims = 0;
+  const gate = new Promise((r) => { release = r; });
+  const queue = { ...f.queue, async claim() { claims++; await gate; return null; } };
+  const mod = createWorkersModule(noDb, {}, { judge: { ...f.judge, queue }, intervalMs: 3_600_000, checkDb: async () => {} });
+  const a = mod.tick(), b = mod.tick();
+  assert.equal(a, b);
+  const stopped = mod.stop();
+  release();
+  await stopped;
+  await mod.tick();
+  assert.equal(claims, 1);
+});
+
+test('workers module: a failed drain is reported and the next tick still runs', async () => {
+  const f = fakes();
+  const errors = [];
+  let fail = true;
+  const queue = { ...f.queue, async claim() { if (fail) { fail = false; throw new Error('db down'); } return f.queue.claim(); } };
+  await f.queue.enqueue(job(1));
+  const mod = createWorkersModule(noDb, {}, { judge: { ...f.judge, queue }, intervalMs: 3_600_000, checkDb: async () => {}, onError: (e) => errors.push(e.message) });
+  try {
+    await mod.tick();
+    assert.deepEqual(errors, ['db down']);
+    await mod.tick();
+    assert.equal(f.delivered.length, 1);
+  } finally { await mod.stop(); }
+});
+
+async function seedProof(db, id, score) {
+  await db.query(`INSERT INTO proofs (id, player_id, rift_id, task_type, effort, idempotency_key, on_device_score) VALUES ($1,'pl1','r1','chore',2,$1,$2)`, [id, score]);
+  await db.query('INSERT INTO jobs (id, proof_id) VALUES ($1, $1)', [id]);
+}
+
+test('pg workers: approved pays XP once with a proof.verdict outbox row; rejected pays none; replay miss stays pending', { skip }, async (t) => {
+  const { db, done } = await freshDb(); t.after(done);
+  for (const [id, score] of [['p1', 0.95], ['p2', 0.1], ['p3', 0.95]]) await seedProof(db, id, score);
+  const deps = pgJudgeDeps(db, {});
+  await deps.sink.deliver({ messageId: 'p3:verdict', proofId: 'p3', approved: false, confidence: 0.9, vendorId: 'replay-vision' });
+  const mod = createWorkersModule(db, {}, { judge: deps, intervalMs: 3_600_000, checkDb: async () => {} });
+  try { await mod.tick(); } finally { await mod.stop(); }
+  await deps.sink.deliver({ messageId: 'p1:verdict', proofId: 'p1', approved: true, confidence: 1, vendorId: 'on_device' });
+  const status = Object.fromEntries((await db.query('SELECT id, status FROM proofs')).rows.map((r) => [r.id, r.status]));
+  assert.deepEqual(status, { p1: 'approved', p2: 'pending_verification', p3: 'rejected' });
+  assert.deepEqual((await db.query('SELECT proof_id, player_id, xp, source FROM xp_grants')).rows, [{ proof_id: 'p1', player_id: 'pl1', xp: 25, source: 'verdict' }]);
+  const outbox = (await db.query(`SELECT payload FROM outbox WHERE topic = 'proof.verdict' ORDER BY pos`)).rows.map((r) => [r.payload.proofId, r.payload.xpAwarded]);
+  assert.deepEqual(outbox, [['p3', 0], ['p1', 25]], 'redelivery of p1 writes nothing new');
+});
+
+test('workers module: checkReady fails after 3 consecutive failed drains and recovers on a good drain', async () => {
+  const f = fakes();
+  let fail = true;
+  const queue = { ...f.queue, async claim() { if (fail) throw new Error('db down'); return null; } };
+  const mod = createWorkersModule(noDb, {}, { judge: { ...f.judge, queue }, intervalMs: 3_600_000, checkDb: async () => {}, onError: () => {} });
+  try {
+    for (let i = 0; i < 2; i++) { await mod.tick(); await mod.checkReady(); }
+    await mod.tick();
+    await assert.rejects(mod.checkReady(), /3 drains failed/);
+    fail = false;
+    await mod.tick();
+    await mod.checkReady();
+  } finally { await mod.stop(); }
+});

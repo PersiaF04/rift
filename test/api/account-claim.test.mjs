@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mergeHousehold } from '../../services/api/src/accounts/claim.ts';
 import {
   CLAIM_ISOLATION, ClaimError, createAnonymousPlayer, claimAccount, createMemoryAccountStore,
 } from '../../services/api/src/accounts/index.ts';
@@ -110,4 +111,13 @@ test('claim is atomic on mid-transaction failure and serializes concurrent claim
   assert.equal(r1.targetPlayerId, a.id);
   assert.equal(r2.targetPlayerId, a.id);
   assert.equal((await load(a.id)).xp, 75);
+});
+
+test('mergeHousehold keeps the owner household, transfers only into an empty slot and flags conflicts', () => {
+  const p = (householdId) => ({ householdId });
+  assert.deepEqual(mergeHousehold(p(null), p('h2')), { householdId: 'h2', householdOutcome: 'transferred' });
+  assert.deepEqual(mergeHousehold(p('h1'), p('h2')), { householdId: 'h1', householdOutcome: 'conflict_kept_target' });
+  assert.deepEqual(mergeHousehold(p('h1'), p('h1')), { householdId: 'h1', householdOutcome: 'kept' });
+  assert.deepEqual(mergeHousehold(p('h1'), p(null)), { householdId: 'h1', householdOutcome: 'kept' });
+  assert.deepEqual(mergeHousehold(p(null), p(null)), { householdId: null, householdOutcome: 'kept' });
 });

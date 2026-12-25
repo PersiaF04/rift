@@ -2,6 +2,15 @@
 
 The gate for milestone M0 (#16). An item is ticked only when it was seen working, with the evidence named. An item that is not ticked names what blocks it. Re-checked 2026-12-22 against `main` at `94498b7`: test counts, the `progression` port and the `server.ts` routes were re-measured; other evidence and the screenshot stay at the commit named where cited.
 
+### Evidence commits
+
+Each ticked item below was seen at one of these commits. An item that names no commit was seen at the commit of its group.
+
+| Evidence | Commit | How it was seen |
+| --- | --- | --- |
+| Ticked BRIEF.md check (retried proof or webhook never double-awards) and every ticked first-run item | `94498b7` | The named test suites passed in a local `npm test` run, measured locally, not from CI |
+| Cold 390×844 @2× first-screen screenshot and persona walkthroughs on the Expo web export | `78bd08b` | Captured from the Expo web export (see "Runs") |
+
 Status: **not passed.** Manhwa System UI (#421, #422, #430), signature moments (Rift opening, Proof seal, Rank-up, Reality Diff: #258, #301, #348), S6 ProofCapture (#282), S11 Status (#330), S18 Ledger (#297), S20 Friends (#355), S24 Privacy (#448), five of six API modules, Postgres proof intake & appeal `SERIALIZABLE` race suites (#446, #447, #458), Stripe & store billing idempotency (#181, #210, #440, #442, #466), worker model router (#238) and 1M-player skewed seed/in-process p95 baseline (#223, #305, #409) are in. Blocked by: fresh human reviewer run, `progression` API module & HTTP business routes, server `claimSlot` race test, live Postgres+Redis p95s, remaining stub screens (S3, S5, S7, S10, S14–S16), and device-only camera/a11y checks.
 
 ## The 10-second test (first screen)
@@ -44,7 +53,7 @@ The first screen today is S1 Welcome (`WelcomeScreen`, #143, restyled to Manhwa 
 ## BRIEF.md acceptance checks
 
 - [ ] **`npm test` green, rules pure, modules unit-tested with injected I/O.** Partly done:
-  - `npm test` is green at `94498b7` (1015 tests: 985 passed, 30 skipped without Postgres/Redis, 0 failed; the `@rift/rules` suite reports 60/60 at 100% lines/branches, up from 40 at `78bd08b`).
+  - `npm test` is green at `94498b7`, measured locally, not from CI (1015 tests: 985 passed, 30 skipped without Postgres/Redis, 0 failed; the `@rift/rules` suite reports 60/60 at 100% lines/branches, up from 40 at `78bd08b`).
   - Rules are pure functions: `rank.ts`, `xp.ts`, `proof.ts` (#201/#275), `echoes.ts` (#198), `suggestions.ts` (#186), `stats.ts` (#253), `household.ts` (#194), `rest.ts`.
   - Five of six API modules (`households`, `learning`, `proof`, `quests-rota`, `social`), workers, notifier and realtime have injected-I/O unit tests.
   - Blocked: `services/api/src/modules/progression/index.ts` is still an empty port (#5). Re-checked at `94498b7`: still `Record<string, never>`.

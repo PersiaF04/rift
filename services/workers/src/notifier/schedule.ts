@@ -45,16 +45,17 @@ function isQuiet(ms: number, qh: QuietHours | undefined, fmt: Intl.DateTimeForma
   const p = zoned(ms, fmt), m = p.h * 60 + p.min;
   return qh.startMinute < qh.endMinute ? m >= qh.startMinute && m < qh.endMinute : m >= qh.startMinute || m < qh.endMinute;
 }
-function endOfQuiet(nowMs: number, qh: QuietHours | undefined, fmt: Intl.DateTimeFormat): number {
-  if (!qh || !isQuiet(nowMs, qh, fmt)) return nowMs;
+/** A first instant past nowMs that is outside quiet hours, found from the local end-of-quiet time. */
+function firstAwakeAfter(nowMs: number, qh: QuietHours, fmt: Intl.DateTimeFormat): number {
   const p = zoned(nowMs, fmt), addDay = p.h * 60 + p.min >= qh.endMinute ? 1 : 0;
   const guess = Date.UTC(p.y, p.m - 1, p.d + addDay, Math.floor(qh.endMinute / 60), qh.endMinute % 60);
   const t2 = guess - offsetAt(guess - offsetAt(guess, fmt), fmt);
   let hi = t2 > nowMs && !isQuiet(t2, qh, fmt) ? t2 : guess - offsetAt(nowMs, fmt);
   while (hi <= nowMs || isQuiet(hi, qh, fmt)) hi += HOUR;
-  // Binary-search to the first non-quiet minute (handles DST spring-forward gaps).
-  let lo = Math.floor(nowMs / MIN) * MIN;
-  hi = Math.ceil(hi / MIN) * MIN;
+  return hi;
+}
+/** Binary-search to the first non-quiet minute in (lo, hi] (handles DST spring-forward gaps). */
+function firstAwakeMinute(lo: number, hi: number, qh: QuietHours, fmt: Intl.DateTimeFormat): number {
   if (!isQuiet(hi - MIN, qh, fmt)) {
     while (hi - lo > MIN) {
       const mid = Math.floor((lo + hi) / (2 * MIN)) * MIN;
@@ -63,14 +64,49 @@ function endOfQuiet(nowMs: number, qh: QuietHours | undefined, fmt: Intl.DateTim
   }
   return hi;
 }
-function validate({ now, prefs, sentThisWeek, windowHours = 24 }: ScheduleInput): void {
-  if (!Number.isFinite(now.getTime())) throw new RangeError('now must be a valid Date');
-  if (!Number.isFinite(prefs.weeklyCap) || prefs.weeklyCap < 0) throw new RangeError('weeklyCap must be >= 0');
-  if (!Number.isFinite(sentThisWeek) || sentThisWeek < 0) throw new RangeError('sentThisWeek must be >= 0');
-  if (!Number.isFinite(windowHours) || windowHours <= 0) throw new RangeError('windowHours must be > 0');
+function endOfQuiet(nowMs: number, qh: QuietHours | undefined, fmt: Intl.DateTimeFormat): number {
+  if (!qh || !isQuiet(nowMs, qh, fmt)) return nowMs;
+  const hi = firstAwakeAfter(nowMs, qh, fmt);
+  return firstAwakeMinute(Math.floor(nowMs / MIN) * MIN, Math.ceil(hi / MIN) * MIN, qh, fmt);
+}
+/** The weight for a local hour; validate() has already checked the pattern has 24 finite entries. */
+const weightAt = (pattern: readonly number[], hour: number): number => pattern[hour] ?? 0;
+
+function requireFinite(value: number, ok: (v: number) => boolean, message: string): void {
+  if (!Number.isFinite(value) || !ok(value)) throw new RangeError(message);
+}
+function validatePrefs(prefs: ScheduleInput['prefs']): void {
+  requireFinite(prefs.weeklyCap, (v) => v >= 0, 'weeklyCap must be >= 0');
   const qh = prefs.quietHours;
   if (qh && [qh.startMinute, qh.endMinute].some((m) => !Number.isInteger(m) || m < 0 || m > 1439)) throw new RangeError('quietHours minutes must be integers in 0..1439');
-  if (prefs.energyPattern && (prefs.energyPattern.length !== 24 || prefs.energyPattern.some((w) => !Number.isFinite(w)))) throw new RangeError('energyPattern must have 24 finite numbers');
+  const pattern = prefs.energyPattern;
+  if (pattern && (pattern.length !== 24 || pattern.some((w) => !Number.isFinite(w)))) throw new RangeError('energyPattern must have 24 finite numbers');
+}
+function validate({ now, prefs, sentThisWeek, windowHours = 24 }: ScheduleInput): void {
+  requireFinite(now.getTime(), () => true, 'now must be a valid Date');
+  validatePrefs(prefs);
+  requireFinite(sentThisWeek, (v) => v >= 0, 'sentThisWeek must be >= 0');
+  requireFinite(windowHours, (v) => v > 0, 'windowHours must be > 0');
+}
+
+/** The top-of-hour instant in the window with the highest energy weight, starting from earliest. */
+function bestEnergySlot(earliest: number, limitMs: number, pattern: readonly number[], qh: QuietHours | undefined, fmt: Intl.DateTimeFormat): number {
+  let bestMs = earliest, bestScore = weightAt(pattern, zoned(earliest, fmt).h), cursor = earliest;
+  while (cursor < limitMs) {
+    const p = zoned(cursor, fmt);
+    const nextHour = cursor + (60 - p.min) * MIN - p.s * 1000 - (cursor % 1000);
+    if (nextHour > limitMs) break;
+    cursor = isQuiet(nextHour, qh, fmt) ? endOfQuiet(nextHour, qh, fmt) : nextHour;
+    if (cursor > limitMs) break;
+    const score = weightAt(pattern, zoned(cursor, fmt).h);
+    if (score > bestScore) { bestScore = score; bestMs = cursor; }
+  }
+  return bestMs;
+}
+
+function deferral(sendMs: number, nowMs: number, earliest: number): Extract<ScheduleDecision, { action: 'send' }>['deferredBy'] {
+  if (sendMs === nowMs) return 'none';
+  return sendMs === earliest ? 'quiet_hours' : 'energy_pattern';
 }
 
 export function scheduleNotification(input: ScheduleInput): ScheduleDecision {
@@ -81,18 +117,8 @@ export function scheduleNotification(input: ScheduleInput): ScheduleDecision {
   if (sentThisWeek >= prefs.weeklyCap) return { action: 'skip', reason: 'weekly_cap' };
 
   const nowMs = now.getTime(), earliest = endOfQuiet(nowMs, prefs.quietHours, fmt), pattern = prefs.energyPattern;
-  if (urgent || !pattern) return { action: 'send', sendAt: new Date(earliest), deferredBy: earliest === nowMs ? 'none' : 'quiet_hours' };
+  if (urgent || !pattern) return { action: 'send', sendAt: new Date(earliest), deferredBy: deferral(earliest, nowMs, earliest) };
 
-  let bestMs = earliest, bestScore = pattern[zoned(earliest, fmt).h], cursor = earliest;
-  const limitMs = nowMs + windowHours * HOUR;
-  while (cursor < limitMs) {
-    const p = zoned(cursor, fmt);
-    const nextHour = cursor + (60 - p.min) * MIN - p.s * 1000 - (cursor % 1000);
-    if (nextHour > limitMs) break;
-    cursor = isQuiet(nextHour, prefs.quietHours, fmt) ? endOfQuiet(nextHour, prefs.quietHours, fmt) : nextHour;
-    if (cursor > limitMs) break;
-    const score = pattern[zoned(cursor, fmt).h];
-    if (score > bestScore) { bestScore = score; bestMs = cursor; }
-  }
-  return { action: 'send', sendAt: new Date(bestMs), deferredBy: bestMs === nowMs ? 'none' : bestMs === earliest ? 'quiet_hours' : 'energy_pattern' };
+  const bestMs = bestEnergySlot(earliest, nowMs + windowHours * HOUR, pattern, prefs.quietHours, fmt);
+  return { action: 'send', sendAt: new Date(bestMs), deferredBy: deferral(bestMs, nowMs, earliest) };
 }

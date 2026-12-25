@@ -6,15 +6,16 @@ import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
 import type { AuthErrorKind, AuthMode, AuthProvider, IdempotencyKey } from '../api/types.ts';
-import { afterAuth, authView, signInMethods, type AuthPlatform, type AuthState } from '../auth/flow.ts';
+import { afterAuth, authPanelKeys, authView, signInMethods, type AuthPlatform, type AuthState, type AuthView } from '../auth/flow.ts';
 import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
-import { border, radius, space } from '../theme/tokens.ts';
+import { border, space } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
-import { Button } from '../ui/Button.tsx';
+import { Button, PrimaryButton } from '../ui/Button.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
@@ -64,35 +65,45 @@ export function AuthScreen({ navigation, route: nav }: NativeStackScreenProps<Pa
   }
 
   const methods = signInMethods(platform, mode);
+  const keys = authPanelKeys(mode);
+  const retry = last.current ? () => start(last.current!.provider, last.current!.key) : undefined;
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text muted>
-        {t(mode === 'claim' ? 'auth.claimIntro' : 'auth.signInIntro')}
-      </Text>
-      {view.title ? (
-        <View style={[styles.notice, { backgroundColor: color.surface, borderColor: auth.kind === 'error' ? color.danger : color.border }]}>
-          <View accessible accessibilityRole={auth.kind === 'error' ? 'alert' : 'text'} accessibilityLiveRegion="polite">
-            <Text variant="label">{view.title}</Text>
-            {view.note ? <Text variant="caption" muted>{view.note}</Text> : null}
+      <SystemPanel kicker={t(keys.kicker)} title={t(keys.title)} accent={auth.kind === 'done'}>
+        <Text muted>{t(keys.intro)}</Text>
+        {view.title ? <AuthNotice view={view} error={auth.kind === 'error'} onRetry={retry} onSwitch={() => navigation.push('SignIn')} /> : null}
+        {auth.kind === 'done' ? (
+          <PrimaryButton label={t('auth.continue')} onPress={() => navigation.push('Home')} />
+        ) : (
+          <View style={styles.methods}>
+            {methods.map((m) => <Button key={m.provider} label={m.label} variant={m.variant} disabled={view.busy} onPress={() => start(m.provider)} />)}
+            {mode === 'claim' ? <Button label={t('auth.notNow')} variant="secondary" disabled={view.busy} onPress={() => navigation.push('Home')} /> : null}
           </View>
-          {view.retry && last.current ? <Button label={view.retry} variant="secondary" onPress={() => start(last.current!.provider, last.current!.key)} /> : null}
-          {view.switchToSignIn ? <Button label={view.switchToSignIn} variant="secondary" onPress={() => navigation.push('SignIn')} /> : null}
-        </View>
-      ) : null}
-      {auth.kind === 'done' ? (
-        <Button label={t('auth.continue')} onPress={() => navigation.push('Home')} />
-      ) : (
-        <View style={styles.methods}>
-          {methods.map((m) => <Button key={m.provider} label={m.label} variant={m.variant} disabled={view.busy} onPress={() => start(m.provider)} />)}
-          {mode === 'claim' ? <Button label={t('auth.notNow')} variant="secondary" disabled={view.busy} onPress={() => navigation.push('Home')} /> : null}
-        </View>
-      )}
+        )}
+      </SystemPanel>
     </ScrollView>
   );
 }
 
+type NoticeProps = { view: AuthView; error: boolean; onRetry?: () => void; onSwitch: () => void };
+
+// Progress and failures read as a strip inside the panel: danger edge and alert role for errors, action edge otherwise.
+function AuthNotice({ view, error, onRetry, onSwitch }: NoticeProps) {
+  const { color } = useTheme();
+  return (
+    <View style={[styles.notice, { borderLeftColor: error ? color.danger : color.action }]}>
+      <View accessible accessibilityRole={error ? 'alert' : 'text'} accessibilityLiveRegion="polite">
+        <Text variant="label">{view.title}</Text>
+        {view.note ? <Text variant="caption" muted>{view.note}</Text> : null}
+      </View>
+      {view.retry && onRetry ? <Button label={view.retry} variant="secondary" onPress={onRetry} /> : null}
+      {view.switchToSignIn ? <Button label={view.switchToSignIn} variant="secondary" onPress={onSwitch} /> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { gap: space[4], padding: space[4] },
+  content: { flexGrow: 1, gap: space[4], padding: space[4] },
   methods: { gap: space[3] },
-  notice: { gap: space[2], padding: space[3], borderWidth: border.thin, borderRadius: radius.sm },
+  notice: { gap: space[2], borderLeftWidth: border.thick, paddingLeft: space[3], paddingVertical: space[1] },
 });

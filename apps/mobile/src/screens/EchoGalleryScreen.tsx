@@ -7,13 +7,14 @@ import type { Echo } from '../api/types.ts';
 import { echoCard, echoDetail, gallerySummary } from '../echoes/gallery.ts';
 import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
-import { copyFor, route } from '../navigation/routes.ts';
+import { copyFor } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
 import { border, radius, space, touchTarget } from '../theme/tokens.ts';
 import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
+import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { Text } from '../ui/Text.tsx';
 import { previewState } from './load.ts';
 
@@ -50,34 +51,21 @@ export function EchoGalleryScreen({ route: nav }: NativeStackScreenProps<ParamLi
 
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
-      <Text variant="title">{route('EchoGallery').title}</Text>
       {state.kind !== 'ready' ? <StateView state={state} copy={copyFor('EchoGallery')} onAction={load} /> : (
         <>
-          <Text variant="caption" muted>{gallerySummary(list).line}</Text>
-          {list.map((e) => {
-            const c = echoCard(e);
-            const active = selected?.id === e.id;
-            return (
-              <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={`${c.title}, ${c.status}. ${c.subtitle}`}
-                accessibilityState={{ selected: active }} onPress={() => setSelectedId(e.id)}
-                style={[styles.card, { backgroundColor: c.locked ? color.ground : color.surface,
-                  borderColor: active ? color.focus : color.border, borderStyle: c.locked ? 'dashed' : 'solid',
-                  borderWidth: active ? border.thick : border.thin }]}>
-                <Text variant="caption" muted={c.locked}>{c.status}</Text>
-                <Text variant="label" muted={c.locked}>{c.title}</Text>
-                <Text variant="caption" muted>{c.subtitle}</Text>
-              </Pressable>
-            );
-          })}
-          {selected ? <Button label={t('echo.open')} onPress={() => setOpenedId(selected.id)} /> : null}
+          <SystemPanel kicker={t('echo.kicker')} title={gallerySummary(list).line}>
+            {list.map((e) => <EchoCard key={e.id} echo={e} active={selected?.id === e.id} onPick={() => setSelectedId(e.id)} />)}
+          </SystemPanel>
+          {selected ? <Button label={t('echo.open')} hint={selected.name} onPress={() => setOpenedId(selected.id)} /> : null}
           {open ? (
-            <View style={[styles.detail, { backgroundColor: color.surface, borderColor: color.border }]} accessibilityLiveRegion="polite">
-              <Text variant="caption" muted>{open.status}</Text>
-              <Text variant="title">{open.title}</Text>
-              <Text muted>{open.hint}</Text>
-              {open.moments.map((m) => <Text key={m.id}>{m.line}</Text>)}
-              {open.note ? <Text variant="caption" muted>{open.note}</Text> : null}
-            </View>
+            <SystemPanel kicker={t('echo.detailKicker')} title={open.title} accent>
+              <View accessibilityLiveRegion="polite" style={styles.detail}>
+                <Text variant="caption" muted>{open.status}</Text>
+                <Text muted>{open.hint}</Text>
+                {open.moments.map((m) => <Text key={m.id}>{m.line}</Text>)}
+                {open.note ? <Text variant="caption" muted>{open.note}</Text> : null}
+              </View>
+            </SystemPanel>
           ) : null}
         </>
       )}
@@ -85,8 +73,24 @@ export function EchoGalleryScreen({ route: nav }: NativeStackScreenProps<ParamLi
   );
 }
 
+function EchoCard({ echo, active, onPick }: { echo: Echo; active: boolean; onPick: () => void }) {
+  const { color } = useTheme();
+  const c = echoCard(echo);
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={`${c.title}, ${c.status}. ${c.subtitle}`}
+      accessibilityState={{ selected: active }} onPress={onPick}
+      style={[styles.card, { backgroundColor: c.locked ? color.surface : color.ground,
+        borderColor: active ? color.focus : color.border, borderStyle: c.locked ? 'dashed' : 'solid',
+        borderWidth: active ? border.thick : border.thin }]}>
+      <Text variant="caption" muted={c.locked} style={c.locked ? undefined : { color: color.action }}>{c.status}</Text>
+      <Text variant="label" muted={c.locked}>{c.title}</Text>
+      <Text variant="caption" muted>{c.subtitle}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { gap: space[3], padding: space[4] },
-  card: { minHeight: touchTarget, minWidth: touchTarget, padding: space[3], gap: space[1], borderRadius: radius.sm },
-  detail: { padding: space[4], gap: space[2], borderWidth: border.thin, borderRadius: radius.sm },
+  content: { gap: space[4], padding: space[4] },
+  card: { minHeight: touchTarget, minWidth: touchTarget, padding: space[3], gap: space[1], borderRadius: radius.md },
+  detail: { gap: space[2] },
 });

@@ -1,15 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { checkAttestation, type AttestationMode, type AttestationVerifier } from './attestation.ts';
+import { rateLimitedResponse, type RateLimitGuard, type RateLimitResponse } from '../../limits/http.ts';
 import type { NonceDeps } from './nonce.ts';
 import { consumeNonce } from './nonce.ts';
+import { checkRedactionReceipt, type RedactionCheck } from './redaction-receipt.ts';
 import type { RateLimiter } from './rate-limit.ts';
 import type { JudgeJob, ProofReceipt, ProofRecord, ProofSubmission } from './types.ts';
 
 export type SubmitError =
-  | { kind: 'rate_limited'; retryAfterSeconds: number }
+  | { kind: 'rate_limited'; retryAfterSeconds: number; response: RateLimitResponse }
   | { kind: 'nonce_invalid' }
   | { kind: 'attestation_failed'; reason: string }
-  | { kind: 'duplicate_frame' };
+  | { kind: 'duplicate_frame' }
+  | { kind: 'redaction_unverified'; reason: Exclude<RedactionCheck, { ok: true }>['reason'] };
 
 export type SubmitResult = { ok: true; receipt: ProofReceipt } | { ok: false; error: SubmitError };
 export type OutboxRow = { topic: string; payload: Record<string, unknown>; createdAt: number };
@@ -54,26 +57,51 @@ export function createMemoryIntakeStore() {
   return { store, proofs, jobs, outbox };
 }
 
+/** The device the request came from; the guard keys its per-device bucket on it. */
+export type SubmitDevice = { installId: string; attestedDeviceId?: string };
+
 export type SubmitDeps = {
   intake: ProofIntakeStore; nonces: NonceDeps; verifier: AttestationVerifier;
   /** Defaults to `production`, which rejects placeholder attestations and unbound payloads. */
-  attestationMode?: AttestationMode; rateLimiter: RateLimiter; now: () => number; newId?: () => string;
-};
+  attestationMode?: AttestationMode; now: () => number; newId?: () => string;
+} & (
+  /** Production: the Redis token buckets of `POST /proofs` (limits/policy.ts). */
+  | { guard: RateLimitGuard; rateLimiter?: never }
+  /** In-memory limiter for single-process tests and local runs. */
+  | { rateLimiter: RateLimiter; guard?: never }
+);
+
+const PROOF_ROUTE = 'POST /proofs';
+
+async function checkRate(deps: SubmitDeps, playerId: string, device: SubmitDevice = { installId: playerId }): Promise<RateLimitResponse | undefined> {
+  if (deps.guard) return deps.guard({ route: PROOF_ROUTE, playerId, ...device });
+  const rl = deps.rateLimiter.allow(playerId);
+  return rl.ok ? undefined : rateLimitedResponse(rl.retryAfterSeconds);
+}
+
+/** Checks that need no write, in order: distinct frames, attestation, redaction receipt. The nonce is not spent. */
+async function refuse(deps: SubmitDeps, req: ProofSubmission): Promise<SubmitError | null> {
+  const binding = { nonce: req.nonce, riftId: req.riftId, beforeSha256: req.beforeSha256, afterSha256: req.afterSha256 };
+  if (req.beforeSha256 !== undefined && req.beforeSha256 === req.afterSha256) return { kind: 'duplicate_frame' };
+  const att = await checkAttestation({ verifier: deps.verifier, mode: deps.attestationMode ?? 'production' }, req.attestation, binding);
+  if (!att.ok) return { kind: 'attestation_failed', reason: att.reason };
+  const redaction = checkRedactionReceipt(req);
+  return redaction.ok ? null : { kind: 'redaction_unverified', reason: redaction.reason };
+}
 
 export async function submitProof(
   deps: SubmitDeps, playerId: string, idempotencyKey: string, req: ProofSubmission,
+  device?: SubmitDevice,
 ): Promise<SubmitResult> {
-  const rl = deps.rateLimiter.allow(playerId);
-  if (!rl.ok) return { ok: false, error: { kind: 'rate_limited', retryAfterSeconds: rl.retryAfterSeconds } };
+  const denied = await checkRate(deps, playerId, device);
+  if (denied) return { ok: false, error: { kind: 'rate_limited', retryAfterSeconds: denied.body.retryAfterSeconds, response: denied } };
   const existing = await deps.intake.findByKey(playerId, idempotencyKey);
   if (existing) return { ok: true, receipt: { proofId: existing.id, status: 'pending_verification' } };
-  const binding = { nonce: req.nonce, riftId: req.riftId, beforeSha256: req.beforeSha256, afterSha256: req.afterSha256 };
-  if (req.beforeSha256 !== undefined && req.beforeSha256 === req.afterSha256) return { ok: false, error: { kind: 'duplicate_frame' } };
-  const att = await checkAttestation({ verifier: deps.verifier, mode: deps.attestationMode ?? 'production' }, req.attestation, binding);
-  if (!att.ok) return { ok: false, error: { kind: 'attestation_failed', reason: att.reason } };
+  const refused = await refuse(deps, req);
+  if (refused) return { ok: false, error: refused };
 
   const id = (deps.newId ?? randomUUID)(), createdAt = deps.now();
-  const { nonce, attestation: _, ...fields } = req;
+  const { nonce, attestation: _, redaction: _r, ...fields } = req;
   const record: ProofRecord = { ...fields, id, playerId, idempotencyKey, status: 'pending_verification', createdAt };
   const job: JudgeJob = { id: (deps.newId ?? randomUUID)(), proofId: id, skipOnDevice: false, createdAt };
   const res = await deps.intake.commitSubmission(record, job, () => consumeNonce(deps.nonces, playerId, req.riftId, nonce));

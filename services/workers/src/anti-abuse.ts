@@ -23,26 +23,39 @@ export interface AntiAbuseStore {
 export const DEFAULT_MAX_HAMMING_DISTANCE = 8;
 export const DEFAULT_MAX_CLOCK_SKEW_MS = 60_000;
 
+/** In-bounds read of the fixed 9x8 grid; `?? 0` only satisfies the index type. */
+const cell = (grid: Float64Array, i: number): number => grid[i] ?? 0;
+
+/** Area-weighted mean of the pixels under the fractional box [fx0,fx1) x [fy0,fy1). */
+function areaMean({ width, pixels }: GrayscaleImage, fx0: number, fx1: number, fy0: number, fy1: number): number {
+  let sum = 0;
+  for (let py = Math.floor(fy0); py < Math.ceil(fy1); py++) {
+    const wy = Math.min(fy1, py + 1) - Math.max(fy0, py);
+    for (let px = Math.floor(fx0); px < Math.ceil(fx1); px++) sum += (pixels[py * width + px] ?? 0) * wy * (Math.min(fx1, px + 1) - Math.max(fx0, px));
+  }
+  return sum / ((fx1 - fx0) * (fy1 - fy0));
+}
+
+/** The image downsampled to a 9x8 grid of area-averaged grayscale cells. */
+function grid9x8(img: GrayscaleImage): Float64Array {
+  const grid = new Float64Array(72);
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 9; x++) {
+      grid[y * 9 + x] = areaMean(img, (x * img.width) / 9, ((x + 1) * img.width) / 9, (y * img.height) / 8, ((y + 1) * img.height) / 8);
+    }
+  }
+  return grid;
+}
+
 /** 64-bit difference hash (dHash) over a 9x8 fractional area-averaged grayscale grid. */
-export function dhash64({ width, height, pixels }: GrayscaleImage): bigint {
+export function dhash64(img: GrayscaleImage): bigint {
+  const { width, height, pixels } = img;
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 2 || height < 1 || pixels.length !== width * height) {
     throw new RangeError('invalid grayscale image dimensions');
   }
-  const grid = new Float64Array(72);
-  for (let y = 0; y < 8; y++) {
-    const fy0 = (y * height) / 8, fy1 = ((y + 1) * height) / 8;
-    for (let x = 0; x < 9; x++) {
-      const fx0 = (x * width) / 9, fx1 = ((x + 1) * width) / 9;
-      let sum = 0;
-      for (let py = Math.floor(fy0); py < Math.ceil(fy1); py++) {
-        const wy = Math.min(fy1, py + 1) - Math.max(fy0, py);
-        for (let px = Math.floor(fx0); px < Math.ceil(fx1); px++) sum += pixels[py * width + px] * wy * (Math.min(fx1, px + 1) - Math.max(fx0, px));
-      }
-      grid[y * 9 + x] = sum / ((fx1 - fx0) * (fy1 - fy0));
-    }
-  }
+  const grid = grid9x8(img);
   let hash = 0n;
-  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) hash = (hash << 1n) | (grid[y * 9 + x] > grid[y * 9 + x + 1] ? 1n : 0n);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) hash = (hash << 1n) | (cell(grid, y * 9 + x) > cell(grid, y * 9 + x + 1) ? 1n : 0n);
   return hash;
 }
 

@@ -47,6 +47,18 @@ test('mapper rejects events missing id, player_id or period end', () => {
   }
 });
 
+test('mapper anchors grace on the item period start and rejects grace without a start', () => {
+  const u = 'customer.subscription.updated';
+  const fromItem = stripeSubscriptionToEvent(evt(u, { status: 'past_due', current_period_start: undefined, items: { data: [{ current_period_start: START - 7 }] } }), { graceMs: GRACE });
+  assert.equal(fromItem.graceEndsAt, (START - 7) * 1000 + GRACE);
+  const noStart = evt(u, { status: 'past_due', current_period_start: undefined });
+  assert.throws(() => stripeSubscriptionToEvent(noStart, { graceMs: GRACE }), (e) => e instanceof BillingError && e.code === 'invalid_event');
+  assert.equal(stripeSubscriptionToEvent(evt(u, { current_period_start: undefined })).graceEndsAt, undefined);
+  for (const o of [{ id: undefined }, { created: 1.5 }]) {
+    assert.throws(() => stripeSubscriptionToEvent(evt(u, {}, o)), (e) => e instanceof BillingError && e.code === 'invalid_event');
+  }
+});
+
 const setup = () => {
   const subscriptions = { store: createMemorySubscriptionStore(), now: () => NOW * 1000 };
   const deps = { webhookSecret: SECRET, store: createMemoryWebhookStore(), nowSec: () => NOW, subscriptions, graceMs: GRACE,

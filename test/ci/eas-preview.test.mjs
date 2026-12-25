@@ -58,6 +58,9 @@ test('extractEasBuildUrls parses eas build JSON output and enforces https', () =
   assert.deepEqual(ok, { buildUrl: 'https://expo.dev/artifacts/eas/abc.apk', detailsUrl: 'https://expo.dev/builds/123' });
   assert.throws(() => extractEasBuildUrls('[{"artifacts":{"buildUrl":"http://expo.dev/a.apk"}}]'), /must use https/);
   assert.throws(() => extractEasBuildUrls('[{}]'), /Missing EAS build URL/);
+  assert.deepEqual(extractEasBuildUrls(JSON.stringify({ artifacts: { applicationArchiveUrl: ' https://expo.dev/a.ipa ' } })), { buildUrl: 'https://expo.dev/a.ipa', detailsUrl: '' });
+  assert.deepEqual(extractEasBuildUrls(JSON.stringify([{ artifacts: null, buildDetailsPageUrl: 'https://expo.dev/builds/9' }])), { buildUrl: 'https://expo.dev/builds/9', detailsUrl: 'https://expo.dev/builds/9' });
+  assert.equal(extractEasBuildUrls(JSON.stringify([{ artifacts: { buildUrl: 'https://expo.dev/b.apk', applicationArchiveUrl: 'https://expo.dev/a.ipa' } }])).buildUrl, 'https://expo.dev/b.apk');
 });
 
 test('upsertEasPreviewComment creates once and updates existing bot comment', async () => {

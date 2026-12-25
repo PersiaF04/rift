@@ -1,3 +1,4 @@
+import { addTo, tally } from './record.ts';
 import type { Effort } from './types.ts';
 
 export type Chore = { id: string; effort: Effort };
@@ -23,10 +24,10 @@ export function planWeek(a: { members: readonly string[]; chores: readonly Chore
   const chores = [...a.chores].sort((x, y) => y.effort - x.effort || (x.id < y.id ? -1 : 1));
   const out: Record<string, string> = {};
   for (const c of chores) {
-    let pick = order[0];
-    for (const m of order) if (load[m] < load[pick]) pick = m;
+    let pick = order[0]!; // members is non-empty here
+    for (const m of order) if (tally(load, m) < tally(load, pick)) pick = m;
     out[c.id] = pick;
-    load[pick] += c.effort;
+    addTo(load, pick, c.effort);
   }
   return out;
 }
@@ -34,7 +35,10 @@ export function planWeek(a: { members: readonly string[]; chores: readonly Chore
 /** Loads after a week's assignments: previous loads plus each member's chore effort. */
 export function loadsAfter(loads: Loads, chores: readonly Chore[], assignments: Assignments): Record<string, number> {
   const out: Record<string, number> = { ...loads };
-  for (const c of chores) out[assignments[c.id]] = (out[assignments[c.id]] ?? 0) + c.effort;
+  for (const c of chores) {
+    const who = assignments[c.id];
+    if (who !== undefined) addTo(out, who, c.effort);
+  }
   return out;
 }
 

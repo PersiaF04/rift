@@ -32,6 +32,8 @@ export interface DisputeStore {
   castVote(disputeId: string, voterId: string, verdict: DisputeVerdict, eligibleCount: number, now: number): Promise<VoteResult>;
   resolveByLead(disputeId: string, leadId: string, verdict: DisputeVerdict, note: string | null, key: string, now: number): Promise<LeadResult>;
   listLog(disputeId: string): Promise<readonly DisputeLogEntry[]>;
+  /** The household a dispute belongs to, or null if it does not exist. */
+  householdOf(disputeId: string): Promise<string | null>;
 }
 
 export function createMemoryDisputeStore(): DisputeStore {
@@ -101,5 +103,6 @@ export function createMemoryDisputeStore(): DisputeStore {
       return { ok: true, dispute: { ...d } };
     },
     async listLog(disputeId) { return Object.freeze([...(logs.get(disputeId) ?? [])]); },
+    async householdOf(disputeId) { return disputes.get(disputeId)?.householdId ?? null; },
   };
 }

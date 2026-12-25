@@ -52,3 +52,12 @@ test("HomeScreen makes every quest row tappable, uses clean XP readouts, and lin
     assert.ok(home.includes(dest), `HomeScreen missing quick link to ${dest}`);
   }
 });
+
+test("HomeScreen board filters use the shared ChoiceGroup radio picker, not a hand-rolled copy", () => {
+  const home = readFileSync("apps/mobile/src/screens/HomeScreen.tsx", "utf8");
+  assert.equal(home.match(/<ChoiceGroup\b/g)?.length, 2, "cadence and energy pickers");
+  assert.match(home, /<ChoiceGroup label=\{t\('board\.cadence'\)\} options=\{cadences\} value=\{cadence\}[^>]*onChange=\{setCadence\}/);
+  assert.match(home, /<ChoiceGroup label=\{t\('board\.energy'\)\} options=\{energies\} value=\{energy\}[^>]*onChange=\{setEnergy\}/);
+  assert.doesNotMatch(home, /accessibilityRole="radio/, "radio semantics live in ui/ChoiceGroup.tsx only");
+  assert.doesNotMatch(home, /function Choice\b/);
+});
