@@ -11,3 +11,6 @@ export type { VerificationGate, CustomQuestErrorReason, CreateCustomQuestInput, 
 
 export { suggestRifts } from './suggestions.ts';
 export type { SuggestionStore } from './suggestions.ts';
+
+export { boardRoutes, dailyBoard } from './board-routes.ts';
+export type { BoardRift, BoardRouteDeps } from './board-routes.ts';

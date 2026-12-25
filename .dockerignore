@@ -7,4 +7,5 @@ node_modules
 apps
 docs
 fixtures
+!fixtures/chores
 test

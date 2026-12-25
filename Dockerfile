@@ -15,6 +15,7 @@ COPY --chown=node:node services/api ./services/api
 COPY --chown=node:node services/notifier ./services/notifier
 COPY --chown=node:node services/realtime ./services/realtime
 COPY --chown=node:node services/workers ./services/workers
+COPY --chown=node:node fixtures/chores ./fixtures/chores
 ENV PORT=3000
 EXPOSE 3000
 CMD ["node", "--experimental-strip-types", "services/api/src/main.ts"]
