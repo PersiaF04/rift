@@ -14,7 +14,7 @@ import { provider } from '../providers/index.ts';
 import { useSfx } from '../sound/useSfx.ts';
 import { ProofSeal } from '../moments/ProofSeal.tsx';
 import {
-  afterSend, appealView, initialAppeal, nextAfterVerdict, resolveProofId, resultTitle, verdictView, type Appeal, type AppealView,
+  afterSend, appealViewOf, initialAppeal, nextAfterVerdict, opensInbox, resolveProofId, resultTitle, verdictView, type Appeal, type AppealView,
 } from '../result/verdict.ts';
 import type { ScreenState } from '../states/screenState.ts';
 import { StateView } from '../states/StateView.tsx';
@@ -30,24 +30,43 @@ import { previewState } from './load.ts';
 const newKey = createKeyFactory(randomUUID);
 const awardedXp = (v: Verdict) => (v.status === 'approved' ? v.xpAwarded : 0);
 const claimFor = (v: Verdict, a: AccountSession | null, open: () => void) => (a && shouldPromptClaim(v, a) ? open : undefined);
+const inboxFor = (a: Appeal | null, open: () => void) => (opensInbox(a) ? open : undefined);
+const titleFor = (s: ScreenState<Verdict>, fallback: string) => (s.kind === 'ready' ? resultTitle(s.data) : fallback);
 
-function VerdictBody({ data, view, color, onAppeal, onClaim, onOpenInbox }: { data: Verdict; view: AppealView | null; color: Record<ColorRole, string>; onAppeal: () => void; onClaim?: () => void; onOpenInbox?: () => void }) {
+type Colors = Record<ColorRole, string>;
+
+function VerdictHeadline({ data, color }: { data: Verdict; color: Colors }) {
   const verdict = verdictView(data);
   const toneColor = { action: color.action, danger: color.danger, muted: color.textMuted }[verdict.tone];
+  if (data.status === 'approved') {
+    return verdict.rankUp ? <View style={styles.rankRow}><RankBadge rank={verdict.rankUp} /><Text variant="label">{verdict.detail}</Text></View> : null;
+  }
+  return (
+    <View style={[styles.verdict, verdict.tone === 'danger' && { borderLeftWidth: border.thick, borderLeftColor: color.danger, paddingLeft: space[3] }]}>
+      <Text variant="caption" style={{ color: toneColor }}>{verdict.kicker}</Text>
+      <Text variant="display" style={styles.num}>{verdict.headline}</Text>
+      <Text variant="body" muted={verdict.tone !== 'danger'}>{verdict.detail}</Text>
+    </View>
+  );
+}
+
+function AppealBox({ view, color, onAppeal, onOpenInbox }: { view: AppealView; color: Colors; onAppeal: () => void; onOpenInbox?: (() => void) | undefined }) {
+  return (
+    <View style={[styles.box, { borderTopColor: color.border }]}>
+      {view.action ? <Text variant="caption" style={{ color: color.action }}>{t('appeal.kicker')}</Text> : null}
+      {view.title ? <Text variant="label">{view.title}</Text> : null}
+      {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
+      {view.action ? <PrimaryButton label={view.action} disabled={view.busy} onPress={onAppeal} /> : null}
+      {onOpenInbox ? <GhostButton label={t('appeal.openInbox')} onPress={onOpenInbox} /> : null}
+    </View>
+  );
+}
+
+function VerdictBody({ data, view, color, onAppeal, onClaim, onOpenInbox }: { data: Verdict; view: AppealView | null; color: Colors; onAppeal: () => void; onClaim?: (() => void) | undefined; onOpenInbox?: (() => void) | undefined }) {
   return (
     <View style={styles.stack}>
       <ProofSeal status={data.status} xpAwarded={awardedXp(data)} />
-      {data.status === 'approved' ? (
-        verdict.rankUp ? (
-          <View style={styles.rankRow}><RankBadge rank={verdict.rankUp} /><Text variant="label">{verdict.detail}</Text></View>
-        ) : null
-      ) : (
-        <View style={[styles.verdict, verdict.tone === 'danger' && { borderLeftWidth: border.thick, borderLeftColor: color.danger, paddingLeft: space[3] }]}>
-          <Text variant="caption" style={{ color: toneColor }}>{verdict.kicker}</Text>
-          <Text variant="display" style={styles.num}>{verdict.headline}</Text>
-          <Text variant="body" muted={verdict.tone !== 'danger'}>{verdict.detail}</Text>
-        </View>
-      )}
+      <VerdictHeadline data={data} color={color} />
       {onClaim ? (
         <View style={[styles.box, { borderTopColor: color.border }]}>
           <Text variant="label">{t('route.AccountClaim.title')}</Text>
@@ -55,15 +74,7 @@ function VerdictBody({ data, view, color, onAppeal, onClaim, onOpenInbox }: { da
           <GhostButton label={t('result.claimAction')} onPress={onClaim} />
         </View>
       ) : null}
-      {view ? (
-        <View style={[styles.box, { borderTopColor: color.border }]}>
-          {view.action ? <Text variant="caption" style={{ color: color.action }}>{t('appeal.kicker')}</Text> : null}
-          {view.title ? <Text variant="label">{view.title}</Text> : null}
-          {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
-          {view.action ? <PrimaryButton label={view.action} disabled={view.busy} onPress={onAppeal} /> : null}
-          {onOpenInbox ? <GhostButton label={t('appeal.openInbox')} onPress={onOpenInbox} /> : null}
-        </View>
-      ) : null}
+      {view ? <AppealBox view={view} color={color} onAppeal={onAppeal} onOpenInbox={onOpenInbox} /> : null}
     </View>
   );
 }
@@ -100,7 +111,7 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
     if (state.data.status === 'rejected') play('proof-rejected');
   }, [state, play]);
 
-  const title = state.kind === 'ready' ? resultTitle(state.data) : screen.title;
+  const title = titleFor(state, screen.title);
   useEffect(() => { navigation.setOptions({ title }); }, [navigation, title]);
 
   const sendAppeal = async () => {
@@ -108,7 +119,7 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
     setAppeal({ kind: 'sending' });
     setAppeal(afterSend(await provider.appeal(proofId, key.current)));
   };
-  const view = appeal ? appealView(appeal) : null;
+  const view = appealViewOf(appeal);
   useAnnounce(view?.note);
 
   const appealPrimary = Boolean(view?.action);
@@ -119,7 +130,7 @@ export function ResultScreen({ navigation, route: nav }: NativeStackScreenProps<
         {state.kind === 'ready'
           ? <VerdictBody data={state.data} view={view} color={color} onAppeal={sendAppeal}
               onClaim={claimFor(state.data, account, () => navigation.push('AccountClaim'))}
-              onOpenInbox={appeal?.kind === 'open' ? () => navigation.push('Inbox') : undefined} />
+              onOpenInbox={inboxFor(appeal, () => navigation.push('Inbox'))} />
           : <StateView state={state} copy={copyFor(nav.name)} onAction={load} />}
       </SystemPanel>
       {state.kind === 'ready' && screen.primary ? (
