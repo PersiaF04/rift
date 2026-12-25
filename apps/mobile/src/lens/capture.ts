@@ -32,20 +32,36 @@ export async function captureStep(lens: LensDevice): Promise<CapturedFrame | nul
 
 type SealInput = { riftId: string; before: Frame | null; after: Frame | null; provider: RiftProvider; queue: UploadQueue; key: IdempotencyKey; now?: Date; nonce?: ProofNonce; attest?: Attest };
 
-export async function sealAndSend({ riftId, before, after, provider, queue, key, now = new Date(), nonce, attest }: SealInput): Promise<SealResult> {
-  if (!before || !after || !isRedacted(before) || !isRedacted(after)) return { ok: false, kind: 'redaction_failed' };
-  let activeNonce = nonce && Date.parse(nonce.expiresAt) > now.getTime() ? nonce : undefined;
-  if (!activeNonce) {
-    const res = await provider.getProofNonce(riftId);
-    if (!res.ok) return { ok: false, kind: res.error.kind === 'offline' ? 'offline' : 'unavailable' };
-    activeNonce = res.value;
-  }
-  const proof = await sealProof({ riftId, nonce: activeNonce, before, after, now, attest });
-  if (!proof) return { ok: false, kind: 'invalid' };
+type Failed = Extract<SealResult, { ok: false }>;
+
+// Both frames must exist and be redacted before anything else runs, so an unredacted frame never reaches the network.
+const redactedPair = (before: Frame | null, after: Frame | null): [Frame, Frame] | null =>
+  before && after && isRedacted(before) && isRedacted(after) ? [before, after] : null;
+
+/** The caller's nonce while it is unexpired, else a new one from the server. */
+async function freshNonce(provider: RiftProvider, riftId: string, now: Date, nonce?: ProofNonce): Promise<ProofNonce | Failed> {
+  if (nonce && Date.parse(nonce.expiresAt) > now.getTime()) return nonce;
+  const res = await provider.getProofNonce(riftId);
+  if (res.ok) return res.value;
+  return { ok: false, kind: res.error.kind === 'offline' ? 'offline' : 'unavailable' };
+}
+
+/** Sends the sealed proof; a transient failure queues it under the same key for flushQueue. */
+async function sendOrQueue(provider: RiftProvider, queue: UploadQueue, proof: Proof, key: IdempotencyKey, now: Date): Promise<SealResult> {
   const sent = await submitProof(provider, proof, key);
   if (sent.ok) return { ok: true, queued: false, receipt: sent.value };
   if (isTransient(sent.error)) { queue.enqueue({ proof, key, queuedAt: now.toISOString() }); return { ok: true, queued: true }; }
   return { ok: false, kind: sent.error.kind === 'invalid' ? 'invalid' : 'unavailable' };
+}
+
+export async function sealAndSend({ riftId, before, after, provider, queue, key, now = new Date(), nonce, attest }: SealInput): Promise<SealResult> {
+  const frames = redactedPair(before, after);
+  if (!frames) return { ok: false, kind: 'redaction_failed' };
+  const activeNonce = await freshNonce(provider, riftId, now, nonce);
+  if ('ok' in activeNonce) return activeNonce;
+  const proof = await sealProof({ riftId, nonce: activeNonce, before: frames[0], after: frames[1], now, attest });
+  if (!proof) return { ok: false, kind: 'invalid' };
+  return sendOrQueue(provider, queue, proof, key, now);
 }
 
 export type SentProof = { riftId: string; receipt: ProofReceipt };

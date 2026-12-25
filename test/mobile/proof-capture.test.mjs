@@ -99,3 +99,34 @@ test("S7 -> S8 carries the proof id, and the S8 appeal targets that proof under 
   assert.equal((await real.appeal(s8.params.proofId, randomUUID())).value.proofId, res.receipt.proofId);
   assert.equal(route("Result").title, "Result");
 });
+
+test("sealAndSend checks redaction before any network call, keeps a fresh nonce, and maps each failure", async () => {
+  const [before, after] = [await captureStep(lens), await captureStep(lens)];
+  const real = createReplayProvider({ sleep: async () => {} }), fresh = (await real.getProofNonce(riftId)).value;
+  const fake = ({ nonce, submit } = {}) => {
+    const calls = { nonce: 0, submit: [] };
+    const provider = {
+      ...real,
+      getProofNonce: async (id) => (calls.nonce++, nonce ?? real.getProofNonce(id)),
+      submitProof: async (p, k) => (calls.submit.push(p), submit ?? real.submitProof(p, k)),
+    };
+    return { calls, provider };
+  };
+  const send = (provider, extra = {}) => sealAndSend({ riftId, before: before.frame, after: after.frame, provider, queue: createMemoryQueue(), key: randomUUID(), ...extra });
+
+  const none = fake();
+  assert.deepEqual(await send(none.provider, { before: null }), { ok: false, kind: "redaction_failed" });
+  assert.deepEqual(await send(none.provider, { after: await lens.capture() }), { ok: false, kind: "redaction_failed" });
+  assert.deepEqual(none.calls, { nonce: 0, submit: [] }, "a missing or unredacted frame never reaches the provider");
+
+  const kept = fake();
+  await send(kept.provider, { nonce: fresh });
+  assert.equal(kept.calls.nonce, 0); assert.equal(kept.calls.submit[0].nonce, fresh.value);
+
+  const err = (kind) => ({ ok: false, error: { kind } });
+  assert.deepEqual(await send(fake({ nonce: err("offline") }).provider), { ok: false, kind: "offline" });
+  assert.deepEqual(await send(fake({ nonce: err("unavailable") }).provider), { ok: false, kind: "unavailable" });
+  assert.deepEqual(await send(fake({ submit: err("invalid") }).provider, { nonce: fresh }), { ok: false, kind: "invalid" });
+  assert.deepEqual(await send(fake({ submit: err("conflict") }).provider, { nonce: fresh }), { ok: false, kind: "unavailable" });
+  assert.deepEqual(await send(fake({ submit: err("rate_limited") }).provider, { nonce: fresh }), { ok: true, queued: true });
+});
