@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
-import { afterSend, appealView, initialAppeal, judgingLoading, nextAfterVerdict, resolveProofId, resultProofId, resultTitle, verdictLines, verdictView } from "../../apps/mobile/src/result/verdict.ts";
+import { afterSend, appealView, appealViewOf, initialAppeal, judgingLoading, nextAfterVerdict, opensInbox, resolveProofId, resultProofId, resultTitle, verdictLines, verdictView } from "../../apps/mobile/src/result/verdict.ts";
 import { proofSealSpec } from "../../apps/mobile/src/moments/specs.ts";
 import { appealStatusLine, inboxLines, topAppealProofId } from "../../apps/mobile/src/result/inbox.ts";
 
@@ -106,4 +106,17 @@ test("the S8 title follows the verdict", () => {
   assert.equal(resultTitle({ proofId: "p", status: "approved", xpAwarded: 5 }), "Proof sealed");
   assert.equal(resultTitle(rejected), "Not approved");
   assert.equal(resultTitle({ proofId: "p", status: "pending_verification" }), "Pending verification");
+});
+
+test("S8 shows an appeal box only once there is an appeal, and an Inbox link only once it is open", () => {
+  assert.equal(appealViewOf(null), null);
+  assert.equal(appealViewOf(initialAppeal({ proofId: "p1", status: "approved", xpAwarded: 40 })), null);
+  const ready = initialAppeal(rejected);
+  assert.deepEqual(appealViewOf(ready), appealView(ready));
+  assert.equal(opensInbox(null), false);
+  assert.equal(opensInbox(ready), false);
+  assert.equal(opensInbox({ kind: "sending" }), false);
+  assert.equal(opensInbox(afterSend({ ok: false, error: { kind: "offline" } })), false);
+  assert.equal(opensInbox(afterSend({ ok: true, value: { appealId: "a1" } })), true);
+  assert.equal(opensInbox(initialAppeal({ ...rejected, appealId: "a0" })), true);
 });
