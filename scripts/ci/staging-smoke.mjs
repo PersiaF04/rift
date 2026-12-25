@@ -32,36 +32,46 @@ export function resolveSmokeConfig(env = {}) {
   };
 }
 
-export async function runStagingSmoke(env = {}, deps = {}) {
-  const cfg = typeof env.skip === 'boolean' ? env : resolveSmokeConfig(env);
-  if (cfg.skip) return { ok: true, skipped: true, reason: cfg.reason, steps: [] };
-  const { fetch: fetchFn = globalThis.fetch, uuid = randomUUID, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = deps;
-  const steps = [];
+const headersFor = ({ body, bearer, idempotent }, uuid) => ({
+  accept: 'application/json',
+  ...(body !== undefined && { 'content-type': 'application/json' }),
+  ...(bearer && { authorization: `Bearer ${bearer}` }),
+  ...(idempotent && { 'idempotency-key': uuid() }),
+});
 
-  const req = async (path, { method = 'GET', body, bearer = cfg.token, idempotent = false } = {}) => {
-    const headers = { accept: 'application/json', ...(body !== undefined && { 'content-type': 'application/json' }), ...(bearer && { authorization: `Bearer ${bearer}` }), ...(idempotent && { 'idempotency-key': uuid() }) };
+/** JSON over the staging API; any non-2xx response throws with its method, path and status. */
+function createRequester(cfg, fetchFn, uuid) {
+  return async (path, { method = 'GET', body, bearer = cfg.token, idempotent = false } = {}) => {
     const res = await fetchFn(`${cfg.baseUrl}${path}`, {
-      method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(cfg.timeoutMs),
+      method, headers: headersFor({ body, bearer, idempotent }, uuid),
+      body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(cfg.timeoutMs),
     });
     if (!res.ok) throw new Error(`${method} ${path} failed with HTTP ${res.status}`);
     return res.json();
   };
+}
 
+async function checkHealth(req) {
   if ((await req('/healthz'))?.status !== 'ok') throw new Error('healthz did not return status ok');
   if ((await req('/readyz'))?.status !== 'ready') throw new Error('readyz did not return status ready');
-  steps.push('health');
+}
 
+async function signInAnonymous(req) {
   const auth = await req('/v1/auth/anonymous', { method: 'POST', body: {}, idempotent: true });
   const bearer = auth?.token ?? auth?.accessToken;
   if (!auth?.playerId || !bearer) throw new Error('anonymous sign-in missing playerId or token');
-  steps.push('sign_in_anonymous');
+  return { playerId: auth.playerId, bearer };
+}
 
+async function openRift(req, bearer) {
   const riftId = (await req('/v1/quests/board', { bearer }))?.rifts?.[0]?.id;
   if (!riftId) throw new Error('quest board returned no rifts');
   const accepted = await req(`/v1/rifts/${encodeURIComponent(riftId)}/accept`, { method: 'POST', body: {}, bearer, idempotent: true });
   if (accepted?.riftId !== riftId) throw new Error('open rift response mismatch');
-  steps.push('open_rift');
+  return riftId;
+}
 
+async function submitProof(req, bearer, riftId) {
   const nonce = await req(`/v1/rifts/${encodeURIComponent(riftId)}/nonce`, { method: 'POST', body: {}, bearer });
   if (!nonce?.value) throw new Error('proof nonce missing value');
   const receipt = await req('/v1/proofs', {
@@ -72,20 +82,47 @@ export async function runStagingSmoke(env = {}, deps = {}) {
     },
   });
   if (!receipt?.proofId) throw new Error('proof submission missing proofId');
-  steps.push('submit_proof');
+  return receipt.proofId;
+}
 
+/** Polls until the verdict leaves pending_verification, at most maxPolls times, then requires approved XP. */
+async function awaitApproval(req, bearer, proofId, { maxPolls, pollMs }, sleep) {
   let verdict = null;
-  for (let i = 0; i < cfg.maxPolls; i++) {
-    verdict = await req(`/v1/proofs/${encodeURIComponent(receipt.proofId)}/verdict`, { bearer });
+  for (let i = 0; i < maxPolls; i++) {
+    verdict = await req(`/v1/proofs/${encodeURIComponent(proofId)}/verdict`, { bearer });
     if (verdict?.status !== 'pending_verification') break;
-    if (i + 1 < cfg.maxPolls) await sleep(cfg.pollMs);
+    if (i + 1 < maxPolls) await sleep(pollMs);
   }
   if (verdict?.status !== 'approved' || !(verdict.xpAwarded > 0)) throw new Error(`unexpected verdict: ${verdict?.status ?? 'missing'}`);
+  return verdict;
+}
+
+async function seeXp(req, bearer, xpAwarded) {
   const status = await req('/v1/player/status', { bearer });
-  if (!(status?.xp >= verdict.xpAwarded) || !RANKS.has(status?.rank)) throw new Error('player status did not reflect awarded XP');
+  if (!(status?.xp >= xpAwarded) || !RANKS.has(status?.rank)) throw new Error('player status did not reflect awarded XP');
+  return status;
+}
+
+export async function runStagingSmoke(env = {}, deps = {}) {
+  const cfg = typeof env.skip === 'boolean' ? env : resolveSmokeConfig(env);
+  if (cfg.skip) return { ok: true, skipped: true, reason: cfg.reason, steps: [] };
+  const { fetch: fetchFn = globalThis.fetch, uuid = randomUUID, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = deps;
+  const req = createRequester(cfg, fetchFn, uuid);
+  const steps = [];
+
+  await checkHealth(req);
+  steps.push('health');
+  const { playerId, bearer } = await signInAnonymous(req);
+  steps.push('sign_in_anonymous');
+  const riftId = await openRift(req, bearer);
+  steps.push('open_rift');
+  const proofId = await submitProof(req, bearer, riftId);
+  steps.push('submit_proof');
+  const verdict = await awaitApproval(req, bearer, proofId, cfg, sleep);
+  const status = await seeXp(req, bearer, verdict.xpAwarded);
   steps.push('see_xp');
 
-  return { ok: true, skipped: false, steps, playerId: auth.playerId, riftId, proofId: receipt.proofId, xpAwarded: verdict.xpAwarded, totalXp: status.xp, rank: status.rank };
+  return { ok: true, skipped: false, steps, playerId, riftId, proofId, xpAwarded: verdict.xpAwarded, totalXp: status.xp, rank: status.rank };
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

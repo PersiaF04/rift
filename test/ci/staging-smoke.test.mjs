@@ -74,3 +74,36 @@ test('deploy-staging chains smoke after deploy and staging-smoke binds to stagin
   for (const pat of [/smoke:\s*\n\s*needs: \[check-secrets, deploy\]/, /uses: \.\/\.github\/workflows\/staging-smoke\.yml/, /staging_url: \$\{\{ needs\.deploy\.outputs\.api_url \}\}/]) assert.match(deployYml, pat);
   for (const pat of [/workflow_call:/, /workflow_dispatch:/, /environment: staging/, /STAGING_API_URL/, /node scripts\/ci\/staging-smoke\.mjs/]) assert.match(smokeYml, pat);
 });
+
+test('runStagingSmoke names the step that broke, and gives up on a verdict still pending after maxPolls', async () => {
+  const happy = {
+    '/healthz': () => ({ status: 'ok' }), '/readyz': () => ({ status: 'ready' }),
+    '/v1/auth/anonymous': () => ({ playerId: 'anon-1', accessToken: 'tok-1' }),
+    '/v1/quests/board': () => ({ rifts: [{ id: 'rift-desk' }] }),
+    '/v1/rifts/rift-desk/accept': () => ({ riftId: 'rift-desk' }),
+    '/v1/rifts/rift-desk/nonce': () => ({ value: 'nonce-1' }),
+    '/v1/proofs': () => ({ proofId: 'proof-1' }),
+    '/v1/proofs/proof-1/verdict': () => ({ status: 'approved', xpAwarded: 40 }),
+    '/v1/player/status': () => ({ rank: 'E', xp: 40 }),
+  };
+  const run = (overrides, counts = {}) => runStagingSmoke(
+    { STAGING_API_URL: DEFAULT_STAGING_API_URL, STAGING_SMOKE_MAX_POLLS: '3' },
+    { fetch: async (url) => { const path = new URL(url).pathname; counts[path] = (counts[path] ?? 0) + 1; return jsonRes({ ...happy, ...overrides }[path]()); }, uuid: () => 'k', sleep: async () => {} },
+  );
+  assert.equal((await run({})).steps.length, 5, 'accessToken works as the bearer too');
+  const cases = [
+    [{ '/healthz': () => ({ status: 'down' }) }, /healthz did not return status ok/],
+    [{ '/readyz': () => ({}) }, /readyz did not return status ready/],
+    [{ '/v1/auth/anonymous': () => ({ playerId: 'anon-1' }) }, /anonymous sign-in missing playerId or token/],
+    [{ '/v1/quests/board': () => ({ rifts: [] }) }, /quest board returned no rifts/],
+    [{ '/v1/rifts/rift-desk/accept': () => ({ riftId: 'other' }) }, /open rift response mismatch/],
+    [{ '/v1/rifts/rift-desk/nonce': () => ({}) }, /proof nonce missing value/],
+    [{ '/v1/proofs': () => ({}) }, /proof submission missing proofId/],
+    [{ '/v1/proofs/proof-1/verdict': () => ({ status: 'rejected' }) }, /unexpected verdict: rejected/],
+    [{ '/v1/player/status': () => ({ rank: 'E', xp: 10 }) }, /player status did not reflect awarded XP/],
+  ];
+  for (const [overrides, message] of cases) await assert.rejects(run(overrides), message);
+  const counts = {};
+  await assert.rejects(run({ '/v1/proofs/proof-1/verdict': () => ({ status: 'pending_verification' }) }, counts), /unexpected verdict: pending_verification/);
+  assert.equal(counts['/v1/proofs/proof-1/verdict'], 3);
+});
