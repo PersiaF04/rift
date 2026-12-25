@@ -15,7 +15,8 @@
     "test:contracts": "node -e \"import { existsSync } from 'node:fs'; import { execFileSync } from 'node:child_process'; const pats = ['test/ci/contracts-*.test.mjs', ...(existsSync('test/contracts') ? ['test/contracts/**/*.test.mjs'] : [])]; execFileSync(process.execPath, ['--test', ...pats], { stdio: 'inherit' });\"",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
-    "test": "node --test --test-concurrency=1 \"test/**/*.test.mjs\" && npm run coverage -w @rift/rules"
+    "test:root": "node --test --test-concurrency=1 \"test/**/*.test.mjs\"",
+    "test": "npm run test:root && npm test --workspaces --if-present"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
