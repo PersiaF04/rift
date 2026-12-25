@@ -38,31 +38,53 @@ export function deepLinkFor(target: NotificationTarget): string {
   return `rift://${routePaths[name]}?${new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]))}`;
 }
 
+type LinkParts = {
+  segs: string[];
+  q: (key: string) => string | null;
+  /** The id from the path, or from the query unless the host is the short form, which only takes a path id. */
+  id: (short: string, key: string) => string | null | undefined;
+};
+type HostParser = (link: LinkParts) => DeepLinkDestination | null;
+
+const parseRift: HostParser = ({ id }) => { const riftId = id('rift', 'riftId'); return validId(riftId) ? { name: 'RiftWindow', params: { riftId } } : null; };
+function parseResult({ id, q }: LinkParts): DeepLinkDestination | null {
+  const proofId = id('proof', 'proofId'), appealId = q('appealId');
+  return validId(proofId) && (!appealId || validId(appealId)) ? { name: 'Result', params: appealId ? { proofId, appealId } : { proofId } } : null;
+}
+const parseAppeal: HostParser = ({ segs }) => (validId(segs[0]) && validId(segs[1]) ? { name: 'Result', params: { proofId: segs[0], appealId: segs[1] } } : null);
+const parseLedger: HostParser = ({ segs, q }) => { const ledgerId = segs[0] ?? q('ledgerId'); return validId(ledgerId) ? { name: 'Ledger', params: { ledgerId } } : null; };
+const validDay = (day: number | undefined) => day === undefined || (Number.isInteger(day) && day >= 0 && day <= 6);
+function parseRota({ id, q }: LinkParts): DeepLinkDestination | null {
+  const householdId = id('rota', 'householdId'), dayRaw = q('day'), day = dayRaw === null ? undefined : Number(dayRaw);
+  if (!validId(householdId) || !validDay(day)) return null;
+  return { name: 'RotaWeek', params: day === undefined ? { householdId } : { householdId, day } };
+}
+const parseRankUp: HostParser = ({ segs, q }) => { const rank = (segs[0] ?? q('rank') ?? '') as Rank; return ranks.has(rank) ? { name: 'RankUp', params: { rank } } : null; };
+const parseDuel: HostParser = ({ id }) => { const duelId = id('duel', 'duelId'); return validId(duelId) ? { name: 'Friends', params: { duelId } } : null; };
+const parseSpot: HostParser = ({ id }) => { const householdId = id('spot', 'householdId'); return validId(householdId) ? { name: 'SpotCheck', params: { householdId } } : null; };
+
+// A Map, so a host such as `constructor` can't reach an Object prototype member.
+const hostParsers = new Map<string, HostParser>([
+  ['rift-window', parseRift], ['rift', parseRift],
+  ['result', parseResult], ['proof', parseResult],
+  ['appeal', parseAppeal],
+  ['ledger', parseLedger],
+  ['rota-week', parseRota], ['rota', parseRota],
+  ['rank-up', parseRankUp],
+  ['friends', parseDuel], ['duel', parseDuel],
+  ['spot-check', parseSpot], ['spot', parseSpot],
+]);
+
 export function parseDeepLink(raw: string): DeepLinkDestination | null {
   let url: URL;
   try { url = new URL(raw); } catch { return null; }
   if (url.protocol !== 'rift:') return null;
   const host = url.hostname.toLowerCase();
   const segs = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+  const parse = hostParsers.get(host);
+  if (!parse) return null;
   const q = (k: string) => url.searchParams.get(k);
-  const id = (short: string, key: string) => (host === short ? segs[0] : segs[0] ?? q(key));
-
-  if (host === 'rift-window' || host === 'rift') { const riftId = id('rift', 'riftId'); return validId(riftId) ? { name: 'RiftWindow', params: { riftId } } : null; }
-  if (host === 'result' || host === 'proof') {
-    const proofId = id('proof', 'proofId'), appealId = q('appealId');
-    return validId(proofId) && (!appealId || validId(appealId)) ? { name: 'Result', params: appealId ? { proofId, appealId } : { proofId } } : null;
-  }
-  if (host === 'appeal') return validId(segs[0]) && validId(segs[1]) ? { name: 'Result', params: { proofId: segs[0], appealId: segs[1] } } : null;
-  if (host === 'ledger') { const ledgerId = segs[0] ?? q('ledgerId'); return validId(ledgerId) ? { name: 'Ledger', params: { ledgerId } } : null; }
-  if (host === 'rota-week' || host === 'rota') {
-    const householdId = id('rota', 'householdId'), dayRaw = q('day'), day = dayRaw === null ? undefined : Number(dayRaw);
-    if (!validId(householdId) || (day !== undefined && (!Number.isInteger(day) || day < 0 || day > 6))) return null;
-    return { name: 'RotaWeek', params: day === undefined ? { householdId } : { householdId, day } };
-  }
-  if (host === 'rank-up') { const rank = (segs[0] ?? q('rank') ?? '') as Rank; return ranks.has(rank) ? { name: 'RankUp', params: { rank } } : null; }
-  if (host === 'friends' || host === 'duel') { const duelId = id('duel', 'duelId'); return validId(duelId) ? { name: 'Friends', params: { duelId } } : null; }
-  if (host === 'spot-check' || host === 'spot') { const householdId = id('spot', 'householdId'); return validId(householdId) ? { name: 'SpotCheck', params: { householdId } } : null; }
-  return null;
+  return parse({ segs, q, id: (short, key) => (host === short ? segs[0] : segs[0] ?? q(key)) });
 }
 
 export function isQuietHour(hour: number, quiet: QuietHours): boolean {
