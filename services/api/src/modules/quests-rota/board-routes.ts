@@ -13,10 +13,11 @@ export type BoardRouteDeps = { catalogue: () => Promise<readonly Chore[]>; gate:
 
 const DAY_MS = 86_400_000;
 
-/** A stable per-player offset, so housemates see different Rifts but a player's board holds all day. */
+/** A stable per-player offset that spreads players across the catalogue; two players can still share a board. */
 const playerOffset = (playerId: string): number => createHash('sha256').update(playerId).digest().readUInt32BE(0);
 
-/** Today's daily chores for one player: a window into the catalogue that moves one step each UTC day. Pure. */
+/** Today's daily chores for one player: a window into the catalogue that moves one step each UTC day.
+ * Variety, not separation: household-distinct boards belong to the rota. Pure. */
 export function dailyBoard(catalogue: readonly Chore[], gate: VerificationGate, playerId: string, now: number, size = 5): BoardRift[] {
   const daily = catalogue.filter((c) => c.cadence === 'daily');
   if (daily.length === 0) return [];
