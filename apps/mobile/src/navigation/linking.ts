@@ -61,3 +61,8 @@ export function destination(name: RouteName, params: Params): { name: Exclude<Ro
   const next = route(name).primary?.next;
   return next ? { name: next, params: flowParams(params) } : undefined;
 }
+
+// Once a screen has loaded a Rift, its primary action carries that Rift forward.
+export function withRift<D extends { params: Params }>(next: D | undefined, riftId: string | undefined): D | undefined {
+  return next && riftId ? { ...next, params: { ...next.params, riftId } } : next;
+}

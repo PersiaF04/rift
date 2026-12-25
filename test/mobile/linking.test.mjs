@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { destination, linking, opener, parseScale, pathFor, resolveLinkPath } from "../../apps/mobile/src/navigation/linking.ts";
+import { destination, linking, opener, parseScale, pathFor, resolveLinkPath, withRift } from "../../apps/mobile/src/navigation/linking.ts";
 import { routes } from "../../apps/mobile/src/navigation/routes.ts";
 
 test("every screen has a unique kebab-case deep link", () => {
@@ -64,4 +64,13 @@ test("opener opens every route by name on the same navigation object", () => {
   assert.equal(opener(nav), nav);
   assert.deepEqual(opened.map(([n]) => n), [...routes.map((r) => r.name), "Home"]);
   assert.deepEqual(opened[0][1], { page: 1 });
+});
+
+test("withRift carries a loaded Rift into the primary action's params, and leaves the rest alone", () => {
+  const next = { name: "ProofCapture", params: { noCamera: true } };
+  assert.deepEqual(withRift(next, "rift-desk"), { name: "ProofCapture", params: { noCamera: true, riftId: "rift-desk" } });
+  assert.deepEqual(withRift({ name: "RiftWindow", params: undefined }, "rift-desk"), { name: "RiftWindow", params: { riftId: "rift-desk" } });
+  assert.equal(withRift(next, undefined), next);
+  assert.equal(withRift(undefined, "rift-desk"), undefined);
+  assert.deepEqual(next.params, { noCamera: true }, "the route table's params are not mutated");
 });
