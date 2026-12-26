@@ -45,7 +45,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...echoRoutes({ history: createPgPlayHistory(db), sessions, choreName: async (id) => (await riftNames()).get(id) }),
     ...boardRoutes({ catalogue, gate, sessions, now }),
     ...acceptRoutes({ onBoard, starts, sessions, now }),
-    ...questRoutes({ store: createPgCustomQuestStore(db), gate, sessions, now }),
+    ...questRoutes({ store: createPgCustomQuestStore(inIdempotentTx(db)), gate, sessions, now }),
     ...profileRoutes({ store: createPgProfileStore(db), progress, sessions, now }),
     ...keeperSettingsRoutes({ store: createPgKeeperSettings(db), sessions, now }),
     ...notificationSettingsRoutes({ store: createPgNotificationSettings(db), sessions, now }),
