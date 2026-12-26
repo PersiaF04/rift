@@ -11,6 +11,7 @@ import { createPgProgressReader, createPgTrialStore, statusRoutes, trialRoutes }
 import { appealListRoutes, createPgAppealStore, createPgProofIntake, createPgProofRifts, nonceRoutes, proofRiftTitles } from './modules/proof/index.ts';
 import { acceptRoutes, boardRoutes, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue } from './modules/quests-rota/index.ts';
 import type { Chore } from './modules/quests-rota/index.ts';
+import { createPgProfileStore, profileRoutes } from './profile/index.ts';
 
 /** The chore catalogue the image ships (`.dockerignore` keeps `fixtures/chores`); read once; a failed read is retried. */
 export const CATALOGUE_PATH = resolve(import.meta.dirname, '../../../fixtures/chores/catalogue.jsonl');
@@ -40,6 +41,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...trialRoutes({ trials, progress, sessions, now }),
     ...boardRoutes({ catalogue, gate, sessions, now }),
     ...acceptRoutes({ onBoard, starts, sessions, now }),
+    ...profileRoutes({ store: createPgProfileStore(db), progress, sessions, now }),
     ...keeperSettingsRoutes({ store: createPgKeeperSettings(db), sessions, now }),
     ...ledgerRoutes({ store: createPgLedgerStore(db), sessions }),
     ...appealListRoutes({ store: createPgAppealStore(db), titles: proofRiftTitles(createPgProofRifts(db), riftNames), sessions }),

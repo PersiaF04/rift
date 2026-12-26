@@ -15,6 +15,7 @@
   "keeper-settings.sql": "6d3baee249055598b1dd98845fe3d824ddab5acc2bd921d2b9dd42cdb66bb58c",
   "ledger.sql": "11d5df5f0fab1bb77ec6859255937d8081731e3fe299eefdfdc8dde9fab763fd",
   "limits.sql": "9591b137de626a7c665830775cb98ec71ef42e2fa5916435fb760145d6e76691",
+  "player-profiles.sql": "e26f0e2ec658a9a6035e133b2fd3cfe47a835be51d6a0734a7ca90b9f10c6a6b",
   "progression.sql": "5f78b961039be9f2b7c718ca1e9d24554999a8b5b7c15337ba4ce8b67e881bba",
   "proof.sql": "33830022aeb480191d8c4e4077bcbc3241bc1548f23ffd0a6d1378b62eec99cf",
   "proof_frames.sql": "950d51aad28b8f88d47b71947c9fcadf49e18f90a75866cd39f18703f080aff7",
