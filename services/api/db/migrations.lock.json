@@ -11,6 +11,7 @@
   "house-chat.sql": "4d7d9d02881e6c4b5e839114feb2059dc54c418af9c2634b857ce0d62e599c07",
   "households-rota.sql": "58c131029bdecfaf33c65b40b86e8dbac2010de600b51db6bf8f69ddfaea702f",
   "households.sql": "875429e028e460e484aef2497efc57e964c6dca6b0fded7afcba09a915b15a5a",
+  "keeper-settings.sql": "6d3baee249055598b1dd98845fe3d824ddab5acc2bd921d2b9dd42cdb66bb58c",
   "ledger.sql": "11d5df5f0fab1bb77ec6859255937d8081731e3fe299eefdfdc8dde9fab763fd",
   "limits.sql": "9591b137de626a7c665830775cb98ec71ef42e2fa5916435fb760145d6e76691",
   "progression.sql": "5f78b961039be9f2b7c718ca1e9d24554999a8b5b7c15337ba4ce8b67e881bba",
