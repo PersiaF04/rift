@@ -90,6 +90,13 @@ export function createPgAppealStore(db: Db): AppealStore {
       const { rows } = await db.query(`SELECT ${COLS} FROM appeals WHERE appeal_id = $1`, [appealId]);
       return rows[0] ? toRecord(rows[0]) : null;
     },
+    async listForPlayer(playerId) {
+      const { rows } = await db.query(
+        `SELECT ${COLS} FROM appeals WHERE player_id = $1 ORDER BY coalesce(decided_at, created_at) DESC, appeal_id`,
+        [playerId],
+      );
+      return rows.map(toRecord);
+    },
     async listAwards() {
       const { rows } = await db.query(`SELECT appeal_id, proof_id, player_id, xp, round(extract(epoch from awarded_at) * 1000)::float8 AS awarded_ms FROM appeal_xp_awards ORDER BY awarded_at, appeal_id`);
       return rows.map(toAward);
