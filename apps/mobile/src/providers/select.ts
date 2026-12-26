@@ -4,13 +4,13 @@ import { createReplayProvider, type ReplayScenario } from './replay/ReplayProvid
 
 const scenarios: readonly ReplayScenario[] = ['normal', 'empty', 'error', 'offline', 'slow', 'rejected', 'cancelled', 'account_exists'];
 
-export type ProviderOptions = { apiUrl?: string; fetch?: HttpProviderOptions['fetch'] };
+export type ProviderOptions = { apiUrl?: string; fetch?: HttpProviderOptions['fetch']; newKey?: HttpProviderOptions['newKey'] };
 
 // RIFT_PROVIDERS picks the backend: `http` is the default (reads EXPO_PUBLIC_API_URL);
 // `replay` stays behind RIFT_PROVIDERS=replay for tests and offline use only.
 export function selectProvider(name: string | undefined, scenario: string | undefined, options: ProviderOptions = {}): RiftProvider {
   const provider = name || 'http';
-  if (provider === 'http') return createHttpProvider({ baseUrl: options.apiUrl, fetch: options.fetch });
+  if (provider === 'http') return createHttpProvider({ baseUrl: options.apiUrl, fetch: options.fetch, newKey: options.newKey });
   if (provider !== 'replay') throw new Error(`Unknown RIFT_PROVIDERS "${provider}"; available: http, replay`);
   const chosen = scenario || 'normal';
   if (!scenarios.includes(chosen as ReplayScenario)) {
