@@ -2,7 +2,7 @@ import type { SessionSigner } from '../accounts/session.ts';
 import { bearerPlayer } from '../http/auth.ts';
 import { HttpError } from '../http/router.ts';
 import type { Route } from '../http/router.ts';
-import { requestAccountDeletion } from './deletion.ts';
+import { DELETION_CONFIRMATION, requestAccountDeletion } from './deletion.ts';
 import type { DeletionStore, ScheduleResult } from './deletion.ts';
 
 /** The app's `DeleteReceipt` (`apps/mobile/src/privacy/data.ts`): what `deleteAccount` reads. */
@@ -17,23 +17,32 @@ const REFUSED: Record<Exclude<ScheduleResult, { ok: true }>['error'], [number, s
   already_scheduled: [409, 'already_scheduled', 'deletion is already scheduled for this account'],
 };
 
+const phrase = (body: unknown): string => {
+  const { confirmation } = (body ?? {}) as { confirmation?: unknown };
+  return typeof confirmation === 'string' ? confirmation : '';
+};
+
 /**
  * `POST /v1/privacy/delete` (Idempotency-Key required, body `{ confirmation }`): schedules the caller's hard delete
  * within 30 days through `requestAccountDeletion`, whose store writes the request and its outbox event in one
- * SERIALIZABLE transaction. A retry with the same key replays the first receipt.
+ * transaction. A retry with the same key replays the first receipt, but only with the phrase: `principal` runs before
+ * the router's replay, so it checks the phrase there too (Devin on #758).
  */
 export function deletionRoutes(deps: DeletionRouteDeps): Route[] {
   return [{
     method: 'POST',
     path: '/v1/privacy/delete',
     idempotent: true,
-    principal: (ctx) => bearerPlayer(deps.sessions, ctx.headers),
+    principal(ctx) {
+      const playerId = bearerPlayer(deps.sessions, ctx.headers);
+      if (phrase(ctx.body) !== DELETION_CONFIRMATION) throw new HttpError(...REFUSED.confirmation_mismatch);
+      return playerId;
+    },
     async handle(ctx) {
       const playerId = bearerPlayer(deps.sessions, ctx.headers);
-      const { confirmation } = (ctx.body ?? {}) as { confirmation?: unknown };
       const key = ctx.headers['idempotency-key'];
       const result = await requestAccountDeletion(deps, {
-        playerId, confirmation: typeof confirmation === 'string' ? confirmation : '', idempotencyKey: typeof key === 'string' ? key : '',
+        playerId, confirmation: phrase(ctx.body), idempotencyKey: typeof key === 'string' ? key : '',
       });
       if (!result.ok) throw new HttpError(...REFUSED[result.error]);
       const body: AppDeleteReceipt = { scheduledAt: result.request.requestedAt, hardDeleteBy: result.request.hardDeleteAt };

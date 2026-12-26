@@ -28,6 +28,10 @@ test('a retry with the same key replays the receipt; a second request with a new
   await withV1(deletionRoutes({ store: mem.store, sessions, now: () => AT }), async (call) => {
     const first = await call('/v1/privacy/delete', { body: confirmed, headers: auth('p1', 'delete-key-1') });
     assert.deepEqual(await call('/v1/privacy/delete', { body: confirmed, headers: auth('p1', 'delete-key-1') }), first);
+    for (const body of ['{}', JSON.stringify({ confirmation: 'DELETE' })]) {
+      const replay = await call('/v1/privacy/delete', { body, headers: auth('p1', 'delete-key-1') });
+      assert.deepEqual([replay.status, replay.body.error.code], [400, 'confirmation_mismatch'], `no replay without the phrase: ${body}`);
+    }
     const again = await call('/v1/privacy/delete', { body: confirmed, headers: auth('p1', 'delete-key-2') });
     assert.deepEqual([again.status, again.body.error.code], [409, 'already_scheduled']);
     assert.equal(mem.outbox.length, 1, 'one request, one event');
