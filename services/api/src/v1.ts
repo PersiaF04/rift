@@ -39,7 +39,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
   const trials = { store: createPgTrialStore(inIdempotentTx(db)), now };
   const riftNames = async () => new Map((await catalogue()).map((c) => [c.id, c.name]));
   return createRouter([
-    ...accountRoutes({ accounts: { store: createPgAccountStore(db), now }, sessions }),
+    ...accountRoutes({ accounts: { store: createPgAccountStore(inIdempotentTx(db)), now }, sessions }),
     ...statusRoutes({ progress, sessions, now }),
     ...trialRoutes({ trials, progress, sessions, now }),
     ...echoRoutes({ history: createPgPlayHistory(db), sessions, choreName: async (id) => (await riftNames()).get(id) }),

@@ -4,11 +4,13 @@ import {
   CLAIM_ISOLATION, createAnonymousPlayer, createMemoryAccountStore,
 } from '../../services/api/src/accounts/index.ts';
 
-test('createAnonymousPlayer starts anonymous with zero progress under SERIALIZABLE', async () => {
+// READ COMMITTED: one INSERT of a fresh id reads nothing first, and it must join POST /v1/auth/anonymous's keyed
+// transaction (inIdempotentTx refuses a stricter level there). Claims, which read then write, stay SERIALIZABLE.
+test('createAnonymousPlayer starts anonymous with zero progress under READ COMMITTED', async () => {
   const store = createMemoryAccountStore();
   let t = 1000;
   const p = await createAnonymousPlayer({ store, now: () => ++t, newId: () => 'anon-1' });
-  assert.equal(store.lastIsolation, 'SERIALIZABLE');
+  assert.equal(store.lastIsolation, 'READ COMMITTED');
   assert.deepEqual(p, {
     id: 'anon-1', status: 'anonymous', accountKey: null, mergedInto: null,
     xp: 0, proofIds: [], householdId: null, createdAt: 1001, claimedAt: null,
