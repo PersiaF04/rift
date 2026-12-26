@@ -7,6 +7,7 @@ import { createPgDb } from '../../services/api/src/db/pg.ts';
 import { APPEAL_DECIDE_ISOLATION, createPgAppealStore } from '../../services/api/src/modules/proof/appeal-store-pg.ts';
 import { raiseAppeal, queueAppeals, decideAppeal, explainAppeal } from '../../services/api/src/modules/proof/index.ts';
 import { DB_URL, skip } from './helper.mjs';
+import { assertListForPlayer } from './appeal-list-scenario.mjs';
 
 const SQL = ['appeals.sql', 'xp.sql'].map((f) => readFileSync(new URL(`../../services/api/db/${f}`, import.meta.url), 'utf8')).join('\n');
 const proof = (over = {}) => ({ proofId: 'pf-1', playerId: 'p1', status: 'rejected', taskType: 'chore', effort: 2, householdId: 'h1', ...over });
@@ -79,3 +80,5 @@ test('pg council uphold awards zero XP; unknown appeal is not_found', { skip }, 
   assert.match((await explainAppeal(deps, id)).summary, /upheld by the model council: After photo is blurry\./);
   assert.deepEqual(await decideAppeal(deps, { appealId: 'missing', outcome: 'upheld', deciderId: 'c1', deciderKind: 'council', reason: 'x' }), { ok: false, error: 'not_found' });
 }));
+
+test('pg listForPlayer returns only the caller\'s appeals, newest change first', { skip }, () => withStore(assertListForPlayer));

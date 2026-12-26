@@ -34,8 +34,13 @@ export interface AppealStore {
   listOpen(filter: QueueFilter): Promise<AppealRecord[]>;
   decide(input: { appealId: string; outcome: AppealOutcome; deciderId: string; deciderKind: AppealRoute; reason: string; now: number }): Promise<DecideResult>;
   get(appealId: string): Promise<AppealRecord | null>;
+  /** The player's own appeals, newest change first (decided, else raised), for the app's appeals list. */
+  listForPlayer(playerId: string): Promise<AppealRecord[]>;
   listAwards(): Promise<XpAward[]>;
 }
+
+/** When an appeal last changed: its decision, else when it was raised. */
+export const appealUpdatedAt = (a: AppealRecord): number => a.decidedAt ?? a.createdAt;
 
 export function createMemoryAppealStore(): AppealStore {
   const byId = new Map<string, AppealRecord>(), byProof = new Map<string, string>(), byKey = new Map<string, string>();
@@ -73,6 +78,11 @@ export function createMemoryAppealStore(): AppealStore {
       return { ok: true, appeal: { ...a }, xpAward: xpAward ? { ...xpAward } : null };
     },
     async get(appealId) { const a = byId.get(appealId); return a ? { ...a } : null; },
+    async listForPlayer(playerId) {
+      return [...byId.values()].filter((a) => a.playerId === playerId)
+        .sort((a, b) => appealUpdatedAt(b) - appealUpdatedAt(a) || a.appealId.localeCompare(b.appealId))
+        .map((a) => ({ ...a }));
+    },
     async listAwards() { return [...awardsByAppeal.values()].map((w) => ({ ...w })); },
   };
 }
