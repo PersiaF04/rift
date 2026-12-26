@@ -9,7 +9,7 @@ import type { Router } from './http/router.ts';
 import { dbIdempotency, inIdempotentTx } from './idempotency.ts';
 import { createPgKeeperSettings, keeperSettingsRoutes } from './keeper/index.ts';
 import { createPgLedgerStore, ledgerRoutes } from './ledger/index.ts';
-import { createPgNotificationSettings, notificationSettingsRoutes } from './notifications/index.ts';
+import { createPgInbox, createPgNotificationSettings, inboxRoutes, notificationSettingsRoutes } from './notifications/index.ts';
 import { createPgPlayHistory, createPgProgressReader, createPgTrialStore, echoRoutes, statusRoutes, trialRoutes } from './modules/progression/index.ts';
 import { appealListRoutes, createPgAppealStore, createPgProofIntake, createPgProofRifts, nonceRoutes, proofRiftTitles } from './modules/proof/index.ts';
 import { acceptRoutes, boardRoutes, createPgCustomQuestStore, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue, questRoutes } from './modules/quests-rota/index.ts';
@@ -52,6 +52,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...profileRoutes({ store: createPgProfileStore(keyed), progress, sessions, now }),
     ...keeperSettingsRoutes({ store: createPgKeeperSettings(keyed), sessions, now }),
     ...notificationSettingsRoutes({ store: createPgNotificationSettings(keyed), sessions, now }),
+    ...inboxRoutes({ store: createPgInbox(keyed), sessions }),
     ...ledgerRoutes({ store: createPgLedgerStore(keyed), sessions }),
     ...feedbackRoutes({ reports: createPgProblemReports(keyed, randomUUID), sessions, now }),
     ...appealListRoutes({ store: createPgAppealStore(keyed), titles: proofRiftTitles(createPgProofRifts(keyed), riftNames), sessions }),
