@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { SessionSigner } from '../../accounts/session.ts';
 import { bearerPlayer } from '../../http/auth.ts';
+import { HttpError } from '../../http/router.ts';
 import type { Route } from '../../http/router.ts';
 import { choreXp } from './catalogue.ts';
 import type { Chore } from './catalogue.ts';
@@ -29,7 +30,8 @@ export function dailyBoard(catalogue: readonly Chore[], gate: VerificationGate, 
   });
 }
 
-/** `GET /v1/quests/board`: the caller's board of Rifts for today, behind a bearer session. */
+/** `GET /v1/quests/board`: the caller's board of Rifts for today, behind a bearer session.
+ * `GET /v1/rifts/:riftId`: one Rift from that board; any other id is a 404 `rift_not_on_board`, as accept answers. */
 export function boardRoutes(deps: BoardRouteDeps): Route[] {
   return [{
     method: 'GET',
@@ -39,6 +41,15 @@ export function boardRoutes(deps: BoardRouteDeps): Route[] {
       const now = deps.now();
       const rifts = dailyBoard(await deps.catalogue(), deps.gate, playerId, now, deps.size);
       return { status: 200, body: { rifts, asOf: new Date(now).toISOString() } };
+    },
+  }, {
+    method: 'GET',
+    path: '/v1/rifts/:riftId',
+    async handle(ctx) {
+      const playerId = bearerPlayer(deps.sessions, ctx.headers);
+      const rift = dailyBoard(await deps.catalogue(), deps.gate, playerId, deps.now(), deps.size).find((r) => r.id === ctx.params.riftId);
+      if (!rift) throw new HttpError(404, 'rift_not_on_board');
+      return { status: 200, body: rift };
     },
   }];
 }
