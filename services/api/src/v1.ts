@@ -34,24 +34,27 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
   // Fail-closed gate: no task type has passed camera verification yet, so the board offers housemate proof.
   const gate = createVerificationGate();
   const onBoard = async (playerId: string, riftId: string, at: number) => dailyBoard(await catalogue(), gate, playerId, at).some((r) => r.id === riftId);
-  const starts = createPgRiftStarts(inIdempotentTx(db));
-  const progress = createPgProgressReader(db, now);
-  const trials = { store: createPgTrialStore(inIdempotentTx(db)), now };
+  // Every store runs on `keyed`: inside a keyed route it joins the key's transaction and connection, so a route never
+  // checks out a second connection while holding one (a full pool would deadlock); elsewhere it is `db` itself.
+  const keyed = inIdempotentTx(db);
+  const starts = createPgRiftStarts(keyed);
+  const progress = createPgProgressReader(keyed, now);
+  const trials = { store: createPgTrialStore(keyed), now };
   const riftNames = async () => new Map((await catalogue()).map((c) => [c.id, c.name]));
   return createRouter([
-    ...accountRoutes({ accounts: { store: createPgAccountStore(inIdempotentTx(db)), now }, sessions }),
+    ...accountRoutes({ accounts: { store: createPgAccountStore(keyed), now }, sessions }),
     ...statusRoutes({ progress, sessions, now }),
     ...trialRoutes({ trials, progress, sessions, now }),
-    ...echoRoutes({ history: createPgPlayHistory(db), sessions, choreName: async (id) => (await riftNames()).get(id) }),
+    ...echoRoutes({ history: createPgPlayHistory(keyed), sessions, choreName: async (id) => (await riftNames()).get(id) }),
     ...boardRoutes({ catalogue, gate, sessions, now }),
     ...acceptRoutes({ onBoard, starts, sessions, now }),
-    ...questRoutes({ store: createPgCustomQuestStore(inIdempotentTx(db)), gate, sessions, now }),
-    ...profileRoutes({ store: createPgProfileStore(db), progress, sessions, now }),
-    ...keeperSettingsRoutes({ store: createPgKeeperSettings(db), sessions, now }),
-    ...notificationSettingsRoutes({ store: createPgNotificationSettings(inIdempotentTx(db)), sessions, now }),
-    ...ledgerRoutes({ store: createPgLedgerStore(db), sessions }),
-    ...feedbackRoutes({ reports: createPgProblemReports(inIdempotentTx(db), randomUUID), sessions, now }),
-    ...appealListRoutes({ store: createPgAppealStore(db), titles: proofRiftTitles(createPgProofRifts(db), riftNames), sessions }),
-    ...nonceRoutes({ opened: (p, r, at) => starts.opened(p, r, at), nonces: { store: createPgProofIntake(db).nonces, now }, sessions }),
+    ...questRoutes({ store: createPgCustomQuestStore(keyed), gate, sessions, now }),
+    ...profileRoutes({ store: createPgProfileStore(keyed), progress, sessions, now }),
+    ...keeperSettingsRoutes({ store: createPgKeeperSettings(keyed), sessions, now }),
+    ...notificationSettingsRoutes({ store: createPgNotificationSettings(keyed), sessions, now }),
+    ...ledgerRoutes({ store: createPgLedgerStore(keyed), sessions }),
+    ...feedbackRoutes({ reports: createPgProblemReports(keyed, randomUUID), sessions, now }),
+    ...appealListRoutes({ store: createPgAppealStore(keyed), titles: proofRiftTitles(createPgProofRifts(keyed), riftNames), sessions }),
+    ...nonceRoutes({ opened: (p, r, at) => starts.opened(p, r, at), nonces: { store: createPgProofIntake(keyed).nonces, now }, sessions }),
   ], { idempotency: dbIdempotency(db) });
 }

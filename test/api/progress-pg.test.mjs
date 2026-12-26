@@ -66,8 +66,15 @@ test('a lapsed open trial nothing has swept yet still starts the cooldown', { sk
   assert.deepEqual([p.openTrial, p.cooldownUntil], [false, retryAllowedAt(NOW - 1000)]);
 }));
 
-test('an aggregate query that returns no row fails loudly instead of reading undefined', async () => {
-  const tx = { query: async (sql) => ({ rows: sql.startsWith('SELECT 1 FROM players') ? [{ '?column?': 1 }] : [] }) };
-  const reader = createPgProgressReader({ tx: (fn) => fn(tx) }, () => NOW);
-  await assert.rejects(reader.read('p1'), /progress aggregate returned no row/);
+// Was: "an aggregate query that returns no row fails loudly". The reader was a player lookup plus separate aggregate
+// queries in a REPEATABLE READ transaction; it is now one statement over `players` (#517), so a player with no
+// aggregate row can't happen, and the property that matters is that it reads once and opens no transaction of its own.
+test('the reader is one statement and opens no transaction, so it can join a keyed route\'s transaction', async () => {
+  const sql = [];
+  const row = { total: 30, paid: [{ task_type: 'chore', effort: 2 }], rank: 'D', open: false, expired_ms: null };
+  const db = { query: async (q) => (sql.push(q), { rows: sql.length === 1 ? [row] : [] }), tx: () => { throw new Error('no transaction expected'); } };
+  const reader = createPgProgressReader(db, () => NOW);
+  assert.deepEqual(await reader.read('p1'), { rank: 'D', totalXp: 30, openTrial: false, stats: { discipline: 1, focus: 0, order: 2, knowledge: 0, vitality: 0 } });
+  assert.equal(sql.length, 1);
+  assert.equal(await reader.read('ghost'), null, 'no players row: null');
 });

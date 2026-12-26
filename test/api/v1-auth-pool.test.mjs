@@ -36,3 +36,22 @@ test('postgres: on a one-connection pool, anonymous sign-in and a bearer call st
   assert.deepEqual(account, { playerId: a.playerId, anonymous: true });
   assert.equal((await db.query('SELECT count(*)::int AS n FROM players')).rows[0].n, 1);
 });
+
+test('postgres: on a one-connection pool, every keyed route that reads or writes the database still answers', { skip, timeout: 30_000 }, async (t) => {
+  const { schema, done } = await freshDb();
+  const db = createPgDb(DB_URL, { schema, max: 1 });
+  const server = createServer({ db, clock: () => new Date(0), v1: createV1(db, { SESSION_SECRET: 'keyed-pool-secret-keyed-pool-secret-0' }) });
+  await new Promise((r) => server.listen(0, r));
+  t.after(async () => { await new Promise((r) => server.close(r)); await db.close(); await done(); });
+  const url = (p) => `http://127.0.0.1:${server.address().port}${p}`;
+  const { token } = await fetch(url('/v1/auth/anonymous'), { method: 'POST', headers: { 'idempotency-key': 'keyed-anon-1' } }).then((r) => r.json());
+  const send = (method, path, body, key) => fetch(url(path), {
+    method, body: body && JSON.stringify(body), headers: { authorization: `Bearer ${token}`, 'idempotency-key': key, 'content-type': 'application/json' },
+  }).then(async (r) => [r.status, await r.json()]);
+  const keeper = { tone: 'encouraging', quietHours: { enabled: false, startHour: 21, endHour: 6 } };
+  assert.equal((await send('PUT', '/v1/keeper/settings', keeper, 'keyed-keeper-1'))[1].tone, 'encouraging');
+  const [profileStatus, profile] = await send('PUT', '/v1/player/profile', { handle: 'rook_7', timezone: 'Europe/London', energyPattern: 'evening' }, 'keyed-profile-1');
+  assert.deepEqual([profileStatus, profile.handle, profile.rank], [200, 'rook_7', 'E'], 'the profile reads its rank from the progress reader');
+  const [trialStatus, trial] = await send('POST', '/v1/player/rank-trial', undefined, 'keyed-trial-1');
+  assert.deepEqual([trialStatus, trial.error?.code], [409, 'below_threshold'], 'a new player is refused after the progress read, not left hanging');
+});
