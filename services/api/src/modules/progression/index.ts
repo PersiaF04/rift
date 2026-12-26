@@ -18,3 +18,5 @@ export { trialRoutes } from './trial-routes.ts';
 export type { TrialRouteDeps } from './trial-routes.ts';
 export { createPgPlayHistory } from './play-history-pg.ts';
 export type { HistoryEvent, PlayHistory } from './play-history-pg.ts';
+export { echoRoutes } from './echo-routes.ts';
+export type { AppEcho, EchoRouteDeps } from './echo-routes.ts';
