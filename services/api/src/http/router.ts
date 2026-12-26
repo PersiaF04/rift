@@ -18,8 +18,12 @@ export class HttpError extends Error {
 
 export type Reply = { status: number; body: unknown };
 export interface RouteCtx { params: Record<string, string>; body: unknown; headers: IncomingHttpHeaders }
+/** The methods the apps send (`HttpProvider`): PUT replaces a resource, DELETE removes one; both take keys like POST. */
+export type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+/** Methods whose JSON body the router parses; a GET or DELETE body is never read. */
+const BODY_METHODS: ReadonlySet<Method> = new Set(['POST', 'PUT']);
 export interface Route {
-  method: 'GET' | 'POST';
+  method: Method;
   path: string;
   /** Requires an Idempotency-Key header; the reply is stored with the key and replayed on retries. */
   idempotent?: boolean;
@@ -69,7 +73,7 @@ function compile(route: Route) {
 }
 
 async function dispatch(route: Route, params: Record<string, string>, req: IncomingMessage, idempotency: Idempotency, path: string): Promise<Reply> {
-  const ctx = { params, body: route.method === 'POST' ? await readJson(req) : {}, headers: req.headers };
+  const ctx = { params, body: BODY_METHODS.has(route.method) ? await readJson(req) : {}, headers: req.headers };
   if (!route.idempotent) return route.handle(ctx);
   const who = route.principal?.(ctx);
   const key = req.headers['idempotency-key'];

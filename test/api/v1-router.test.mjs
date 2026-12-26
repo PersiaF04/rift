@@ -13,6 +13,8 @@ function routes() {
     { method: 'GET', path: '/v1/echo/:id', handle: async ({ params }) => ({ status: 200, body: params }) },
     { method: 'POST', path: '/v1/teapot', handle: async () => { throw new HttpError(418, 'teapot', 'short and stout'); } },
     { method: 'POST', path: '/v1/boom', handle: async () => { throw new Error('secret detail'); } },
+    { method: 'PUT', path: '/v1/thing', idempotent: true, handle: async ({ body }) => ({ status: 200, body: { n: ++n, put: body } }) },
+    { method: 'DELETE', path: '/v1/thing', idempotent: true, handle: async ({ body }) => ({ status: 200, body: { n: ++n, deleted: true, body } }) },
   ];
 }
 
@@ -39,4 +41,17 @@ test('path params decode; handler errors map to the envelope; unexpected errors 
   assert.deepEqual(r, { status: 500, body: env('internal', 'internal error') });
   assert.equal((await call('/healthz', { method: 'GET' })).status, 200);
   assert.deepEqual((await call('/quests', { method: 'GET' })).body, { error: 'not found' });
+}));
+
+test('PUT parses its JSON body and DELETE never reads one; both are keyed and replay like POST', () => withV1(routes(), async (call) => {
+  const put = await call('/v1/thing', { method: 'PUT', body: '{"tone":"dry"}', headers: { 'idempotency-key': KEY } });
+  assert.deepEqual(put, { status: 200, body: { n: 1, put: { tone: 'dry' } } });
+  assert.deepEqual(await call('/v1/thing', { method: 'PUT', body: '{"tone":"warm"}', headers: { 'idempotency-key': KEY } }), put);
+  assert.deepEqual(await call('/v1/thing', { method: 'PUT', body: '{', headers: { 'idempotency-key': 'key-00000002' } }), { status: 400, body: env('invalid_json') });
+  assert.deepEqual(await call('/v1/thing', { method: 'PUT', headers: {} }), { status: 400, body: env('idempotency_key_required') });
+  const del = await call('/v1/thing', { method: 'DELETE', body: '{', headers: { 'idempotency-key': 'key-00000003' } });
+  assert.deepEqual(del, { status: 200, body: { n: 2, deleted: true, body: {} } });
+  assert.deepEqual(await call('/v1/thing', { method: 'DELETE', headers: { 'idempotency-key': 'key-00000003' } }), del);
+  assert.deepEqual(await call('/v1/thing', { method: 'DELETE' }), { status: 400, body: env('idempotency_key_required') });
+  assert.deepEqual(await call('/v1/thing'), { status: 404, body: env('not_found') });
 }));
