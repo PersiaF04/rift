@@ -28,6 +28,10 @@ test("createHttpProvider maps HTTP errors, bad JSON and network failures to ApiE
   assert.deepEqual(await respond(404).getRift("missing"), { ok: false, error: { kind: "not_found" } });
   assert.deepEqual(await respond(429, {}, { "retry-after": "15" }).getQuestBoard(), { ok: false, error: { kind: "rate_limited", retryAfterSeconds: 15 } });
   assert.deepEqual(await respond(400, { message: "bad nonce" }).getStatus(), { ok: false, error: { kind: "invalid", message: "bad nonce" } });
+  const taken = { error: { code: "handle_taken", message: "another player has that handle" } };
+  assert.deepEqual(await respond(409, taken).getStatus(), { ok: false, error: { kind: "invalid", message: "another player has that handle", code: "handle_taken" } }, "the API's error envelope");
+  assert.deepEqual(await respond(422, { error: { code: "invalid_profile" } }, {}).getStatus(), { ok: false, error: { kind: "invalid", message: "", code: "invalid_profile" } });
+  assert.deepEqual(await respond(400, { error: "bad" }).getStatus(), { ok: false, error: { kind: "invalid", message: "bad" } });
   assert.deepEqual(await respond(503).getStatus(), { ok: false, error: { kind: "unavailable" } });
   assert.deepEqual(await respond(200, "<html>proxy</html>").getStatus(), { ok: false, error: { kind: "unavailable" } });
   const offline = createHttpProvider({ baseUrl: "https://api.staging.rift.example", fetch: async () => { throw new TypeError("down"); } });
