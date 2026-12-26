@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSessionSigner } from '../../services/api/src/accounts/session.ts';
-import { DEFAULT_NOTIFICATION_SETTINGS, NOTIFICATION_KINDS, notificationSettingsRoutes } from '../../services/api/src/notifications/index.ts';
+import { createPgDb } from '../../services/api/src/db/pg.ts';
+import { createRouter } from '../../services/api/src/http/router.ts';
+import { dbIdempotency, inIdempotentTx } from '../../services/api/src/idempotency.ts';
+import { createPgNotificationSettings, DEFAULT_NOTIFICATION_SETTINGS, NOTIFICATION_KINDS, notificationSettingsRoutes } from '../../services/api/src/notifications/index.ts';
 import { createServer } from '../../services/api/src/server.ts';
 import { createV1 } from '../../services/api/src/v1.ts';
 import { withV1 } from './support/v1.mjs';
-import { freshDb, skip } from './helper.mjs';
+import { DB_URL, freshDb, skip } from './helper.mjs';
 
 const sessions = createSessionSigner('notify-secret-notify-secret-notify-00', () => 0);
 const AT = Date.UTC(2026, 11, 26, 9);
@@ -59,4 +62,24 @@ test('postgres: createV1 mounts notification settings for a signed-in player', {
   const put = await fetch(url(PATH), { method: 'PUT', headers, body: JSON.stringify(QUIET) }).then((r) => r.json());
   assert.deepEqual(put, QUIET);
   assert.deepEqual(await fetch(url(PATH), { headers: { authorization: headers.authorization } }).then((r) => r.json()), QUIET);
+});
+
+test('postgres: on a one-connection pool a save commits with its key on the same connection', { skip, timeout: 15_000 }, async () => {
+  const { schema, done } = await freshDb();
+  const db = createPgDb(DB_URL, { schema, max: 1 });
+  try {
+    await db.query("INSERT INTO players (id, status, created_at) VALUES ('p1', 'anonymous', now())");
+    const routes = notificationSettingsRoutes({ store: createPgNotificationSettings(inIdempotentTx(db)), sessions, now: () => AT });
+    const server = createServer({ db, clock: () => new Date(0), v1: createRouter(routes, { idempotency: dbIdempotency(db) }) });
+    await new Promise((r) => server.listen(0, r));
+    const headers = { ...auth('p1'), 'idempotency-key': 'notify-pg-1', 'content-type': 'application/json' };
+    const save = () => fetch(`http://127.0.0.1:${server.address().port}${PATH}`, { method: 'PUT', headers, body: JSON.stringify(QUIET), signal: AbortSignal.timeout(5_000) }).then((r) => r.json());
+    try {
+      const [a, b] = await Promise.all([save(), save()]);
+      assert.deepEqual([a, b], [QUIET, QUIET]);
+    } finally { await new Promise((r) => server.close(r)); }
+  } finally {
+    await db.close();
+    await done();
+  }
 });

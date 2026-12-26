@@ -48,7 +48,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...questRoutes({ store: createPgCustomQuestStore(inIdempotentTx(db)), gate, sessions, now }),
     ...profileRoutes({ store: createPgProfileStore(db), progress, sessions, now }),
     ...keeperSettingsRoutes({ store: createPgKeeperSettings(db), sessions, now }),
-    ...notificationSettingsRoutes({ store: createPgNotificationSettings(db), sessions, now }),
+    ...notificationSettingsRoutes({ store: createPgNotificationSettings(inIdempotentTx(db)), sessions, now }),
     ...ledgerRoutes({ store: createPgLedgerStore(db), sessions }),
     ...feedbackRoutes({ reports: createPgProblemReports(inIdempotentTx(db), randomUUID), sessions, now }),
     ...appealListRoutes({ store: createPgAppealStore(db), titles: proofRiftTitles(createPgProofRifts(db), riftNames), sessions }),
