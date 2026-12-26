@@ -16,3 +16,4 @@ export type {
   ReportReason, ReportTargetKind, ModerationReport, ReportInput,
   MessageGate, SafetyStore, RelationshipPort, SafetyDeps,
 } from './safety.ts';
+export { createPgFriendStore } from './friends-pg.ts';
