@@ -55,32 +55,47 @@ const own = (o: Record<string, unknown>, k: string): unknown => (Object.hasOwn(o
 
 const enumValues = (k: string): ReadonlySet<string> | undefined => (Object.hasOwn(ENUM_PROPS, k) ? ENUM_PROPS[k] : undefined);
 
+const isId = (v: unknown): v is string => typeof v === 'string' && ID_RE.test(v);
+const isTime = (v: unknown): boolean => typeof v === 'string' && ISO_RE.test(v) && !Number.isNaN(Date.parse(v));
+
+/** The envelope's first problem, checked in this order; undefined when the envelope is valid. */
+function envelopeError(input: Record<string, unknown>): string | undefined {
+  const extra = Object.keys(input).find((k) => !TOP_KEYS.has(k));
+  if (extra !== undefined) return `disallowed field: ${extra}`;
+  const eventName = own(input, 'eventName');
+  const checks: readonly [boolean, string][] = [
+    [isId(own(input, 'eventId')), 'invalid eventId'],
+    [typeof eventName === 'string' && EVENT_SET.has(eventName), 'unknown eventName'],
+    [isId(own(input, 'subjectId')), 'invalid subjectId'],
+    [isTime(own(input, 'occurredAt')), 'invalid occurredAt'],
+    [own(input, 'schemaVersion') === EVENT_SCHEMA_VERSION, 'unsupported schemaVersion'],
+  ];
+  return checks.find(([ok]) => !ok)?.[1];
+}
+
+/** Why one prop is refused; undefined when it is allowed. */
+function propError(k: string, v: unknown): string | undefined {
+  const allowed = enumValues(k);
+  if (allowed) return typeof v === 'string' && allowed.has(v) ? undefined : `invalid enum prop: ${k}`;
+  if (NUM_PROPS.has(k)) return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? undefined : `invalid numeric prop: ${k}`;
+  if (BOOL_PROPS.has(k)) return typeof v === 'boolean' ? undefined : `invalid boolean prop: ${k}`;
+  return `disallowed prop: ${k}`;
+}
+
 export function parseAnalyticsEvent(input: unknown): ParseResult<AnalyticsEvent> {
   if (!isRecord(input)) return { ok: false, error: 'event must be an object' };
-  for (const k of Object.keys(input)) if (!TOP_KEYS.has(k)) return { ok: false, error: `disallowed field: ${k}` };
-  const eventId = own(input, 'eventId');
-  const eventName = own(input, 'eventName');
-  const subjectId = own(input, 'subjectId');
-  const occurredAt = own(input, 'occurredAt');
-  const schemaVersion = own(input, 'schemaVersion');
+  const bad = envelopeError(input);
+  if (bad !== undefined) return { ok: false, error: bad };
   const rawProps = Object.hasOwn(input, 'props') ? input.props : {};
-  if (typeof eventId !== 'string' || !ID_RE.test(eventId)) return { ok: false, error: 'invalid eventId' };
-  if (typeof eventName !== 'string' || !EVENT_SET.has(eventName)) return { ok: false, error: 'unknown eventName' };
-  if (typeof subjectId !== 'string' || !ID_RE.test(subjectId)) return { ok: false, error: 'invalid subjectId' };
-  if (typeof occurredAt !== 'string' || !ISO_RE.test(occurredAt) || Number.isNaN(Date.parse(occurredAt))) return { ok: false, error: 'invalid occurredAt' };
-  if (schemaVersion !== EVENT_SCHEMA_VERSION) return { ok: false, error: 'unsupported schemaVersion' };
   if (!isRecord(rawProps)) return { ok: false, error: 'props must be an object' };
-  const props: Record<string, string | number | boolean> = {};
-  for (const [k, v] of Object.entries(rawProps)) {
-    const allowed = enumValues(k);
-    if (allowed) {
-      if (typeof v !== 'string' || !allowed.has(v)) return { ok: false, error: `invalid enum prop: ${k}` };
-    } else if (NUM_PROPS.has(k)) {
-      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) return { ok: false, error: `invalid numeric prop: ${k}` };
-    } else if (BOOL_PROPS.has(k)) {
-      if (typeof v !== 'boolean') return { ok: false, error: `invalid boolean prop: ${k}` };
-    } else return { ok: false, error: `disallowed prop: ${k}` };
-    props[k] = v;
+  const entries = Object.entries(rawProps);
+  for (const [k, v] of entries) {
+    const why = propError(k, v);
+    if (why !== undefined) return { ok: false, error: why };
   }
-  return { ok: true, value: { eventId, eventName: eventName as EventName, subjectId, occurredAt, schemaVersion, props: props as EventProps } };
+  const text = (k: string) => own(input, k) as string;
+  return { ok: true, value: {
+    eventId: text('eventId'), eventName: text('eventName') as EventName, subjectId: text('subjectId'), occurredAt: text('occurredAt'),
+    schemaVersion: EVENT_SCHEMA_VERSION, props: Object.fromEntries(entries) as EventProps,
+  } };
 }
