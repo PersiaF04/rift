@@ -55,3 +55,15 @@ test('PUT parses its JSON body and DELETE never reads one; both are keyed and re
   assert.deepEqual(await call('/v1/thing', { method: 'DELETE' }), { status: 400, body: env('idempotency_key_required') });
   assert.deepEqual(await call('/v1/thing'), { status: 404, body: env('not_found') });
 }));
+
+test('a JSON body holding U+0000 in any string or key is a 400 invalid_text and runs nothing', () => withV1(routes(), async (call) => {
+  const nul = env('invalid_text', 'text cannot contain U+0000');
+  const post = (body, key) => call('/v1/count', { body, headers: { 'idempotency-key': key } });
+  assert.deepEqual(await post('{"title":"a\\u0000b"}', 'key-nul-0001'), { status: 400, body: nul });
+  assert.deepEqual(await post('{"deep":[{"x":["ok","\\u0000"]}]}', 'key-nul-0002'), { status: 400, body: nul });
+  assert.deepEqual(await post('{"k\\u0000":1}', 'key-nul-0003'), { status: 400, body: nul });
+  assert.deepEqual(await call('/v1/thing', { method: 'PUT', body: '"\\u0000"', headers: { 'idempotency-key': 'key-nul-0004' } }), { status: 400, body: nul });
+  const fine = await post('{"title":"a\\\\u0000b","n":0,"none":null}', 'key-nul-0005');
+  assert.deepEqual(fine, { status: 201, body: { n: 1, got: { title: 'a\\u0000b', n: 0, none: null }, fresh: true } }, 'an escaped backslash is plain text; nothing ran before');
+  assert.equal((await post('{"title":"ok"}', 'key-nul-0001')).body.n, 2, 'a refused body stored nothing under its key');
+}));
