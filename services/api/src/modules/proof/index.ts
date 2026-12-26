@@ -22,8 +22,11 @@ export { LINKED_SERVICE_PROVIDERS, MIN_RECALL_PROMPTS, PROOF_STRENGTH_FACTOR, st
 export type { NonCameraProofKind, LinkedServiceProvider, LinkedServiceProof, HousemateTapProof, SpokenRecallProof, NonCameraProofInput, NonCameraSubmission, NonCameraProofReceipt, ValidationResult } from './kinds.ts';
 export { submitNonCameraProof, createMemoryProofIntakeStore } from './intake.ts';
 export type { ProofIntakeRecord, InsertOutcome, NonCameraProofIntakeStore, IntakeDeps, IntakeResult } from './intake.ts';
-export { canTransition, createMemoryAppealStore, raiseAppeal, queueAppeals, decideAppeal, explainAppeal } from './appeals.ts';
+export { appealUpdatedAt, canTransition, createMemoryAppealStore, raiseAppeal, queueAppeals, decideAppeal, explainAppeal } from './appeals.ts';
 export type { AppealRoute, AppealStatus, AppealOutcome, AppealProof, AppealRecord, XpAward, QueueFilter, RaiseResult, DecideResult, AppealExplanation, AppealStore, AppealDeps } from './appeals.ts';
 export { createPgAppealStore, APPEAL_DECIDE_ISOLATION } from './appeal-store-pg.ts';
 export { appealRoutes } from './appeal-routes.ts';
+export { UNTITLED_RIFT, appealListRoutes, toAppAppealItem } from './appeal-list-routes.ts';
+export type { AppAppealItem, AppealListRouteDeps, ProofRiftTitles } from './appeal-list-routes.ts';
+export { createPgProofRifts, proofRiftTitles } from './proof-rifts-pg.ts';
 export type { ProofLookup, AppealRouteDeps } from './appeal-routes.ts';
