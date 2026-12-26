@@ -9,7 +9,7 @@ import { createPgKeeperSettings, keeperSettingsRoutes } from './keeper/index.ts'
 import { createPgLedgerStore, ledgerRoutes } from './ledger/index.ts';
 import { createPgProgressReader, createPgTrialStore, statusRoutes, trialRoutes } from './modules/progression/index.ts';
 import { createPgProofIntake, nonceRoutes } from './modules/proof/index.ts';
-import { acceptRoutes, boardRoutes, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue } from './modules/quests-rota/index.ts';
+import { acceptRoutes, boardRoutes, createPgCustomQuestStore, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue, questRoutes } from './modules/quests-rota/index.ts';
 import type { Chore } from './modules/quests-rota/index.ts';
 
 /** The chore catalogue the image ships (`.dockerignore` keeps `fixtures/chores`); read once; a failed read is retried. */
@@ -39,6 +39,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...trialRoutes({ trials, progress, sessions, now }),
     ...boardRoutes({ catalogue, gate, sessions, now }),
     ...acceptRoutes({ onBoard, starts, sessions, now }),
+    ...questRoutes({ store: createPgCustomQuestStore(db), gate, sessions, now }),
     ...keeperSettingsRoutes({ store: createPgKeeperSettings(db), sessions, now }),
     ...ledgerRoutes({ store: createPgLedgerStore(db), sessions }),
     ...nonceRoutes({ opened: (p, r, at) => starts.opened(p, r, at), nonces: { store: createPgProofIntake(db).nonces, now }, sessions }),
