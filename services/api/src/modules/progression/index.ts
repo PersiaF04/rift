@@ -16,3 +16,5 @@ export type { PlayerProgress, ProgressReader, StatusRouteDeps } from './status-r
 export { createPgProgressReader } from './progress-pg.ts';
 export { trialRoutes } from './trial-routes.ts';
 export type { TrialRouteDeps } from './trial-routes.ts';
+export { createPgPlayHistory } from './play-history-pg.ts';
+export type { HistoryEvent, PlayHistory } from './play-history-pg.ts';
