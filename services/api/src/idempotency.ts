@@ -31,11 +31,20 @@ export const dbIdempotency = (db: Db) =>
 
 /**
  * `db`, except that inside a `dbIdempotency` effect it runs on that effect's transaction: the key, the stored reply
- * and the effect commit together on one connection, so a full pool can't deadlock on a second checkout.
+ * and the effect commit together on one connection, so a full pool can't deadlock on a second checkout. A store that
+ * needs SERIALIZABLE inside a keyed route is refused rather than run at READ COMMITTED.
  */
 export function inIdempotentTx(db: Db): Db {
   return {
     query: (sql, params) => (current.getStore() ?? db).query(sql, params),
-    tx: (fn, opts) => { const tx = current.getStore(); return tx ? fn(tx) : db.tx(fn, opts); },
+    tx: (fn, opts) => {
+      const tx = current.getStore();
+      if (!tx) return db.tx(fn, opts);
+      // The keyed transaction is READ COMMITTED; joining it would silently drop a stricter level a race relies on.
+      if (opts?.isolation && opts.isolation !== 'READ COMMITTED') {
+        return Promise.reject(new Error(`a ${opts.isolation} transaction can't join the idempotency key's READ COMMITTED transaction`));
+      }
+      return fn(tx);
+    },
   };
 }

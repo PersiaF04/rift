@@ -118,5 +118,7 @@ export function createAnonymousPlayer(deps: AccountDeps): Promise<Player> {
     createdAt: deps.now(),
     claimedAt: null,
   };
-  return deps.store.tx(async (tx) => { await tx.savePlayer(player); return player; }, { isolation: CLAIM_ISOLATION });
+  // One INSERT of a fresh random id: nothing is read first, so there's no race for a stricter level to settle, and it
+  // can join the route's idempotency transaction (READ COMMITTED).
+  return deps.store.tx(async (tx) => { await tx.savePlayer(player); return player; }, { isolation: 'READ COMMITTED' });
 }
