@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createPgProgressReader, createPgTrialStore, getActiveTrial, recordTrialProof, startTrial } from '../../services/api/src/modules/progression/index.ts';
+import { dbIdempotency, inIdempotentTx } from '../../services/api/src/idempotency.ts';
 import { freshDb, skip } from './helper.mjs';
 
 const NOW = 1_800_000_000_000;
@@ -61,3 +62,25 @@ test('a lapsed trial is stored as expired when next read', { skip }, () => withS
 test('a player below the D threshold cannot start a trial', { skip }, () => withStore(async ({ deps }) => {
   assert.deepEqual(await startTrial(deps, 'p1', 'k1'), { ok: false, reason: 'below_threshold' });
 }, { xp: 100 }));
+
+test('equal passed_at stamps keep the highest passed rank, in the store and the progress reader', { skip }, () => withStore(async ({ db, deps }) => {
+  for (const [id, from, target] of [['td', 'E', 'D'], ['tc', 'D', 'C']]) {
+    await db.query(`INSERT INTO rank_trials (id, player_id, from_rank, target_rank, status, start_key, started_at, expires_at, passed_at)
+      VALUES ($1, 'p1', $2, $3, 'passed', $1, $4, $4, $4)`, [id, from, target, new Date(NOW)]);
+  }
+  assert.equal((await deps.store.getPlayer('p1')).rank, 'C');
+  assert.equal((await createPgProgressReader(db, () => NOW).read('p1')).rank, 'C');
+}));
+
+test('a start commits with its Idempotency-Key reply, and a failed effect rolls both back', { skip }, () => withStore(async ({ db, deps }) => {
+  const idem = dbIdempotency(db);
+  const keyed = { ...deps, store: createPgTrialStore(inIdempotentTx(db)) };
+  const count = async (sql) => (await db.query(sql)).rows[0].n;
+  await assert.rejects(idem('trial p1', 'k0', async () => { await startTrial(keyed, 'p1', 'k0'); throw new Error('after the write'); }), /after the write/);
+  assert.equal(await count("SELECT count(*)::int AS n FROM rank_trials WHERE player_id = 'p1'"), 0);
+  assert.equal(await count("SELECT count(*)::int AS n FROM idempotency_keys WHERE key = 'k0'"), 0);
+  const first = await idem('trial p1', 'k1', () => startTrial(keyed, 'p1', 'k1'));
+  const replay = await idem('trial p1', 'k1', () => startTrial(keyed, 'p1', 'k1'));
+  assert.deepEqual([first.replayed, replay.replayed, replay.response], [false, true, first.response]);
+  assert.equal(await count("SELECT count(*)::int AS n FROM rank_trials WHERE player_id = 'p1'"), 1);
+}));

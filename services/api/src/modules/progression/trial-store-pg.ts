@@ -5,6 +5,9 @@ import type { TrialRecord, TrialStore } from './trial-store.ts';
 
 const ms = (col: string) => `round(extract(epoch from ${col}) * 1000)::float8`;
 const date = (v: number | null) => (v === null ? null : new Date(v));
+/** A player's rank: the highest passed trial's target (ranks only rise), so equal `passed_at` stamps can't regress it. */
+export const passedRankSql = (player: string) => `(SELECT target_rank FROM rank_trials WHERE player_id = ${player} AND status = 'passed'
+  ORDER BY array_position(ARRAY['E', 'D', 'C', 'B', 'A', 'S'], target_rank) DESC LIMIT 1)`;
 const COLS = `id, player_id, from_rank, target_rank, status, start_key,
   ${ms('started_at')} AS started_ms, ${ms('expires_at')} AS expires_ms, ${ms('passed_at')} AS passed_ms`;
 
@@ -12,7 +15,7 @@ const COLS = `id, player_id, from_rank, target_rank, status, start_key,
  * Postgres TrialStore on `rank_trials` and `rank_trial_tasks`. `tx` takes `SELECT ... FOR UPDATE` on the player's
  * row, so one player's trial calls run one at a time; the `UNIQUE (player_id, start_key)` and partial
  * `rank_trials_one_open_per_player` constraints back that up. Pass `inIdempotentTx(db)` so a start commits with its
- * Idempotency-Key reply. Rank is derived from the latest passed trial (as the progress reader does), so a pass
+ * Idempotency-Key reply. Rank is derived from the highest passed trial (`passedRankSql`, shared with the progress reader), so a pass
  * stores the trial and its `progression.rank_promoted` outbox row in the same transaction; no player column moves.
  */
 export function createPgTrialStore(db: Db): TrialStore {
@@ -53,8 +56,7 @@ export function createPgTrialStore(db: Db): TrialStore {
     }), { isolation: 'READ COMMITTED' }),
     async getPlayer(playerId) {
       const r = await q().query(
-        `SELECT (SELECT target_rank FROM rank_trials WHERE player_id = p.id AND status = 'passed'
-                  ORDER BY passed_at DESC LIMIT 1) AS rank,
+        `SELECT ${passedRankSql('p.id')} AS rank,
                 (SELECT COALESCE(SUM(xp), 0)::int FROM xp_grants WHERE player_id = p.id) AS total
          FROM players p WHERE p.id = $1`, [playerId]);
       const row = r.rows[0];
