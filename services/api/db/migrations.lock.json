@@ -28,5 +28,6 @@
   "social-friends.sql": "5063294fee63f974963d0cdf8d88e6b66bd9054d8ff2bca1955ed1c319bfe58e",
   "social-safety.sql": "812d6ffc9ce7fe73ca343e00dccef69ed5a257c221b002c84ea14f7ec3e6ff4d",
   "spot-checks.sql": "fea7c6b1aa99c27d8571706e87ba04bd68ab74bab9d1d82ea93ef9b8e0bb4ace",
-  "xp.sql": "dce15483d7eca6685b61fefbc16985c35c3409dac5f907b4ced78443bb6de4eb"
+  "xp.sql": "dce15483d7eca6685b61fefbc16985c35c3409dac5f907b4ced78443bb6de4eb",
+  "problem-reports.sql": "68160a230e2078d1600afc289290390ee1e41aab4897d5e7e6dea2fecfeae49d"
 }

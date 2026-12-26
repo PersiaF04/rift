@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { accountRoutes, createPgAccountStore, createSessionSigner } from './accounts/index.ts';
 import type { Db } from './db/ports.ts';
+import { createPgProblemReports, feedbackRoutes } from './feedback/index.ts';
 import { createRouter } from './http/router.ts';
 import type { Router } from './http/router.ts';
 import { dbIdempotency, inIdempotentTx } from './idempotency.ts';
@@ -44,6 +46,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...profileRoutes({ store: createPgProfileStore(db), progress, sessions, now }),
     ...keeperSettingsRoutes({ store: createPgKeeperSettings(db), sessions, now }),
     ...ledgerRoutes({ store: createPgLedgerStore(db), sessions }),
+    ...feedbackRoutes({ reports: createPgProblemReports(inIdempotentTx(db), randomUUID), sessions, now }),
     ...appealListRoutes({ store: createPgAppealStore(db), titles: proofRiftTitles(createPgProofRifts(db), riftNames), sessions }),
     ...nonceRoutes({ opened: (p, r, at) => starts.opened(p, r, at), nonces: { store: createPgProofIntake(db).nonces, now }, sessions }),
   ], { idempotency: dbIdempotency(db) });
