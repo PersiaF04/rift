@@ -5,6 +5,7 @@ import type { Db } from './db/ports.ts';
 import { createRouter } from './http/router.ts';
 import type { Router } from './http/router.ts';
 import { dbIdempotency, inIdempotentTx } from './idempotency.ts';
+import { createPgKeeperSettings, keeperSettingsRoutes } from './keeper/index.ts';
 import { createPgProgressReader, statusRoutes } from './modules/progression/index.ts';
 import { createPgProofIntake, nonceRoutes } from './modules/proof/index.ts';
 import { acceptRoutes, boardRoutes, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue } from './modules/quests-rota/index.ts';
@@ -34,6 +35,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...statusRoutes({ progress: createPgProgressReader(db, now), sessions, now }),
     ...boardRoutes({ catalogue, gate, sessions, now }),
     ...acceptRoutes({ onBoard, starts, sessions, now }),
+    ...keeperSettingsRoutes({ store: createPgKeeperSettings(db), sessions, now }),
     ...nonceRoutes({ opened: (p, r, at) => starts.opened(p, r, at), nonces: { store: createPgProofIntake(db).nonces, now }, sessions }),
   ], { idempotency: dbIdempotency(db) });
 }
