@@ -2,6 +2,7 @@ import { applyStatDelta, emptyStats, retryAllowedAt, statsForTask } from '@rift/
 import type { Effort, Rank, Stats, TaskType } from '@rift/rules';
 import type { Db } from '../../db/ports.ts';
 import type { PlayerProgress, ProgressReader } from './status-routes.ts';
+import { passedRankSql } from './trial-store-pg.ts';
 
 const ms = (col: string) => `round(extract(epoch from ${col}) * 1000)::float8`;
 
@@ -22,7 +23,7 @@ export function createPgProgressReader(db: Db, now: () => number): ProgressReade
       );
       const trials = await tx.query(
         `SELECT
-           (SELECT target_rank FROM rank_trials WHERE player_id = $1 AND status = 'passed' ORDER BY passed_at DESC LIMIT 1) AS rank,
+           ${passedRankSql('$1')} AS rank,
            EXISTS (SELECT 1 FROM rank_trials WHERE player_id = $1 AND status = 'open' AND expires_at > to_timestamp($2::float8 / 1000)) AS open,
            (SELECT ${ms('max(expires_at)')} FROM rank_trials WHERE player_id = $1
               AND (status = 'expired' OR (status = 'open' AND expires_at <= to_timestamp($2::float8 / 1000)))) AS expired_ms`,
