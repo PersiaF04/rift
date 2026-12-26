@@ -59,11 +59,16 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
 }
 
 /** Postgres `text` and `jsonb` (the stored reply too) can't hold U+0000, so a body with one is refused before any
- * store sees it, rather than failing its insert with a 500. Checks every string and key at any depth. */
-function holdsNul(v: unknown): boolean {
-  if (typeof v === 'string') return v.includes('\u0000');
-  if (Array.isArray(v)) return v.some(holdsNul);
-  if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => k.includes('\u0000') || holdsNul(x));
+ * store sees it, rather than failing its insert with a 500. Checks every string and key at any depth, with an explicit
+ * stack: a body nested thousands deep still fits MAX_BODY_BYTES and would overflow a recursive walk (another 500). */
+function holdsNul(body: unknown): boolean {
+  const todo: unknown[] = [body];
+  while (todo.length > 0) {
+    const v = todo.pop();
+    if (typeof v === 'string') { if (v.includes('\u0000')) return true; }
+    else if (Array.isArray(v)) todo.push(...v);
+    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { if (k.includes('\u0000')) return true; todo.push(x); }
+  }
   return false;
 }
 

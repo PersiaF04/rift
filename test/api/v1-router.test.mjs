@@ -67,3 +67,12 @@ test('a JSON body holding U+0000 in any string or key is a 400 invalid_text and 
   assert.deepEqual(fine, { status: 201, body: { n: 1, got: { title: 'a\\u0000b', n: 0, none: null }, fresh: true } }, 'an escaped backslash is plain text; nothing ran before');
   assert.equal((await post('{"title":"ok"}', 'key-nul-0001')).body.n, 2, 'a refused body stored nothing under its key');
 }));
+
+test('a body nested thousands deep, within the size limit, is checked without overflowing the stack', () => withV1(routes(), async (call) => {
+  const depth = Math.floor((MAX_BODY_BYTES - 16) / 2);
+  const deep = (inner) => '['.repeat(depth) + inner + ']'.repeat(depth);
+  // /v1/teapot doesn't echo its body (a reply that deep can't be serialised); its 418 shows the check let the body through.
+  const nul = await call('/v1/teapot', { body: deep('"\\u0000"') });
+  assert.deepEqual([nul.status, nul.body.error.code], [400, 'invalid_text']);
+  assert.deepEqual((await call('/v1/teapot', { body: deep('"ok"') })).status, 418, 'a deep body without U+0000 reaches the handler');
+}));
