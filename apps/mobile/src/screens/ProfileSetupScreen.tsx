@@ -9,7 +9,7 @@ import type { EnergyPattern, IdempotencyKey, Rank } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
-import { detectTimezone, energyPattern, energyPatterns, showsProfileForm, validateHandle, validateTimezone, type FieldCheck } from '../profile/profile.ts';
+import { detectTimezone, energyPattern, energyPatterns, saveFailureNote, showsProfileForm, validateHandle, validateTimezone, type FieldCheck } from '../profile/profile.ts';
 import { provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import { border, radius, space, touchTarget, typeStyle } from '../theme/tokens.ts';
@@ -54,7 +54,7 @@ export function ProfileSetupScreen({ navigation, route: nav }: NativeStackScreen
     setSaving(true); setNote('');
     const r = await provider.saveProfile({ handle: handleCheck.value, timezone: tzCheck.value, energyPattern: energy }, key.current);
     setSaving(false);
-    if (!r.ok) return setNote("That didn't save. Try again.");
+    if (!r.ok) return setNote(saveFailureNote(r.error));
     key.current = null; setNote('Profile saved.'); navigation.push('Status');
   };
 

@@ -1,4 +1,4 @@
-import type { EnergyPattern, Rank } from '../api/types.ts';
+import type { ApiError, EnergyPattern, Rank } from '../api/types.ts';
 import type { ScreenState } from '../states/screenState.ts';
 import { border, colors, type Scheme } from '../theme/tokens.ts';
 import { rankTier, type RankTier } from '../ui/meters.ts';
@@ -14,6 +14,10 @@ export const energyPatterns: readonly { id: EnergyPattern; label: string; hint: 
 
 export const energyOptionSpec = choiceSpec;
 export const energyPattern = (id: EnergyPattern) => energyPatterns.find((p) => p.id === id) ?? energyPatterns[0];
+
+/** The note under the form when a save fails: a taken handle (409 `handle_taken`) says so; anything else invites a retry. */
+export const saveFailureNote = (error: ApiError): string =>
+  error.kind === 'invalid' && error.code === 'handle_taken' ? 'That handle is taken. Try another.' : "That didn't save. Try again.";
 
 export type FieldCheck = { ok: true; value: string } | { ok: false; message: string };
 
