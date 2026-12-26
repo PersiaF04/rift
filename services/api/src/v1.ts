@@ -8,7 +8,7 @@ import { createRouter } from './http/router.ts';
 import type { Router } from './http/router.ts';
 import { dbIdempotency, inIdempotentTx } from './idempotency.ts';
 import { createPgKeeperSettings, keeperSettingsRoutes } from './keeper/index.ts';
-import { createPgLedgerStore, ledgerRoutes } from './ledger/index.ts';
+import { createPgLedgerStore, createPgShareLinkStore, ledgerRoutes, ledgerShareRoutes, webOrigin } from './ledger/index.ts';
 import { createPgInbox, createPgNotificationSettings, inboxRoutes, notificationSettingsRoutes } from './notifications/index.ts';
 import { createPgPlayHistory, createPgProgressReader, createPgTrialStore, echoRoutes, statusRoutes, trialRoutes } from './modules/progression/index.ts';
 import { appealListRoutes, createPgAppealStore, createPgProofIntake, createPgProofRifts, nonceRoutes, proofRiftTitles } from './modules/proof/index.ts';
@@ -20,7 +20,8 @@ import { createPgProfileStore, profileRoutes } from './profile/index.ts';
 export const CATALOGUE_PATH = resolve(import.meta.dirname, '../../../fixtures/chores/catalogue.jsonl');
 const once = <T>(load: () => Promise<T>) => { let p: Promise<T> | undefined; return () => (p ??= load().catch((e: unknown) => { p = undefined; throw e; })); };
 
-export type V1Env = { SESSION_SECRET?: string | undefined };
+/** WEB_ORIGIN: the web app's origin, which share links point at; unset, `POST /v1/ledger/:id/share` isn't served. */
+export type V1Env = { SESSION_SECRET?: string | undefined; WEB_ORIGIN?: string | undefined };
 
 /**
  * The `/v1` business API on Postgres. Without SESSION_SECRET (from the host's secret store) no bearer token can be
@@ -40,6 +41,9 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
   const starts = createPgRiftStarts(keyed);
   const progress = createPgProgressReader(keyed, now);
   const trials = { store: createPgTrialStore(keyed), now };
+  const ledgers = createPgLedgerStore(keyed);
+  const origin = env.WEB_ORIGIN?.trim();
+  const shares = origin ? ledgerShareRoutes({ links: { ledgers, links: createPgShareLinkStore(keyed), now }, sessions, origin: webOrigin(origin) }) : [];
   const riftNames = async () => new Map((await catalogue()).map((c) => [c.id, c.name]));
   return createRouter([
     ...accountRoutes({ accounts: { store: createPgAccountStore(keyed), now }, sessions }),
@@ -53,7 +57,8 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...keeperSettingsRoutes({ store: createPgKeeperSettings(keyed), sessions, now }),
     ...notificationSettingsRoutes({ store: createPgNotificationSettings(keyed), sessions, now }),
     ...inboxRoutes({ store: createPgInbox(keyed), sessions }),
-    ...ledgerRoutes({ store: createPgLedgerStore(keyed), sessions }),
+    ...ledgerRoutes({ store: ledgers, sessions }),
+    ...shares,
     ...feedbackRoutes({ reports: createPgProblemReports(keyed, randomUUID), sessions, now }),
     ...appealListRoutes({ store: createPgAppealStore(keyed), titles: proofRiftTitles(createPgProofRifts(keyed), riftNames), sessions }),
     ...nonceRoutes({ opened: (p, r, at) => starts.opened(p, r, at), nonces: { store: createPgProofIntake(keyed).nonces, now }, sessions }),
