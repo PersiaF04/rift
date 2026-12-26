@@ -7,6 +7,7 @@ export type { XpGrant } from './ledger.ts';
 export type Port = Record<string, never>;
 
 export { createMemoryTrialStore } from './trial-store.ts';
+export { createPgTrialStore } from './trial-store-pg.ts';
 export type { RankPromotedEvent, TrialRecord, TrialStore, TrialTaskRecord } from './trial-store.ts';
 export { DEFAULT_TRIAL_TTL_MS, getActiveTrial, recordTrialProof, startTrial } from './trial.ts';
 export type { RecordProofResult, StartTrialResult, TrialDeps } from './trial.ts';
