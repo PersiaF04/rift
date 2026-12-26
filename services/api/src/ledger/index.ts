@@ -1,6 +1,7 @@
 export { NARRATION_TEMPLATES, renderNarration, narratePanel } from './narration.ts';
 export type { LedgerPanelKind, NarrationSlots, LedgerPanelInput, LedgerPanel } from './narration.ts';
 export { createMemoryLedgerStore } from './store.ts';
+export { createPgLedgerStore } from './pg-store.ts';
 export type { Ledger, LedgerStore } from './store.ts';
 export {
   DEFAULT_SHARE_TTL_MS, MAX_SHARE_TTL_MS, createMemoryShareLinkStore,
