@@ -21,3 +21,5 @@ export type { CreateDuelInput, DuelDeps, DuelOutcome, DuelResult, DuelStore, Due
 export { DuelKeyConflictError, DuelPairTakenError, createPgDuelStore } from './duel-store-pg.ts';
 export { createPgFriendLinkStore } from './friend-links-pg.ts';
 export { createPgFriendStore } from './friends-pg.ts';
+export { duelRoutes, isoWeek } from './duel-routes.ts';
+export type { AppDuel, DuelRouteDeps } from './duel-routes.ts';
