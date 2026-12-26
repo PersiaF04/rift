@@ -48,6 +48,18 @@ test('GET /v1/quests/board returns the caller\'s board and asOf; no or forged to
   assert.equal((await get(call, { authorization: `Bearer ${forged}` })).status, 401);
 }));
 
+test('GET /v1/rifts/:riftId serves a Rift on the caller\'s board today; off-board ids are 404 and tokens are required', () => withV1(routes, async (call) => {
+  const rift = (id, headers) => call(`/v1/rifts/${encodeURIComponent(id)}`, { method: 'GET', headers });
+  const bearer = (p) => ({ authorization: `Bearer ${sessions.issue(p)}` });
+  const board = dailyBoard(catalogue, closed, 'p1', 3 * DAY);
+  for (const r of board) assert.deepEqual(await rift(r.id, bearer('p1')), { status: 200, body: r });
+  const off = catalogue.find((c) => c.cadence === 'daily' && !board.some((r) => r.id === c.id));
+  assert.deepEqual(await rift(off.id, bearer('p1')), { status: 404, body: { error: { code: 'rift_not_on_board', message: 'rift_not_on_board' } } });
+  assert.equal((await rift('w', bearer('p1'))).status, 404, 'weekly chores are never on a daily board');
+  assert.equal((await rift('no such rift', bearer('p1'))).status, 404);
+  assert.equal((await rift(board[0].id, {})).status, 401);
+}));
+
 test('the shipped catalogue parses, fills a board, and the api image bundles it', async () => {
   const real = await loadCatalogue(CATALOGUE_PATH, { readFile: (p) => readFile(p, 'utf8') });
   assert.equal(dailyBoard(real, closed, 'smoke', Date.now()).length, 5);
