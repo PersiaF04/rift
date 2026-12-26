@@ -45,6 +45,9 @@ function accountTx(q: Queryable): AccountTx {
            WHERE f.id = ANY($2) AND f.player_id <> $1`,
           [p.id, p.proofIds],
         );
+        // Each moved proof's XP grant moves with it: XP is the `xp_grants` ledger (`createPgProgressReader`), so a
+        // grant left on the merged player would drop the anonymous play from the owner's XP, stats and rank trials.
+        await q.query('UPDATE xp_grants SET player_id = $1 WHERE proof_id = ANY($2) AND player_id <> $1', [p.id, p.proofIds]);
       }
     },
     async getClaim(key) {
@@ -62,7 +65,7 @@ function accountTx(q: Queryable): AccountTx {
   };
 }
 
-/** Postgres AccountStore over `players`, `account_claims` and `proofs` (services/api/db/accounts.sql). Retries SSI conflicts via Db.tx. */
+/** Postgres AccountStore over `players`, `account_claims`, `proofs` and `xp_grants` (services/api/db/accounts.sql). Retries SSI conflicts via Db.tx. */
 export function createPgAccountStore(db: Db): AccountStore {
   return { tx: (fn, opts) => db.tx((q) => fn(accountTx(q)), opts) };
 }

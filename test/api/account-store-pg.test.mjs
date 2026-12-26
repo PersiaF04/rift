@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { claimAccount, createAnonymousPlayer, createPgAccountStore } from '../../services/api/src/accounts/index.ts';
+import { createPgProgressReader } from '../../services/api/src/modules/progression/index.ts';
 import { freshDb, skip } from './helper.mjs';
 
 async function withStore(fn) {
@@ -67,4 +68,23 @@ test('a merge keeps both proofs when the two players used the same client key', 
   assert.deepEqual((await load(owner.id)).proofIds, ['pf-a', 'pf-b', 'pf-o']);
   const keys = (await db.query('SELECT id, idempotency_key FROM proofs ORDER BY id')).rows.map((x) => [x.id, x.idempotency_key]);
   assert.deepEqual(keys, [['pf-a', `same-key:merged:${anon.id}`], ['pf-b', 'own-key'], ['pf-o', 'same-key']]);
+}));
+
+test('a merge moves the anonymous player\'s XP grants with their proofs, so the owner\'s XP counts them', { skip }, () => withStore(async ({ db, deps, proof }) => {
+  const grant = (proofId, player, xp) => db.query(
+    "INSERT INTO xp_grants (proof_id, player_id, xp, source, granted_at) VALUES ($1, $2, $3, 'verdict', now())", [proofId, player, xp]);
+  const progress = createPgProgressReader(db, () => Date.now());
+  const owner = await createAnonymousPlayer(deps);
+  await claimAccount(deps, { anonPlayerId: owner.id, accountKey: 'apple:xp', idempotencyKey: 'k1' });
+  const anon = await createAnonymousPlayer(deps);
+  await proof('pf-o', owner.id);
+  await proof('pf-a', anon.id);
+  await proof('pf-b', anon.id);
+  await grant('pf-o', owner.id, 30);
+  await grant('pf-a', anon.id, 40);
+  await claimAccount(deps, { anonPlayerId: anon.id, accountKey: 'apple:xp', idempotencyKey: 'k2' });
+  const owners = (await db.query('SELECT proof_id, player_id FROM xp_grants ORDER BY proof_id')).rows.map((g) => [g.proof_id, g.player_id]);
+  assert.deepEqual(owners, [['pf-a', owner.id], ['pf-o', owner.id]]);
+  assert.equal((await progress.read(owner.id)).totalXp, 70);
+  assert.equal((await progress.read(anon.id)).totalXp, 0);
 }));
