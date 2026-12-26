@@ -6,6 +6,7 @@
   "billing-subscriptions.sql": "4f6d3e8d44980108fea75202f1d14a2e7bf5e0a10214ef3b4c4f36c6f9bb96f2",
   "billing.sql": "fc6c5199856060e6dac15a597a80557032afbe1773d162001b97ea32a5453667",
   "consent.sql": "6e9778c1cedb62e95247fff9b84d1e02626d89e765e01b1db6eea08c439a2486",
+  "custom-quests.sql": "75c0f74558a77bba049b1af04bde572602f53b62a695d7c4fc1ec3c2d2e7afd3",
   "disputes.sql": "01b3cd56ddbc24ef66763cf7f511f2f42d11034dc23f2eae3921f0a2efa3ee5c",
   "duels.sql": "0df0b0218e596b70ac3c9e294389927b9651c0d6d2445760fccd73308668ec9c",
   "house-chat.sql": "4d7d9d02881e6c4b5e839114feb2059dc54c418af9c2634b857ce0d62e599c07",
