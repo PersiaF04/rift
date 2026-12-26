@@ -1,4 +1,4 @@
-import { AppealRequestSchema } from '@rift/contracts';
+import { AppealRequestSchema, ProofIdSchema } from '@rift/contracts';
 import type { SessionSigner } from '../../accounts/session.ts';
 import { bearerPlayer } from '../../http/auth.ts';
 import { HttpError } from '../../http/router.ts';
@@ -17,12 +17,24 @@ const STATUS: Record<string, number> = {
 const fail = (code: string): never => { throw new HttpError(STATUS[code] ?? 400, code); };
 
 /**
- * `/v1` appeal routes (raise, explain). They do not set `idempotent`: the router would replay a stored
+ * `/v1` appeal routes (raise by body or by proof path, explain). They do not set `idempotent`: the router would replay a stored
  * reply before authenticating and key on the route template. Instead the store key is `${playerId}:${header}`,
  * so the appeals unique constraint decides duplicates per player.
  */
 export function appealRoutes(deps: AppealRouteDeps): Route[] {
   const playerOf = (ctx: RouteCtx): string => bearerPlayer(deps.sessions, ctx.headers);
+  async function raise(ctx: RouteCtx, playerId: string, proofId: string) {
+    const key = ctx.headers['idempotency-key'];
+    if (typeof key !== 'string' || !/^[A-Za-z0-9_.:-]{8,128}$/.test(key)) throw new HttpError(400, 'idempotency_key_required');
+    const proof = await deps.proofs.find(proofId);
+    if (!proof) return fail('not_found');
+    if (proof.playerId !== playerId) return fail('not_owner');
+    // The server picks the route; the client can never claim one.
+    const route = proof.householdId ? 'housemate' : 'council';
+    const r = await raiseAppeal(deps.appeals, { proof, playerId, idempotencyKey: `${playerId}:${key}`, route });
+    if (!r.ok) return fail(r.error);
+    return { status: r.created ? 201 : 200, body: { appealId: r.appeal.appealId, proofId: r.appeal.proofId, status: r.appeal.status, route: r.appeal.route } };
+  }
   return [
     {
       method: 'POST',
@@ -31,16 +43,18 @@ export function appealRoutes(deps: AppealRouteDeps): Route[] {
         const playerId = playerOf(ctx);
         const parsed = AppealRequestSchema.safeParse(ctx.body);
         if (!parsed.success) throw new HttpError(400, 'invalid_request');
-        const key = ctx.headers['idempotency-key'];
-        if (typeof key !== 'string' || !/^[A-Za-z0-9_.:-]{8,128}$/.test(key)) throw new HttpError(400, 'idempotency_key_required');
-        const proof = await deps.proofs.find(parsed.data.proofId);
-        if (!proof) return fail('not_found');
-        if (proof.playerId !== playerId) return fail('not_owner');
-        // The server picks the route; the client can never claim one.
-        const route = proof.householdId ? 'housemate' : 'council';
-        const r = await raiseAppeal(deps.appeals, { proof, playerId, idempotencyKey: `${playerId}:${key}`, route });
-        if (!r.ok) return fail(r.error);
-        return { status: r.created ? 201 : 200, body: { appealId: r.appeal.appealId, proofId: r.appeal.proofId, status: r.appeal.status, route: r.appeal.route } };
+        return raise(ctx, playerId, parsed.data.proofId);
+      },
+    },
+    {
+      // The app's `appeal(proofId, key)` (apps/mobile/src/providers/http/HttpProvider.ts): the proof is in the path, no body.
+      method: 'POST',
+      path: '/v1/proofs/:proofId/appeal',
+      async handle(ctx) {
+        const playerId = playerOf(ctx);
+        const proofId = ProofIdSchema.safeParse(ctx.params.proofId);
+        if (!proofId.success) return fail('not_found');
+        return raise(ctx, playerId, proofId.data);
       },
     },
     {
