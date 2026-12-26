@@ -3,6 +3,8 @@ export type { LedgerPanelKind, NarrationSlots, LedgerPanelInput, LedgerPanel } f
 export { createMemoryLedgerStore } from './store.ts';
 export { createPgLedgerStore } from './pg-store.ts';
 export { createPgShareLinkStore } from './pg-share-store.ts';
+export { ledgerRoutes, toAppLedger, weekOf } from './routes.ts';
+export type { AppLedger, AppLedgerPanel, LedgerRouteDeps } from './routes.ts';
 export type { Ledger, LedgerStore } from './store.ts';
 export {
   DEFAULT_SHARE_TTL_MS, MAX_SHARE_TTL_MS, createMemoryShareLinkStore,
