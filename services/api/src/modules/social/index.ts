@@ -20,4 +20,4 @@ export { DUEL_SETTLEMENT_ISOLATION, createWeeklyDuel, decideWinner, settleWeekly
 export type { CreateDuelInput, DuelDeps, DuelOutcome, DuelResult, DuelStore, DuelTx, WeeklyDuel } from './duels.ts';
 export { DuelKeyConflictError, DuelPairTakenError, createPgDuelStore } from './duel-store-pg.ts';
 export { createPgFriendLinkStore } from './friend-links-pg.ts';
-export { createPgFriendStore } from './friends-pg.ts';
+export { FRIEND_ISOLATION, createPgFriendStore } from './friends-pg.ts';

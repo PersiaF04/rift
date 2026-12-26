@@ -53,3 +53,11 @@ test('postgres: concurrent requests for one pair settle on one row', { skip }, a
   const { rows } = await db.query('SELECT status FROM friendships');
   assert.deepEqual(rows, [{ status: 'accepted' }], 'the second request in either order accepts the first');
 });
+
+test('postgres: one key racing for two pairs keeps one row and answers both with it', { skip }, async (t) => {
+  const { db, deps } = await setup(t);
+  const rec = (a, b) => ({ playerA: a, playerB: b, status: 'pending', requesterId: a, idempotencyKey: 'same', privacyAToB: 'summary', privacyBToA: 'summary', createdAt: '2026-12-21T15:00:00.000Z' });
+  const [x, y] = await Promise.all([deps.store.upsertFriendship(rec('p1', 'p2')), deps.store.upsertFriendship(rec('p1', 'p3'))]);
+  assert.deepEqual(x, y, 'the loser answers the winner\'s row rather than failing on UNIQUE (idempotency_key)');
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM friendships')).rows[0].n, 1);
+});
