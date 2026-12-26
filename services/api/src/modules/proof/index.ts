@@ -26,4 +26,7 @@ export { appealUpdatedAt, canTransition, createMemoryAppealStore, raiseAppeal, q
 export type { AppealRoute, AppealStatus, AppealOutcome, AppealProof, AppealRecord, XpAward, QueueFilter, RaiseResult, DecideResult, AppealExplanation, AppealStore, AppealDeps } from './appeals.ts';
 export { createPgAppealStore, APPEAL_DECIDE_ISOLATION } from './appeal-store-pg.ts';
 export { appealRoutes } from './appeal-routes.ts';
+export { UNTITLED_RIFT, appealListRoutes, toAppAppealItem } from './appeal-list-routes.ts';
+export type { AppAppealItem, AppealListRouteDeps, ProofRiftTitles } from './appeal-list-routes.ts';
+export { createPgProofRifts, proofRiftTitles } from './proof-rifts-pg.ts';
 export type { ProofLookup, AppealRouteDeps } from './appeal-routes.ts';
