@@ -1,6 +1,17 @@
 import type { AccountSession, ApiError, ApiResult, AuthResult, IdempotencyKey } from '../../api/types.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
-export type HttpProviderOptions = { baseUrl: string | undefined; fetch?: typeof globalThis.fetch; traceparent?: () => string };
+/** Where the session token from `POST /v1/auth/anonymous` lives between calls. */
+export interface SessionTokenStore { get(): Promise<string | undefined>; set(token: string): Promise<void> }
+/** Holds the token for this run of the app only; a persistent (keychain) store is injected in its place when one exists. */
+export function createMemoryTokenStore(): SessionTokenStore {
+  let token: string | undefined;
+  return { get: async () => token, set: async (t) => { token = t; } };
+}
+export type HttpProviderOptions = {
+  baseUrl: string | undefined; fetch?: typeof globalThis.fetch; traceparent?: () => string;
+  /** The key for the one `POST /v1/auth/anonymous` that mints the session (expo-crypto in the app). */
+  newKey?: () => IdempotencyKey; tokens?: SessionTokenStore;
+};
 export function parseApiBaseUrl(raw: string | undefined, envName = 'EXPO_PUBLIC_API_URL'): string {
   const trimmed = raw?.trim();
   if (!trimmed) throw new Error(`${envName} is required when RIFT_PROVIDERS=http (set RIFT_PROVIDERS=replay for tests or offline)`);
@@ -27,23 +38,49 @@ async function parseError(res: Response): Promise<ApiResult<never>> {
   }
   return { ok: false, error: { kind: 'unavailable' } };
 }
-function buildHeaders(opts: { body?: unknown; key?: IdempotencyKey } | undefined, traceparent?: () => string): Record<string, string> {
+function buildHeaders(opts: { body?: unknown; key?: IdempotencyKey } | undefined, traceparent?: () => string, token?: string): Record<string, string> {
   const headers: Record<string, string> = { accept: 'application/json' };
+  if (token) headers.authorization = `Bearer ${token}`;
   if (opts?.body !== undefined) headers['content-type'] = 'application/json';
   if (opts?.key) headers['idempotency-key'] = opts.key;
   if (traceparent) headers.traceparent = traceparent();
   return headers;
 }
-export function createHttpProvider({ baseUrl, fetch: doFetch = globalThis.fetch, traceparent }: HttpProviderOptions): RiftProvider {
+type Body = { body?: unknown; key?: IdempotencyKey };
+const defaultKey = () => globalThis.crypto.randomUUID() as IdempotencyKey;
+export function createHttpProvider({ baseUrl, fetch: doFetch = globalThis.fetch, traceparent, newKey = defaultKey, tokens = createMemoryTokenStore() }: HttpProviderOptions): RiftProvider {
   const base = parseApiBaseUrl(baseUrl);
-  async function send<T>(method: string, path: string, opts?: { body?: unknown; key?: IdempotencyKey }): Promise<ApiResult<T>> {
+  async function call<T>(method: string, path: string, opts: Body | undefined, token: string | undefined): Promise<ApiResult<T>> {
     let res: Response;
-    try { res = await doFetch(`${base}${path}`, { method, headers: buildHeaders(opts, traceparent), body: opts?.body !== undefined ? JSON.stringify(opts.body) : undefined }); }
+    try { res = await doFetch(`${base}${path}`, { method, headers: buildHeaders(opts, traceparent, token), body: opts?.body !== undefined ? JSON.stringify(opts.body) : undefined }); }
     catch { return { ok: false, error: { kind: 'offline' } }; }
     if (!res.ok) return parseError(res);
     if (res.status === 204) return { ok: true, value: null as T };
     try { return { ok: true, value: await res.json() as T }; }
     catch { return { ok: false, error: { kind: 'unavailable' } }; }
+  }
+  // One anonymous player per install: concurrent first calls share one request, and a failed one keeps its key, so
+  // a retry after a lost reply gets the same player back (the server replays the key) instead of minting a second.
+  let anonKey: IdempotencyKey | undefined;
+  let pending: Promise<ApiResult<string>> | undefined;
+  async function mint(): Promise<ApiResult<string>> {
+    anonKey ??= newKey();
+    const res = await call<{ token?: unknown }>('POST', '/v1/auth/anonymous', { key: anonKey }, undefined);
+    if (!res.ok) return res;
+    if (typeof res.value?.token !== 'string') return { ok: false, error: { kind: 'unavailable' } };
+    await tokens.set(res.value.token);
+    return { ok: true, value: res.value.token };
+  }
+  async function session(): Promise<ApiResult<string>> {
+    const saved = await tokens.get();
+    if (saved) return { ok: true, value: saved };
+    pending ??= mint().finally(() => { pending = undefined; });
+    return pending;
+  }
+  /** Every `/v1` call carries the session as `Authorization: Bearer`; no session, no call. */
+  async function send<T>(method: string, path: string, opts?: Body): Promise<ApiResult<T>> {
+    const token = await session();
+    return token.ok ? call<T>(method, path, opts, token.value) : token;
   }
   const seg = encodeURIComponent;
   return {

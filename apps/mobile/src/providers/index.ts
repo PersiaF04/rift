@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Camera } from 'expo-camera';
 import Constants from 'expo-constants';
+import { randomUUID } from 'expo-crypto';
 import { Linking } from 'react-native';
 
+import { createKeyFactory } from '../api/idempotency.ts';
 import type { ArTracker } from '../lens/anchor.ts';
 import { createArRuntime } from '../lens/arRuntime.ts';
 import { loadNativeArBridge } from '../lens/nativeAr.ts';
@@ -21,7 +23,7 @@ const extra = (Constants.expoConfig?.extra ?? {}) as { apiUrl?: string; provider
 const openSettings = () => Linking.openSettings();
 
 export const provider: RiftProvider = selectProvider(extra.providers, extra.replayScenario, {
-  apiUrl: extra.apiUrl || process.env.EXPO_PUBLIC_API_URL,
+  apiUrl: extra.apiUrl || process.env.EXPO_PUBLIC_API_URL, newKey: createKeyFactory(randomUUID),
 });
 const replayLens = createReplayLens(); // fake frames until the native camera module lands
 const runtime = createArRuntime({
