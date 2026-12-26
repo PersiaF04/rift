@@ -11,7 +11,7 @@ import { createPgKeeperSettings, keeperSettingsRoutes } from './keeper/index.ts'
 import { createPgLedgerStore, ledgerRoutes } from './ledger/index.ts';
 import { createPgPlayHistory, createPgProgressReader, createPgTrialStore, echoRoutes, statusRoutes, trialRoutes } from './modules/progression/index.ts';
 import { appealListRoutes, createPgAppealStore, createPgProofIntake, createPgProofRifts, nonceRoutes, proofRiftTitles } from './modules/proof/index.ts';
-import { acceptRoutes, boardRoutes, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue } from './modules/quests-rota/index.ts';
+import { acceptRoutes, boardRoutes, createPgCustomQuestStore, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue, questRoutes } from './modules/quests-rota/index.ts';
 import type { Chore } from './modules/quests-rota/index.ts';
 import { createPgProfileStore, profileRoutes } from './profile/index.ts';
 
@@ -44,6 +44,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...echoRoutes({ history: createPgPlayHistory(db), sessions, choreName: async (id) => (await riftNames()).get(id) }),
     ...boardRoutes({ catalogue, gate, sessions, now }),
     ...acceptRoutes({ onBoard, starts, sessions, now }),
+    ...questRoutes({ store: createPgCustomQuestStore(db), gate, sessions, now }),
     ...profileRoutes({ store: createPgProfileStore(db), progress, sessions, now }),
     ...keeperSettingsRoutes({ store: createPgKeeperSettings(db), sessions, now }),
     ...ledgerRoutes({ store: createPgLedgerStore(db), sessions }),
