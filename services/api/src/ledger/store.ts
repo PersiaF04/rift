@@ -7,6 +7,8 @@ export interface LedgerStore {
   save(ledger: Ledger): Promise<Ledger>;
   getById(id: string): Promise<Ledger | null>;
   getByPlayerWeek(playerId: string, weekId: string): Promise<Ledger | null>;
+  /** The player's newest week (ISO week ids such as `2026-W51` sort by date), or null before their first. */
+  latest(playerId: string): Promise<Ledger | null>;
   deleteByPlayer(playerId: string): Promise<number>;
 }
 
@@ -31,6 +33,10 @@ export function createMemoryLedgerStore(): LedgerStore {
     async getByPlayerWeek(playerId, weekId) {
       const id = byWeek.get(keyOf(playerId, weekId));
       return id ? this.getById(id) : null;
+    },
+    async latest(playerId) {
+      const mine = [...byId.values()].filter((l) => l.playerId === playerId).sort((a, b) => (a.weekId < b.weekId ? 1 : -1));
+      return mine[0] ? structuredClone(mine[0]) : null;
     },
     async deleteByPlayer(playerId) {
       let deleted = 0;
