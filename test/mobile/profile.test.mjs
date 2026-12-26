@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { createKeyFactory } from "../../apps/mobile/src/api/idempotency.ts";
-import { detectTimezone, energyOptionSpec, energyPattern, energyPatterns, rankAvatarSpec, ranks, showsProfileForm, validateHandle, validateTimezone } from "../../apps/mobile/src/profile/profile.ts";
+import { detectTimezone, energyOptionSpec, energyPattern, energyPatterns, rankAvatarSpec, ranks, saveFailureNote, showsProfileForm, validateHandle, validateTimezone } from "../../apps/mobile/src/profile/profile.ts";
 import { createReplayProvider } from "../../apps/mobile/src/providers/replay/ReplayProvider.ts";
 import { loadScreen } from "../../apps/mobile/src/screens/load.ts";
 
@@ -110,4 +110,11 @@ test("ProfileSetup's energy picker is the shared ChoiceGroup radio group with hi
   const group = readFileSync("apps/mobile/src/ui/ChoiceGroup.tsx", "utf8");
   assert.match(group, /const spec = choiceSpec\(on, scheme\)/, "hinted rows keep the no-shift picked style pinned above");
   for (const p of energyPatterns) assert.equal(energyPattern(p.id), p, "every option gets its own label and hint");
+});
+
+test("saveFailureNote says a taken handle is taken and invites a retry for anything else", () => {
+  assert.equal(saveFailureNote({ kind: "invalid", message: "another player has that handle", code: "handle_taken" }), "That handle is taken. Try another.");
+  for (const error of [{ kind: "invalid", message: "x", code: "invalid_profile" }, { kind: "invalid", message: "handle_taken" }, { kind: "offline" }, { kind: "unavailable" }]) {
+    assert.equal(saveFailureNote(error), "That didn't save. Try again.", JSON.stringify(error));
+  }
 });

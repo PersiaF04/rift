@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPgProfileStore, parseProfile } from '../../services/api/src/profile/index.ts';
+import { createPgPlayerHandles, createPgProfileStore, parseProfile } from '../../services/api/src/profile/index.ts';
 import { freshDb, skip } from './helper.mjs';
 
 const OK = { handle: 'rook_7', timezone: 'Europe/London', energyPattern: 'evening' };
@@ -35,4 +35,20 @@ test('postgres: no row before the first save; a save upserts and the last save w
   await assert.rejects(store.put('p1', { ...OK, handle: 'X' }, 0), /check constraint/, 'the table enforces the handle rule too');
   await db.query("DELETE FROM players WHERE id = 'p1'");
   assert.equal(await store.get('p1'), undefined, 'a deleted player takes their profile with them');
+});
+
+test('postgres: a handle names one player; taking another player\'s is a 409 and findByHandle finds its owner', { skip }, async (t) => {
+  const { db, done } = await freshDb();
+  t.after(done);
+  await db.query("INSERT INTO players (id, status, created_at) VALUES ('p1', 'anonymous', now()), ('p2', 'anonymous', now())");
+  const store = createPgProfileStore(db), handles = createPgPlayerHandles(db);
+  await store.put('p1', OK, 0);
+  await assert.rejects(store.put('p2', parseProfile({ ...OK, handle: ' ROOK_7 ' }), 0), (e) => e.status === 409 && e.code === 'handle_taken');
+  assert.equal(await store.get('p2'), undefined, 'the refused save stored nothing');
+  assert.deepEqual(await store.put('p1', { ...OK, timezone: 'Asia/Tokyo' }, 1), { ...OK, timezone: 'Asia/Tokyo' }, 'keeping your own handle is fine');
+  assert.deepEqual(await handles.findByHandle('rook_7'), { id: 'p1', handle: 'rook_7' });
+  assert.equal(await handles.findByHandle('nobody'), null);
+  await store.put('p1', { ...OK, handle: 'rook' }, 2);
+  assert.deepEqual(await store.put('p2', OK, 3), OK, 'a handle given up is free again');
+  assert.deepEqual(await handles.findByHandle('rook_7'), { id: 'p2', handle: 'rook_7' });
 });

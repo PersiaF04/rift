@@ -1,15 +1,17 @@
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { accountRoutes, createPgAccountStore, createSessionSigner } from './accounts/index.ts';
 import type { Db } from './db/ports.ts';
+import { createPgProblemReports, feedbackRoutes } from './feedback/index.ts';
 import { createRouter } from './http/router.ts';
 import type { Router } from './http/router.ts';
 import { dbIdempotency, inIdempotentTx } from './idempotency.ts';
 import { createPgKeeperSettings, keeperSettingsRoutes } from './keeper/index.ts';
 import { createPgLedgerStore, ledgerRoutes } from './ledger/index.ts';
-import { createPgProgressReader, createPgTrialStore, statusRoutes, trialRoutes } from './modules/progression/index.ts';
+import { createPgPlayHistory, createPgProgressReader, createPgTrialStore, echoRoutes, statusRoutes, trialRoutes } from './modules/progression/index.ts';
 import { appealListRoutes, createPgAppealStore, createPgProofIntake, createPgProofRifts, nonceRoutes, proofRiftTitles } from './modules/proof/index.ts';
-import { acceptRoutes, boardRoutes, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue } from './modules/quests-rota/index.ts';
+import { acceptRoutes, boardRoutes, createPgCustomQuestStore, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue, questRoutes } from './modules/quests-rota/index.ts';
 import type { Chore } from './modules/quests-rota/index.ts';
 import { createPgProfileStore, profileRoutes } from './profile/index.ts';
 
@@ -39,11 +41,14 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...accountRoutes({ accounts: { store: createPgAccountStore(db), now }, sessions }),
     ...statusRoutes({ progress, sessions, now }),
     ...trialRoutes({ trials, progress, sessions, now }),
+    ...echoRoutes({ history: createPgPlayHistory(db), sessions, choreName: async (id) => (await riftNames()).get(id) }),
     ...boardRoutes({ catalogue, gate, sessions, now }),
     ...acceptRoutes({ onBoard, starts, sessions, now }),
+    ...questRoutes({ store: createPgCustomQuestStore(db), gate, sessions, now }),
     ...profileRoutes({ store: createPgProfileStore(db), progress, sessions, now }),
     ...keeperSettingsRoutes({ store: createPgKeeperSettings(db), sessions, now }),
     ...ledgerRoutes({ store: createPgLedgerStore(db), sessions }),
+    ...feedbackRoutes({ reports: createPgProblemReports(inIdempotentTx(db), randomUUID), sessions, now }),
     ...appealListRoutes({ store: createPgAppealStore(db), titles: proofRiftTitles(createPgProofRifts(db), riftNames), sessions }),
     ...nonceRoutes({ opened: (p, r, at) => starts.opened(p, r, at), nonces: { store: createPgProofIntake(db).nonces, now }, sessions }),
   ], { idempotency: dbIdempotency(db) });
