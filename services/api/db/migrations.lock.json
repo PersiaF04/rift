@@ -15,6 +15,7 @@
   "keeper-settings.sql": "6d3baee249055598b1dd98845fe3d824ddab5acc2bd921d2b9dd42cdb66bb58c",
   "ledger.sql": "11d5df5f0fab1bb77ec6859255937d8081731e3fe299eefdfdc8dde9fab763fd",
   "limits.sql": "9591b137de626a7c665830775cb98ec71ef42e2fa5916435fb760145d6e76691",
+  "notification-inbox.sql": "86f289c72189d149a7ae233e0b783584bc3f6402e0d6b7e74d4d3d8513009aaa",
   "notification-settings.sql": "e06c39310470b902eeda272a54b61d7d3767e981270a549505ff5f7bcf6a41fc",
   "player-profiles.sql": "e26f0e2ec658a9a6035e133b2fd3cfe47a835be51d6a0734a7ca90b9f10c6a6b",
   "player_profiles_handle.sql": "c0954f38d498e46c56aa4e1db3c718af053df0236a1ce9e0b73fb2004cd4de53",
