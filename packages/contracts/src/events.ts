@@ -58,17 +58,16 @@ const enumValues = (k: string): ReadonlySet<string> | undefined => (Object.hasOw
 const isId = (v: unknown): v is string => typeof v === 'string' && ID_RE.test(v);
 const isTime = (v: unknown): boolean => typeof v === 'string' && ISO_RE.test(v) && !Number.isNaN(Date.parse(v));
 
-/** The envelope's first problem, checked in this order; undefined when the envelope is valid. */
-function envelopeError(input: Record<string, unknown>): string | undefined {
-  const extra = Object.keys(input).find((k) => !TOP_KEYS.has(k));
-  if (extra !== undefined) return `disallowed field: ${extra}`;
-  const eventName = own(input, 'eventName');
+type Envelope = { eventId: unknown; eventName: unknown; subjectId: unknown; occurredAt: unknown; schemaVersion: unknown };
+
+/** The envelope's first problem, checked in this order on the values read once; undefined when it is valid. */
+function envelopeError(e: Envelope): string | undefined {
   const checks: readonly [boolean, string][] = [
-    [isId(own(input, 'eventId')), 'invalid eventId'],
-    [typeof eventName === 'string' && EVENT_SET.has(eventName), 'unknown eventName'],
-    [isId(own(input, 'subjectId')), 'invalid subjectId'],
-    [isTime(own(input, 'occurredAt')), 'invalid occurredAt'],
-    [own(input, 'schemaVersion') === EVENT_SCHEMA_VERSION, 'unsupported schemaVersion'],
+    [isId(e.eventId), 'invalid eventId'],
+    [typeof e.eventName === 'string' && EVENT_SET.has(e.eventName), 'unknown eventName'],
+    [isId(e.subjectId), 'invalid subjectId'],
+    [isTime(e.occurredAt), 'invalid occurredAt'],
+    [e.schemaVersion === EVENT_SCHEMA_VERSION, 'unsupported schemaVersion'],
   ];
   return checks.find(([ok]) => !ok)?.[1];
 }
@@ -84,7 +83,11 @@ function propError(k: string, v: unknown): string | undefined {
 
 export function parseAnalyticsEvent(input: unknown): ParseResult<AnalyticsEvent> {
   if (!isRecord(input)) return { ok: false, error: 'event must be an object' };
-  const bad = envelopeError(input);
+  const extra = Object.keys(input).find((k) => !TOP_KEYS.has(k));
+  if (extra !== undefined) return { ok: false, error: `disallowed field: ${extra}` };
+  // Each field is read once and the value checked is the value returned (Devin on #763: a getter may answer differently twice).
+  const e: Envelope = { eventId: own(input, 'eventId'), eventName: own(input, 'eventName'), subjectId: own(input, 'subjectId'), occurredAt: own(input, 'occurredAt'), schemaVersion: own(input, 'schemaVersion') };
+  const bad = envelopeError(e);
   if (bad !== undefined) return { ok: false, error: bad };
   const rawProps = Object.hasOwn(input, 'props') ? input.props : {};
   if (!isRecord(rawProps)) return { ok: false, error: 'props must be an object' };
@@ -93,9 +96,8 @@ export function parseAnalyticsEvent(input: unknown): ParseResult<AnalyticsEvent>
     const why = propError(k, v);
     if (why !== undefined) return { ok: false, error: why };
   }
-  const text = (k: string) => own(input, k) as string;
   return { ok: true, value: {
-    eventId: text('eventId'), eventName: text('eventName') as EventName, subjectId: text('subjectId'), occurredAt: text('occurredAt'),
+    eventId: e.eventId as string, eventName: e.eventName as EventName, subjectId: e.subjectId as string, occurredAt: e.occurredAt as string,
     schemaVersion: EVENT_SCHEMA_VERSION, props: Object.fromEntries(entries) as EventProps,
   } };
 }

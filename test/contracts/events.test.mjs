@@ -46,3 +46,12 @@ test('each refusal names its first problem, envelope before props, in a fixed or
   assert.equal(error({ ...base, props: { isOffline: 'no' } }), 'invalid boolean prop: isOffline');
   assert.equal(error({ ...base, props: { note: 1 } }), 'disallowed prop: note');
 });
+
+test('the parsed event is the one checked: each envelope field is read once', () => {
+  let reads = 0;
+  const names = ['first_rift_cleared', 'arbitrary_event'];
+  const event = { ...base };
+  Object.defineProperty(event, 'eventName', { enumerable: true, get: () => names[Math.min(reads++, 1)] });
+  const parsed = parseAnalyticsEvent(event);
+  assert.deepEqual([parsed.ok, parsed.value?.eventName, reads], [true, 'first_rift_cleared', 1]);
+});
