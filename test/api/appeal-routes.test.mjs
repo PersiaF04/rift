@@ -57,3 +57,15 @@ test('explain: appellant reads the summary; others and unknown ids get 404', () 
   assert.equal((await get('nope', 'p1')).status, 404);
   assert.equal((await get(body.appealId)).status, 401);
 }));
+
+test('raise by proof path (the app’s appeal call): same reply and replay as the body route; bad ids are 404', () => withV1(setup().routes, async (call) => {
+  const viaPath = (id, headers) => call(`/v1/proofs/${id}/appeal`, { headers });
+  const a = await viaPath('00000000-0000-4000-8000-000000000001', auth('p1'));
+  assert.deepEqual([a.status, a.body.proofId, a.body.route], [201, '00000000-0000-4000-8000-000000000001', 'housemate']);
+  const replay = await post(call, { proofId: '00000000-0000-4000-8000-000000000001' }, auth('p1'));
+  assert.deepEqual([replay.status, replay.body.appealId], [200, a.body.appealId], 'one appeal whichever route raised it');
+  assert.equal((await viaPath('00000000-0000-4000-8000-000000000001', { 'idempotency-key': 'key-00000001' })).status, 401);
+  assert.equal((await viaPath('00000000-0000-4000-8000-000000000002', { authorization: auth('p1').authorization })).status, 400);
+  assert.equal((await viaPath('not-a-proof-id', auth('p1', 'key-00000004'))).status, 404);
+  assert.deepEqual(code(await viaPath('00000000-0000-4000-8000-000000000001', auth('p2'))), 'not_owner');
+}));

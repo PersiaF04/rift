@@ -29,4 +29,5 @@ export { appealRoutes } from './appeal-routes.ts';
 export { UNTITLED_RIFT, appealListRoutes, toAppAppealItem } from './appeal-list-routes.ts';
 export type { AppAppealItem, AppealListRouteDeps, ProofRiftTitles } from './appeal-list-routes.ts';
 export { createPgProofRifts, proofRiftTitles } from './proof-rifts-pg.ts';
+export { createPgProofLookup } from './proof-lookup-pg.ts';
 export type { ProofLookup, AppealRouteDeps } from './appeal-routes.ts';

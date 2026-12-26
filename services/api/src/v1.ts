@@ -11,7 +11,7 @@ import { createPgKeeperSettings, keeperSettingsRoutes } from './keeper/index.ts'
 import { createPgLedgerStore, createPgShareLinkStore, ledgerRoutes, ledgerShareRoutes, webOrigin } from './ledger/index.ts';
 import { createPgInbox, createPgNotificationSettings, inboxRoutes, notificationSettingsRoutes } from './notifications/index.ts';
 import { createPgPlayHistory, createPgProgressReader, createPgTrialStore, echoRoutes, statusRoutes, trialRoutes } from './modules/progression/index.ts';
-import { appealListRoutes, createPgAppealStore, createPgProofIntake, createPgProofRifts, nonceRoutes, proofRiftTitles } from './modules/proof/index.ts';
+import { appealListRoutes, appealRoutes, createPgAppealStore, createPgProofIntake, createPgProofLookup, createPgProofRifts, nonceRoutes, proofRiftTitles } from './modules/proof/index.ts';
 import { acceptRoutes, boardRoutes, createPgCustomQuestStore, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue, questRoutes } from './modules/quests-rota/index.ts';
 import type { Chore } from './modules/quests-rota/index.ts';
 import { createPgPrivacyFacts, privacySummaryRoutes } from './privacy/index.ts';
@@ -45,6 +45,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
   const ledgers = createPgLedgerStore(keyed);
   const origin = env.WEB_ORIGIN?.trim();
   const shares = origin ? ledgerShareRoutes({ links: { ledgers, links: createPgShareLinkStore(keyed), now }, sessions, origin: webOrigin(origin) }) : [];
+  const appeals = createPgAppealStore(keyed);
   const riftNames = async () => new Map((await catalogue()).map((c) => [c.id, c.name]));
   return createRouter([
     ...accountRoutes({ accounts: { store: createPgAccountStore(keyed), now }, sessions }),
@@ -62,7 +63,8 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...shares,
     ...privacySummaryRoutes({ facts: createPgPrivacyFacts(keyed), progress, sessions }),
     ...feedbackRoutes({ reports: createPgProblemReports(keyed, randomUUID), sessions, now }),
-    ...appealListRoutes({ store: createPgAppealStore(keyed), titles: proofRiftTitles(createPgProofRifts(keyed), riftNames), sessions }),
+    ...appealListRoutes({ store: appeals, titles: proofRiftTitles(createPgProofRifts(keyed), riftNames), sessions }),
+    ...appealRoutes({ appeals: { store: appeals, now }, sessions, proofs: createPgProofLookup(keyed) }),
     ...nonceRoutes({ opened: (p, r, at) => starts.opened(p, r, at), nonces: { store: createPgProofIntake(keyed).nonces, now }, sessions }),
   ], { idempotency: dbIdempotency(db) });
 }
