@@ -52,7 +52,19 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   }
   const text = Buffer.concat(chunks).toString('utf8').trim();
   if (!text) return {};
-  try { return JSON.parse(text); } catch { throw new HttpError(400, 'invalid_json'); }
+  let body: unknown;
+  try { body = JSON.parse(text); } catch { throw new HttpError(400, 'invalid_json'); }
+  if (holdsNul(body)) throw new HttpError(400, 'invalid_text', 'text cannot contain U+0000');
+  return body;
+}
+
+/** Postgres `text` and `jsonb` (the stored reply too) can't hold U+0000, so a body with one is refused before any
+ * store sees it, rather than failing its insert with a 500. Checks every string and key at any depth. */
+function holdsNul(v: unknown): boolean {
+  if (typeof v === 'string') return v.includes('\u0000');
+  if (Array.isArray(v)) return v.some(holdsNul);
+  if (v && typeof v === 'object') return Object.entries(v).some(([k, x]) => k.includes('\u0000') || holdsNul(x));
+  return false;
 }
 
 function compile(route: Route) {

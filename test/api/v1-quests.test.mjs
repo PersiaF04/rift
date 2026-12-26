@@ -39,12 +39,14 @@ test('POST /v1/quests needs a bearer token and a key; a bad body is a 422 with i
     assert.equal((await add(NEW, 'quest-key-3', {})).status, 401);
     assert.deepEqual([(await add(NEW)).status, (await add(NEW)).body.error.code], [400, 'idempotency_key_required']);
     const cases = [[{ ...NEW, kind: 'study' }, 'invalid_quest'], [{ ...NEW, cadence: 'monthly' }, 'invalid_quest'], [null, 'invalid_quest'],
-      [{ ...NEW, title: '  ' }, 'invalid_title'], [{ ...NEW, title: 'Read\u0000a chapter' }, 'invalid_title'], [{ ...NEW, effort: 4 }, 'invalid_effort'], [{ ...NEW, proofKind: 'camera' }, 'camera_not_gated'],
+      [{ ...NEW, title: '  ' }, 'invalid_title'], [{ ...NEW, effort: 4 }, 'invalid_effort'], [{ ...NEW, proofKind: 'camera' }, 'camera_not_gated'],
       [{ ...NEW, proofKind: 'linked_service' }, 'proof_kind_not_allowed']];
     for (const [i, [body, code]] of cases.entries()) {
       const res = await add(body, `quest-bad-${i}`);
       assert.deepEqual([res.status, res.body.error.code], [422, code], JSON.stringify(body));
     }
+    const nul = await add({ ...NEW, title: 'Read\u0000a chapter' }, 'quest-bad-nul');
+    assert.deepEqual([nul.status, nul.body.error.code], [400, 'invalid_text'], 'the router refuses U+0000 before the route');
     assert.deepEqual(await store.listByPlayer('p1'), []);
   });
 });

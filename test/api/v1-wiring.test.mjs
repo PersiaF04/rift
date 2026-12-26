@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from '../../services/api/src/server.ts';
 import { createV1 } from '../../services/api/src/v1.ts';
+import { readFileSync } from 'node:fs';
 import { freshDb, skip } from './helper.mjs';
 
 const SECRET = 'wiring-secret-wiring-secret-wiring-0';
@@ -11,6 +12,16 @@ test('without SESSION_SECRET no /v1 router is built', () => {
   assert.equal(createV1(db, {}), undefined);
   assert.equal(createV1(db, { SESSION_SECRET: '   ' }), undefined);
   assert.throws(() => createV1(db, { SESSION_SECRET: 'short' }), /at least 32/);
+});
+
+test('createV1 hands stores only the keyed db: raw `db` is used just to build it and the idempotency port', () => {
+  // A store on the raw pool checks out a second connection inside a keyed route while the key's transaction holds
+  // one, so a full pool deadlocks (#746, #749, #751). The one-connection-pool tests catch the routes they call; this
+  // catches a newly mounted store before anyone writes such a test.
+  const src = readFileSync(new URL('../../services/api/src/v1.ts', import.meta.url), 'utf8').replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, '');
+  const body = src.slice(src.indexOf('export function createV1('));
+  const uses = [...body.matchAll(/[\w.]*\(?\bdb\b[^,)]*/g)].map((m) => m[0]);
+  assert.deepEqual(uses, ['createV1(db: Db', 'inIdempotentTx(db', 'dbIdempotency(db'], 'give new stores `keyed`, not `db`');
 });
 
 test('sign in anonymously, read status, read and open a Rift from the board and get its nonce, all on Postgres', { skip }, async () => {
