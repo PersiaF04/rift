@@ -69,7 +69,8 @@ export function validateCustomQuest(input: CreateCustomQuestInput, gate: Verific
   const playerId = trimmed(input.playerId);
   if (!playerId) return { ok: false, reason: 'invalid_player_id' };
   const title = trimmed(input.title);
-  if (!title || title.length > MAX_TITLE_LENGTH) return { ok: false, reason: 'invalid_title' };
+  // Postgres text can't hold U+0000, so a title with one is refused here rather than failing the insert with a 500.
+  if (!title || title.length > MAX_TITLE_LENGTH || title.includes('\u0000')) return { ok: false, reason: 'invalid_title' };
   if (!isTaskType(input.taskType)) return { ok: false, reason: 'invalid_task_type' };
   if (!isEffort(input.effort)) return { ok: false, reason: 'invalid_effort' };
   if (!isProofKind(input.proofKind)) return { ok: false, reason: 'invalid_proof_kind' };
