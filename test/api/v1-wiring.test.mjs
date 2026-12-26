@@ -41,6 +41,8 @@ test('sign in anonymously, read status, read and open a Rift from the board and 
     assert.equal(await fetch(url('/v1/player/rank-trial'), { headers: bearer }).then((r) => r.json()), null);
     const trial = await fetch(url('/v1/player/rank-trial'), { method: 'POST', headers: { ...bearer, 'idempotency-key': 'wiring-trial-1' } });
     assert.deepEqual([trial.status, (await trial.json()).error.code], [409, 'below_threshold']);
+    const echoes = await fetch(url('/v1/echoes'), { headers: bearer }).then((r) => r.json());
+    assert.deepEqual([echoes.length > 0, echoes.every((e) => e.moments.length === 0 && !e.earnedAt)], [true, true]);
   } finally {
     await new Promise((r) => server.close(r));
     await done();
