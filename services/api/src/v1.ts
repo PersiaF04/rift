@@ -14,6 +14,7 @@ import { createPgPlayHistory, createPgProgressReader, createPgTrialStore, echoRo
 import { appealListRoutes, createPgAppealStore, createPgProofIntake, createPgProofRifts, nonceRoutes, proofRiftTitles } from './modules/proof/index.ts';
 import { acceptRoutes, boardRoutes, createPgCustomQuestStore, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue, questRoutes } from './modules/quests-rota/index.ts';
 import type { Chore } from './modules/quests-rota/index.ts';
+import { createPgPrivacyFacts, privacySummaryRoutes } from './privacy/index.ts';
 import { createPgProfileStore, profileRoutes } from './profile/index.ts';
 
 /** The chore catalogue the image ships (`.dockerignore` keeps `fixtures/chores`); read once; a failed read is retried. */
@@ -59,6 +60,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...inboxRoutes({ store: createPgInbox(keyed), sessions }),
     ...ledgerRoutes({ store: ledgers, sessions }),
     ...shares,
+    ...privacySummaryRoutes({ facts: createPgPrivacyFacts(keyed), progress, sessions }),
     ...feedbackRoutes({ reports: createPgProblemReports(keyed, randomUUID), sessions, now }),
     ...appealListRoutes({ store: createPgAppealStore(keyed), titles: proofRiftTitles(createPgProofRifts(keyed), riftNames), sessions }),
     ...nonceRoutes({ opened: (p, r, at) => starts.opened(p, r, at), nonces: { store: createPgProofIntake(keyed).nonces, now }, sessions }),
