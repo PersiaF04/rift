@@ -56,6 +56,7 @@ test('rejects disallowed proof kinds for a task type and invalid fields', () => 
     [{ playerId: '   ' }, 'invalid_player_id'],
     [{ title: '' }, 'invalid_title'],
     [{ title: 'x'.repeat(MAX_TITLE_LENGTH + 1) }, 'invalid_title'],
+    [{ title: 'Wipe\u0000counters' }, 'invalid_title'],
     [{ taskType: 'unknown' }, 'invalid_task_type'],
     [{ effort: 4 }, 'invalid_effort'],
     [{ proofKind: 'magic' }, 'invalid_proof_kind'],
