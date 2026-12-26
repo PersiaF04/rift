@@ -36,6 +36,10 @@ test('sign in anonymously, read status, open a Rift from the board and get its n
     assert.deepEqual(await accept(), opened);
     const nonce = await fetch(url(`/v1/rifts/${encodeURIComponent(riftId)}/nonce`), { method: 'POST', headers: bearer }).then((r) => r.json());
     assert.equal(typeof nonce.value, 'string');
+    // A new player is below the D threshold: no trial to show, and starting one is refused.
+    assert.equal(await fetch(url('/v1/player/rank-trial'), { headers: bearer }).then((r) => r.json()), null);
+    const trial = await fetch(url('/v1/player/rank-trial'), { method: 'POST', headers: { ...bearer, 'idempotency-key': 'wiring-trial-1' } });
+    assert.deepEqual([trial.status, (await trial.json()).error.code], [409, 'below_threshold']);
   } finally {
     await new Promise((r) => server.close(r));
     await done();

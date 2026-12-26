@@ -14,3 +14,5 @@ export type { RecordProofResult, StartTrialResult, TrialDeps } from './trial.ts'
 export { statusRoutes } from './status-routes.ts';
 export type { PlayerProgress, ProgressReader, StatusRouteDeps } from './status-routes.ts';
 export { createPgProgressReader } from './progress-pg.ts';
+export { trialRoutes } from './trial-routes.ts';
+export type { TrialRouteDeps } from './trial-routes.ts';
