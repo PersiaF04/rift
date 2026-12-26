@@ -34,6 +34,8 @@ test('postgres: the same answers, one outbox row per request, and racing request
   assert.deepEqual(sameKey[0], sameKey[1], 'a double-tap with one key gets one request back twice');
   const twoKeys = (await Promise.all([ask(store, 'p4', 'k4a'), ask(store, 'p4', 'k4b')])).map((r) => r.ok || r.error);
   assert.deepEqual(twoKeys.sort(), ['already_scheduled', true]);
-  assert.deepEqual((await outbox()).map((p) => p.playerId), ['p1', 'p3', 'p4']);
-  assert.equal((await db.query('SELECT count(*)::int AS n FROM account_deletions')).rows[0].n, 3);
+  const oneKeyTwoPlayers = (await Promise.all([ask(store, 'p5', 'k5'), ask(store, 'p6', 'k5')])).map((r) => r.ok || r.error);
+  assert.deepEqual(oneKeyTwoPlayers.sort(), ['idempotency_conflict', true], 'the UNIQUE key decides, never a 500');
+  assert.deepEqual((await outbox()).map((p) => p.playerId).slice(0, 3), ['p1', 'p3', 'p4']);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM account_deletions')).rows[0].n, 4);
 });

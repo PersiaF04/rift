@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { createPgDeletionScheduler } from './account/pg-deletion.ts';
+import { deletionRoutes } from './account/routes.ts';
 import { accountRoutes, createPgAccountStore, createSessionSigner } from './accounts/index.ts';
 import type { Db } from './db/ports.ts';
 import { createPgProblemReports, feedbackRoutes } from './feedback/index.ts';
@@ -61,6 +63,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...shares,
     ...feedbackRoutes({ reports: createPgProblemReports(keyed, randomUUID), sessions, now }),
     ...appealListRoutes({ store: createPgAppealStore(keyed), titles: proofRiftTitles(createPgProofRifts(keyed), riftNames), sessions }),
+    ...deletionRoutes({ store: createPgDeletionScheduler(keyed), sessions, now }),
     ...nonceRoutes({ opened: (p, r, at) => starts.opened(p, r, at), nonces: { store: createPgProofIntake(keyed).nonces, now }, sessions }),
   ], { idempotency: dbIdempotency(db) });
 }

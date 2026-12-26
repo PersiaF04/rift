@@ -47,7 +47,7 @@ export function rebalanceHousehold(household: HouseholdState, removedPlayerId: s
 }
 
 export async function requestAccountDeletion(
-  deps: { store: DeletionStore; now: () => number },
+  deps: { store: Pick<DeletionStore, 'scheduleDeletion'>; now: () => number },
   input: { playerId: string; confirmation: string; idempotencyKey: string },
 ): Promise<ScheduleResult> {
   if (input.confirmation !== DELETION_CONFIRMATION) return { ok: false, error: 'confirmation_mismatch' };
