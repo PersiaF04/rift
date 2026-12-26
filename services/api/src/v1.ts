@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { createPgDeletionScheduler } from './account/pg-deletion.ts';
 import { deletionRoutes } from './account/routes.ts';
+import { offerPlan, offerRoutes } from './billing/index.ts';
+import type { OfferEnv } from './billing/index.ts';
 import { accountRoutes, createPgAccountStore, createSessionSigner } from './accounts/index.ts';
 import type { Db } from './db/ports.ts';
 import { createPgProblemReports, feedbackRoutes } from './feedback/index.ts';
@@ -23,8 +25,11 @@ import { createPgProfileStore, profileRoutes } from './profile/index.ts';
 export const CATALOGUE_PATH = resolve(import.meta.dirname, '../../../fixtures/chores/catalogue.jsonl');
 const once = <T>(load: () => Promise<T>) => { let p: Promise<T> | undefined; return () => (p ??= load().catch((e: unknown) => { p = undefined; throw e; })); };
 
-/** WEB_ORIGIN: the web app's origin, which share links point at; unset, `POST /v1/ledger/:id/share` isn't served. */
-export type V1Env = { SESSION_SECRET?: string | undefined; WEB_ORIGIN?: string | undefined };
+/**
+ * WEB_ORIGIN: the web app's origin, which share links point at; unset, `POST /v1/ledger/:id/share` isn't served.
+ * BILLING_*: the plan the paywall offers (`offerPlan`); unset, `GET /v1/billing/offer` isn't served.
+ */
+export type V1Env = { SESSION_SECRET?: string | undefined; WEB_ORIGIN?: string | undefined } & OfferEnv;
 
 /**
  * The `/v1` business API on Postgres. Without SESSION_SECRET (from the host's secret store) no bearer token can be
@@ -47,6 +52,8 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
   const ledgers = createPgLedgerStore(keyed);
   const origin = env.WEB_ORIGIN?.trim();
   const shares = origin ? ledgerShareRoutes({ links: { ledgers, links: createPgShareLinkStore(keyed), now }, sessions, origin: webOrigin(origin) }) : [];
+  const plan = offerPlan(env);
+  const offer = plan ? offerRoutes({ plan, sessions }) : [];
   const appeals = createPgAppealStore(keyed);
   const riftNames = async () => new Map((await catalogue()).map((c) => [c.id, c.name]));
   return createRouter([
@@ -63,6 +70,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...inboxRoutes({ store: createPgInbox(keyed), sessions }),
     ...ledgerRoutes({ store: ledgers, sessions }),
     ...shares,
+    ...offer,
     ...privacySummaryRoutes({ facts: createPgPrivacyFacts(keyed), progress, sessions }),
     ...feedbackRoutes({ reports: createPgProblemReports(keyed, randomUUID), sessions, now }),
     ...appealListRoutes({ store: appeals, titles: proofRiftTitles(createPgProofRifts(keyed), riftNames), sessions }),

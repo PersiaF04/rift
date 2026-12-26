@@ -22,3 +22,5 @@ export { verifyPlayRtdnPush } from './play-rtdn.ts';
 export type { GoogleJwk, PlayRtdnFailure, PlayRtdnOptions, PlayRtdnResult } from './play-rtdn.ts';
 export { verifyAppleJws } from './apple-jws.ts';
 export type { AppleJwsFailure, AppleJwsOptions, AppleJwsResult } from './apple-jws.ts';
+export { BASE_FEATURES, describeFeatures, offerPlan, offerRoutes } from './offer-routes.ts';
+export type { AppPaywallOffer, OfferEnv, OfferPlan, OfferRouteDeps } from './offer-routes.ts';
