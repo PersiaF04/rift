@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { xpFor } from '@rift/rules';
 import { canTransition, createMemoryAppealStore, raiseAppeal, queueAppeals, decideAppeal, explainAppeal } from '../../services/api/src/modules/proof/index.ts';
+import { assertListForPlayer } from './appeal-list-scenario.mjs';
 
 const mk = () => {
   let t = 1_000_000, seq = 0;
@@ -83,4 +84,9 @@ test('decisionError guards the transition, the route and housemate self-decision
   assert.equal(decisionError({ ...open, route: 'council' }, by('council', 'p1')), null);
   assert.equal(decisionError({ ...open, status: 'upheld' }, by('housemate', 'p1')), 'already_decided');
   assert.equal(decisionError(open, by('housemate', 'p2', 'open')), 'already_decided');
+});
+
+test('listForPlayer returns only the caller\'s appeals, newest change first', async () => {
+  const { deps, store, tick } = mk();
+  await assertListForPlayer({ deps, store, tick });
 });
