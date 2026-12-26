@@ -88,3 +88,12 @@ test("a saved token is used as is; a failed mint sends nothing and its retry reu
   const noToken = fakeApi(() => new Response(JSON.stringify({ playerId: "p-1" }), { status: 201 }));
   assert.deepEqual(await createHttpProvider({ baseUrl: API, fetch: noToken.fetch, newKey: () => "k" }).getStatus(), { ok: false, error: { kind: "unavailable" } });
 });
+
+test("deleteAccount sends the typed-confirmation phrase the API checks, with the action's key", async () => {
+  const calls = [];
+  const receipt = { scheduledAt: "2026-12-26T09:00:00.000Z", hardDeleteBy: "2027-01-25T09:00:00.000Z" };
+  const http = createHttpProvider({ baseUrl: "https://api.staging.rift.example", tokens: signedIn(), fetch: async (url, init) => (calls.push({ url, init }), new Response(JSON.stringify(receipt), { status: 202 })) });
+  assert.deepEqual(await http.deleteAccount("delete-key-1"), { ok: true, value: receipt });
+  assert.deepEqual([calls[0].url, calls[0].init.method, JSON.parse(calls[0].init.body)], ["https://api.staging.rift.example/v1/privacy/delete", "POST", { confirmation: "DELETE MY ACCOUNT" }]);
+  assert.equal(calls[0].init.headers["idempotency-key"], "delete-key-1");
+});

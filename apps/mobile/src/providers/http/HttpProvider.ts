@@ -135,6 +135,7 @@ export function createHttpProvider({ baseUrl, fetch: doFetch = globalThis.fetch,
     },
     getPrivacySummary: () => send('GET', '/v1/privacy/summary'),
     exportData: (key) => send('POST', '/v1/privacy/export', { key }),
-    deleteAccount: (key) => send('POST', '/v1/privacy/delete', { key }),
+    // The screen calls this only once the player typed its phrase; the API wants DELETION_CONFIRMATION (services/api/src/account/deletion.ts) on the wire.
+    deleteAccount: (key) => send('POST', '/v1/privacy/delete', { body: { confirmation: 'DELETE MY ACCOUNT' }, key }),
   };
 }
