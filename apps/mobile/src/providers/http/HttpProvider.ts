@@ -1,4 +1,4 @@
-import type { AccountSession, ApiResult, AuthResult, IdempotencyKey } from '../../api/types.ts';
+import type { AccountSession, ApiError, ApiResult, AuthResult, IdempotencyKey } from '../../api/types.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
 export type HttpProviderOptions = { baseUrl: string | undefined; fetch?: typeof globalThis.fetch; traceparent?: () => string };
 export function parseApiBaseUrl(raw: string | undefined, envName = 'EXPO_PUBLIC_API_URL'): string {
@@ -11,12 +11,19 @@ export function parseApiBaseUrl(raw: string | undefined, envName = 'EXPO_PUBLIC_
 }
 
 const INVALID_STATUS = new Set([400, 409, 422]);
+const text = (v: unknown): v is string => typeof v === 'string';
+/** The API answers `{ error: { code, message } }` (services/api/src/http/router.ts); a bare message is kept for proxies. */
+function invalidError(data: { message?: unknown; error?: unknown } | null, statusText: string): ApiError {
+  const envelope = (data?.error && typeof data.error === 'object' ? data.error : {}) as { code?: unknown; message?: unknown };
+  const message = [envelope.message, data?.message, data?.error].find(text) ?? statusText;
+  return { kind: 'invalid', message, ...(text(envelope.code) ? { code: envelope.code } : {}) };
+}
 async function parseError(res: Response): Promise<ApiResult<never>> {
   if (res.status === 404) return { ok: false, error: { kind: 'not_found' } };
   if (res.status === 429) return { ok: false, error: { kind: 'rate_limited', retryAfterSeconds: Math.max(1, Number(res.headers.get('retry-after')) || 60) } };
   if (INVALID_STATUS.has(res.status)) {
-    const data = await res.json().catch(() => null) as { message?: string; error?: string } | null;
-    return { ok: false, error: { kind: 'invalid', message: data?.message ?? data?.error ?? res.statusText } };
+    const data = await res.json().catch(() => null) as { message?: unknown; error?: unknown } | null;
+    return { ok: false, error: invalidError(data, res.statusText) };
   }
   return { ok: false, error: { kind: 'unavailable' } };
 }

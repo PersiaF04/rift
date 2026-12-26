@@ -155,6 +155,6 @@ export type ApiError =
   | { kind: 'unavailable' }
   | { kind: 'rate_limited'; retryAfterSeconds: number }
   | { kind: 'not_found' }
-  | { kind: 'invalid'; message: string };
+  | { kind: 'invalid'; message: string; code?: string };
 
 export type ApiResult<T> = { ok: true; value: T } | { ok: false; error: ApiError };

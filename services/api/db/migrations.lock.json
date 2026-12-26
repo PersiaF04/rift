@@ -16,6 +16,7 @@
   "ledger.sql": "11d5df5f0fab1bb77ec6859255937d8081731e3fe299eefdfdc8dde9fab763fd",
   "limits.sql": "9591b137de626a7c665830775cb98ec71ef42e2fa5916435fb760145d6e76691",
   "player-profiles.sql": "e26f0e2ec658a9a6035e133b2fd3cfe47a835be51d6a0734a7ca90b9f10c6a6b",
+  "player_profiles_handle.sql": "c0954f38d498e46c56aa4e1db3c718af053df0236a1ce9e0b73fb2004cd4de53",
   "progression.sql": "5f78b961039be9f2b7c718ca1e9d24554999a8b5b7c15337ba4ce8b67e881bba",
   "proof.sql": "33830022aeb480191d8c4e4077bcbc3241bc1548f23ffd0a6d1378b62eec99cf",
   "proof_frames.sql": "950d51aad28b8f88d47b71947c9fcadf49e18f90a75866cd39f18703f080aff7",
@@ -27,5 +28,6 @@
   "social-friends.sql": "5063294fee63f974963d0cdf8d88e6b66bd9054d8ff2bca1955ed1c319bfe58e",
   "social-safety.sql": "812d6ffc9ce7fe73ca343e00dccef69ed5a257c221b002c84ea14f7ec3e6ff4d",
   "spot-checks.sql": "fea7c6b1aa99c27d8571706e87ba04bd68ab74bab9d1d82ea93ef9b8e0bb4ace",
-  "xp.sql": "dce15483d7eca6685b61fefbc16985c35c3409dac5f907b4ced78443bb6de4eb"
+  "xp.sql": "dce15483d7eca6685b61fefbc16985c35c3409dac5f907b4ced78443bb6de4eb",
+  "problem-reports.sql": "68160a230e2078d1600afc289290390ee1e41aab4897d5e7e6dea2fecfeae49d"
 }

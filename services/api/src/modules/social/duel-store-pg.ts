@@ -1,0 +1,82 @@
+import type { Db, Queryable, Row } from '../../db/ports.ts';
+import type { DuelResult, DuelStore, DuelTx, WeeklyDuel } from './duels.ts';
+
+/** A second duel for the same pair in the same ISO week (`weekly_duels_pair_week_idx`). */
+export class DuelPairTakenError extends Error { constructor() { super('duel_pair_taken'); } }
+/** An Idempotency-Key another challenger already used: never hand back someone else's duel. */
+export class DuelKeyConflictError extends Error { constructor() { super('idempotency_conflict'); } }
+
+const ms = (col: string) => `round(extract(epoch from ${col}) * 1000)::float8`;
+const DUEL_COLS = `id, week_key, challenger_id, opponent_id, ${ms('ends_at')} AS ends_ms, status, idempotency_key`;
+// ISO week ids (`2026-W51`) start on Monday 00:00 UTC; the Friends board and duels share that 168-hour window.
+const WEEK_START = `(to_date($2, 'IYYY-"W"IW')::timestamp AT TIME ZONE 'UTC')`;
+
+const toDuel = (r: Row): WeeklyDuel => ({
+  id: String(r.id), weekKey: String(r.week_key), challengerId: String(r.challenger_id), opponentId: String(r.opponent_id),
+  endsAt: Number(r.ends_ms), status: r.status as WeeklyDuel['status'], idempotencyKey: String(r.idempotency_key),
+});
+
+const toResult = (r: Row): DuelResult => {
+  const winnerId = (r.winner_id as string | null) ?? null;
+  return {
+    duelId: String(r.id), weekKey: String(r.week_key), challengerId: String(r.challenger_id), opponentId: String(r.opponent_id),
+    challengerXp: Number(r.challenger_xp), opponentXp: Number(r.opponent_xp), winnerId,
+    outcome: winnerId === null ? 'tie' : winnerId === r.challenger_id ? 'challenger' : 'opponent',
+    decidedAt: new Date(Number(r.decided_ms)).toISOString(), isolation: r.isolation_level as DuelResult['isolation'],
+  };
+};
+
+function duelTx(q: Queryable): DuelTx {
+  return {
+    async lockDuel(duelId) {
+      const { rows } = await q.query(`SELECT ${DUEL_COLS} FROM weekly_duels WHERE id = $1 FOR UPDATE`, [duelId]);
+      return rows[0] ? toDuel(rows[0]) : null;
+    },
+    async getResult(duelId) {
+      const { rows } = await q.query(
+        `SELECT d.id, d.week_key, d.challenger_id, d.opponent_id, r.challenger_xp, r.opponent_xp, r.winner_id, r.isolation_level,
+          ${ms('r.decided_at')} AS decided_ms FROM duel_results r JOIN weekly_duels d ON d.id = r.duel_id WHERE r.duel_id = $1`, [duelId]);
+      return rows[0] ? toResult(rows[0]) : null;
+    },
+    async sumWeeklyXp(playerId, weekKey) {
+      const { rows } = await q.query(
+        `SELECT COALESCE(SUM(xp), 0)::int AS xp FROM xp_grants
+         WHERE player_id = $1 AND granted_at >= ${WEEK_START} AND granted_at < ${WEEK_START} + interval '7 days'`, [playerId, weekKey]);
+      return Number(rows[0]?.xp ?? 0);
+    },
+    async saveResult(r) {
+      await q.query(
+        `INSERT INTO duel_results (duel_id, challenger_xp, opponent_xp, winner_id, decided_at, isolation_level) VALUES ($1, $2, $3, $4, $5, $6)`,
+        [r.duelId, r.challengerXp, r.opponentXp, r.winnerId, new Date(r.decidedAt), r.isolation]);
+      await q.query("UPDATE weekly_duels SET status = 'settled' WHERE id = $1", [r.duelId]);
+    },
+    async enqueueOutbox(event) {
+      await q.query('INSERT INTO outbox (topic, payload, created_at) VALUES ($1, $2, $3)',
+        [event.type, JSON.stringify(event.payload), new Date(event.payload.decidedAt)]);
+    },
+  };
+}
+
+/**
+ * Postgres DuelStore on `weekly_duels` and `duel_results` (services/api/db/duels.sql). `create` is idempotent on the
+ * client's key, and the pair-per-week unique index turns a second duel for the pair into `DuelPairTakenError`.
+ * `tx` runs settlement at the isolation the caller names (SERIALIZABLE), so the result, the `settled` status and the
+ * `duel.decided` outbox row commit together; the `duel_results` primary key backs that up.
+ */
+export function createPgDuelStore(db: Db): DuelStore {
+  return {
+    async create(duel) {
+      const ins = await db.query(
+        `INSERT INTO weekly_duels (id, week_key, challenger_id, opponent_id, ends_at, status, idempotency_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING RETURNING ${DUEL_COLS}`,
+        [duel.id, duel.weekKey, duel.challengerId, duel.opponentId, new Date(duel.endsAt), duel.status, duel.idempotencyKey]);
+      if (ins.rows[0]) return toDuel(ins.rows[0]);
+      const hit = await db.query(`SELECT ${DUEL_COLS} FROM weekly_duels WHERE idempotency_key = $1`, [duel.idempotencyKey]);
+      if (!hit.rows[0]) throw new DuelPairTakenError();
+      const existing = toDuel(hit.rows[0]);
+      if (existing.challengerId !== duel.challengerId) throw new DuelKeyConflictError();
+      return existing;
+    },
+    tx: (isolation, fn) => db.tx((q) => fn(duelTx(q)), { isolation }),
+  };
+}
