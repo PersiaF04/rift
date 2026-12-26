@@ -18,7 +18,6 @@ import { acceptRoutes, boardRoutes, createPgCustomQuestStore, createPgRiftStarts
 import type { Chore } from './modules/quests-rota/index.ts';
 import { createPgPrivacyFacts, privacySummaryRoutes } from './privacy/index.ts';
 import { createPgProfileStore, profileRoutes } from './profile/index.ts';
-import { createPgDuelStore, createPgFriendStore, duelRoutes } from './modules/social/index.ts';
 
 /** The chore catalogue the image ships (`.dockerignore` keeps `fixtures/chores`); read once; a failed read is retried. */
 export const CATALOGUE_PATH = resolve(import.meta.dirname, '../../../fixtures/chores/catalogue.jsonl');
@@ -50,8 +49,6 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
   const shares = origin ? ledgerShareRoutes({ links: { ledgers, links: createPgShareLinkStore(keyed), now }, sessions, origin: webOrigin(origin) }) : [];
   const appeals = createPgAppealStore(keyed);
   const riftNames = async () => new Map((await catalogue()).map((c) => [c.id, c.name]));
-  const profiles = createPgProfileStore(keyed);
-  const handle = async (playerId: string) => (await profiles.get(playerId))?.handle;
   return createRouter([
     ...accountRoutes({ accounts: { store: createPgAccountStore(keyed), now }, sessions }),
     ...statusRoutes({ progress, sessions, now }),
@@ -60,7 +57,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...boardRoutes({ catalogue, gate, sessions, now }),
     ...acceptRoutes({ onBoard, starts, sessions, now }),
     ...questRoutes({ store: createPgCustomQuestStore(keyed), gate, sessions, now }),
-    ...profileRoutes({ store: profiles, progress, sessions, now }),
+    ...profileRoutes({ store: createPgProfileStore(keyed), progress, sessions, now }),
     ...keeperSettingsRoutes({ store: createPgKeeperSettings(keyed), sessions, now }),
     ...notificationSettingsRoutes({ store: createPgNotificationSettings(keyed), sessions, now }),
     ...inboxRoutes({ store: createPgInbox(keyed), sessions }),
@@ -70,7 +67,6 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...feedbackRoutes({ reports: createPgProblemReports(keyed, randomUUID), sessions, now }),
     ...appealListRoutes({ store: appeals, titles: proofRiftTitles(createPgProofRifts(keyed), riftNames), sessions }),
     ...appealRoutes({ appeals: { store: appeals, now }, sessions, proofs: createPgProofLookup(keyed) }),
-    ...duelRoutes({ duels: createPgDuelStore(keyed), friends: createPgFriendStore(keyed), handle, sessions, now }),
     ...deletionRoutes({ store: createPgDeletionScheduler(keyed), sessions, now }),
     ...nonceRoutes({ opened: (p, r, at) => starts.opened(p, r, at), nonces: { store: createPgProofIntake(keyed).nonces, now }, sessions }),
   ], { idempotency: dbIdempotency(db) });
