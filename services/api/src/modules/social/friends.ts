@@ -13,7 +13,7 @@ export type FriendEntry = { friendId: string; myPrivacy: PrivacyLevel; theirPriv
 /** Structurally compatible with SafetyStore.isBlockedEitherWay. */
 export interface BlockPort { isBlockedEitherWay(a: string, b: string): Promise<boolean>; }
 export interface PlayerHandlePort { findByHandle(normalizedHandle: string): Promise<PlayerSummary | null>; }
-/** SQL enforces SERIALIZABLE + PK(player_a, player_b) + UNIQUE(idempotency_key). */
+/** SQL enforces a per-pair advisory lock at READ COMMITTED (FRIEND_ISOLATION) + PK(player_a, player_b) + UNIQUE(idempotency_key). */
 export interface FriendStore {
   getByIdempotencyKey(key: string): Promise<Friendship | null>;
   upsertFriendship(rec: Friendship): Promise<Friendship>;

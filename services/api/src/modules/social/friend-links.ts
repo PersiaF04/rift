@@ -53,6 +53,10 @@ async function assertRedeemable(deps: FriendLinkDeps, token: string, redeemerId:
   if (await deps.blocks.isBlockedEitherWay(redeemerId, link.creatorId)) throw new Error('friends: invalid or expired link');
 }
 
+/**
+ * Consumes the link, then writes the accepted friendship. Atomic only on one transaction: run it in a keyed route, with
+ * both stores on `inIdempotentTx(db)`, so a failed friendship write rolls the consume back and the link stays usable.
+ */
 export async function redeemFriendLink(
   deps: FriendLinkDeps,
   input: { idempotencyKey: string; redeemerId: string; token: string; privacy?: PrivacyLevel },
