@@ -5,6 +5,7 @@ import { randomUUID } from 'expo-crypto';
 import { Linking } from 'react-native';
 
 import { createKeyFactory } from '../api/idempotency.ts';
+import { billingModeFor, type BillingMode } from '../billing/mode.ts';
 import type { ArTracker } from '../lens/anchor.ts';
 import { createArRuntime } from '../lens/arRuntime.ts';
 import { loadNativeArBridge } from '../lens/nativeAr.ts';
@@ -25,6 +26,7 @@ const openSettings = () => Linking.openSettings();
 export const provider: RiftProvider = selectProvider(extra.providers, extra.replayScenario, {
   apiUrl: extra.apiUrl || process.env.EXPO_PUBLIC_API_URL, newKey: createKeyFactory(randomUUID),
 });
+export const billingMode: BillingMode = billingModeFor(extra.providers);
 const replayLens = createReplayLens(); // fake frames until the native camera module lands
 const runtime = createArRuntime({
   bridge: loadNativeArBridge(), baseReadDevice: replayLens.readDevice,

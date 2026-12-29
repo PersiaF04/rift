@@ -228,6 +228,7 @@ export const en = {
   'linked.kicker': 'KEEPER // LINKS', 'linked.intro': 'Linked services verify quests for you. Disconnect any time.',
   'invite.shareKicker': 'HOUSEHOLD // INVITE', 'invite.shareTitle': 'Show this to a housemate', 'invite.joinKicker': 'KEEPER // JOIN', 'invite.codeLabel': 'Invite code',
   'paywall.stayFree': 'Stay on Free',
+  'paywall.readOnlyNote': "Subscriptions aren't open in this build yet. Nothing can be bought or charged here, and free play keeps working.",
   'route.ReportProblem.title': 'Report a problem', 'route.ReportProblem.primary': 'Send report', 'route.ReportProblem.emptyTitle': 'Describe what went wrong', 'route.ReportProblem.emptyBody': 'Screenshots are redacted on this phone before anything leaves it.', 'route.ReportProblem.loading': 'Sending report', 'route.ReportProblem.errorTitle': "Your report didn't send", 'route.ReportProblem.offlineBody': "Your report didn't send. Try again when you are back online.",
   'report.kicker': 'KEEPER // REPORT', 'report.shotKicker': 'KEEPER // SCREENSHOT', 'report.shotTitle': 'Screenshot (optional)',
   'report.prompt': 'What went wrong?', 'report.inputLabel': 'Describe the problem', 'report.inputPlaceholder': 'Tell us what happened', 'report.removeShot': 'Remove screenshot', 'report.done': 'Done', 'report.backHome': 'Back to RIFT',
