@@ -11,7 +11,7 @@ import { createSubscriptionLayer, type SubscriptionLayer } from '../billing/subs
 import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
-import { provider } from '../providers/index.ts';
+import { billingMode, provider } from '../providers/index.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
 import { space } from '../theme/tokens.ts';
@@ -19,7 +19,7 @@ import { useTheme } from '../theme/useTheme.ts';
 import { Button } from '../ui/Button.tsx';
 import { SystemPanel } from '../ui/SystemPanel.tsx';
 import { previewState } from './load.ts';
-import { SubscriptionScreen } from './SubscriptionScreen.tsx';
+import { ReadOnlyOffer, SubscriptionScreen } from './SubscriptionScreen.tsx';
 
 type Props = NativeStackScreenProps<ParamList, RouteName>;
 type OfferResult = ApiResult<PaywallOffer>;
@@ -48,7 +48,8 @@ export function PaywallScreen({ navigation, route: nav }: Props) {
   const { color } = useTheme();
   const [state, setState] = useState<ScreenState<PaywallOffer>>({ kind: 'loading' });
   const preview = nav.params?.state;
-  const activePreview = preview === 'active' || preview === 'confirming-cancel';
+  // The subscribed previews buy through the sandbox store, so they exist only in sandbox mode.
+  const activePreview = billingMode === 'sandbox' && (preview === 'active' || preview === 'confirming-cancel');
   const layer = useMemo(() => createPreviewLayer(activePreview), [activePreview]);
   const initialCancelStep = useMemo<CancelStep | undefined>(
     () => (preview === 'confirming-cancel' ? { kind: 'confirming' } : undefined),
@@ -78,6 +79,7 @@ export function PaywallScreen({ navigation, route: nav }: Props) {
     );
   }
 
+  if (billingMode === 'read-only') return <ReadOnlyOffer offer={state.data} onStayFree={stayFree} />;
   return <SubscriptionScreen layer={layer} offer={state.data} initialCancelStep={initialCancelStep} />;
 }
 

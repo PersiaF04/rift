@@ -76,6 +76,24 @@ function SummaryPanel({ snapshot, view, notice, onBuy, onRestore }: {
   );
 }
 
+// Over HTTP there is no live store yet (billing/mode.ts): the server's offer and tiers are
+// shown, with no Subscribe or Restore, so nothing can fake an entitlement.
+export function ReadOnlyOffer({ offer, onStayFree }: { offer: PaywallOffer; onStayFree: () => void }) {
+  const { color } = useTheme();
+  const view = paywallView(offer);
+  return (
+    <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
+      <SystemPanel kicker={t('subscription.kicker')} title={view.headline} accent>
+        <Text variant="label">{view.priceLine}</Text>
+        <Text variant="caption" muted>{view.trialTerms}</Text>
+        <Text accessibilityLiveRegion="polite">{t('paywall.readOnlyNote')}</Text>
+        <Button variant="secondary" label={t('paywall.stayFree')} onPress={onStayFree} />
+      </SystemPanel>
+      <TierPanel view={view} />
+    </ScrollView>
+  );
+}
+
 export function SubscriptionScreen({ layer, offer, initialCancelStep }: Props) {
   const { color } = useTheme();
   const [screen, setScreen] = useState<ScreenState<BillingSnapshot>>({ kind: 'loading' });
