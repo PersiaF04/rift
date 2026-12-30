@@ -44,10 +44,11 @@ function duelTx(q: Queryable): DuelTx {
           ${ms('r.decided_at')} AS decided_ms FROM duel_results r JOIN weekly_duels d ON d.id = r.duel_id WHERE r.duel_id = $1`, [duelId]);
       return rows[0] ? toResult(rows[0]) : null;
     },
-    async sumWeeklyXp(playerId, weekKey) {
+    async sumWeeklyXp(playerId, weekKey, since) {
       const { rows } = await q.query(
         `SELECT COALESCE(SUM(xp), 0)::int AS xp FROM xp_grants
-         WHERE player_id = $1 AND granted_at >= ${WEEK_START} AND granted_at < ${WEEK_START} + interval '7 days'`, [playerId, weekKey]);
+         WHERE player_id = $1 AND granted_at >= ${WEEK_START} AND granted_at < ${WEEK_START} + interval '7 days'
+           AND granted_at >= $3`, [playerId, weekKey, new Date(since)]);
       return Number(rows[0]?.xp ?? 0);
     },
     async saveResult(r) {

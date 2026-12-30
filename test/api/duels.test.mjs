@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DUEL_SETTLEMENT_ISOLATION, decideWinner, createWeeklyDuel, settleWeeklyDuel,
+  DUEL_SETTLEMENT_ISOLATION, applyDuelEvent, decideWinner, createWeeklyDuel, settleWeeklyDuel,
 } from '../../services/api/src/modules/social/duels.ts';
 
 function createMemoryDuelStore() {
@@ -67,6 +67,8 @@ test('duel race: concurrent settlements run at SERIALIZABLE and decide once', as
   const duel = await createWeeklyDuel(deps, {
     weekKey: '2026-W51', challengerId: 'p1', opponentId: 'p2', endsAt: 5000, idempotencyKey: 'k-race',
   });
+  await assert.rejects(settleWeeklyDuel(deps, duel.id), /pending, not active/);
+  assert.equal((await applyDuelEvent(deps, duel.id, { type: 'accept', by: 'p2' })).ok, true);
   store.setXp('p1', '2026-W51', 420);
   store.setXp('p2', '2026-W51', 310);
   await assert.rejects(settleWeeklyDuel(deps, duel.id), /not ended/);
