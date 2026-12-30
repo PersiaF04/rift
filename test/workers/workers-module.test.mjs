@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorkersModule, pgJudgeDeps, PRUNE_EVERY_MS } from '../../services/workers/src/module.ts';
+import { EXPIRY_SWEEP_LIMIT } from '../../services/api/src/modules/social/index.ts';
 import { createMemoryJobQueue } from '../../services/workers/src/queue.ts';
 import { freshDb, skip } from '../api/helper.mjs';
 
@@ -123,6 +124,35 @@ test('workers module: a drain runs the duel expiry sweep with the prune, at most
     t = PRUNE_EVERY_MS;
     await mod.tick();
     assert.deepEqual(ran, ['prune@0', 'expire@0', `prune@${PRUNE_EVERY_MS}`, `expire@${PRUNE_EVERY_MS}`]);
+  } finally { await mod.stop(); }
+});
+
+test('workers module: a full expiry batch is followed at once by the next, until one comes back short', async () => {
+  const batches = [EXPIRY_SWEEP_LIMIT, EXPIRY_SWEEP_LIMIT, 3, EXPIRY_SWEEP_LIMIT];
+  const mod = createWorkersModule(noDb, {}, { judge: fakes().judge, intervalMs: 3_600_000, checkDb: async () => {}, now: () => 0,
+    prune: async () => 0, expire: async () => batches.shift() });
+  try {
+    await mod.tick();
+    assert.deepEqual(batches, [EXPIRY_SWEEP_LIMIT], 'three batches in one minute, the fourth waits for the next');
+  } finally { await mod.stop(); }
+});
+
+test('workers module: housekeeping failing three minutes running makes it unready despite good drains between', async () => {
+  let t = 0, broken = true;
+  const mod = createWorkersModule(noDb, {}, { judge: fakes().judge, intervalMs: 3_600_000, checkDb: async () => {}, now: () => t, onError: () => {},
+    prune: async () => 0, expire: async () => { if (broken) throw new Error('db down'); return 0; } });
+  try {
+    for (let minute = 0; minute < 3; minute++) {
+      t = minute * PRUNE_EVERY_MS;
+      await mod.tick();
+      t += 1;
+      await mod.tick(); // a drain inside the minute skips housekeeping and succeeds
+    }
+    await assert.rejects(mod.checkReady(), /last 3 housekeeping runs failed/);
+    broken = false;
+    t = 3 * PRUNE_EVERY_MS;
+    await mod.tick();
+    await mod.checkReady();
   } finally { await mod.stop(); }
 });
 

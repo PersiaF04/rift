@@ -1,7 +1,7 @@
 import { dbUrlOf, probeTcp, type Env } from '../../runtime.ts';
 import type { Db } from '../../api/src/db/ports.ts';
 import { createPgProofIntake, pruneNonces } from '../../api/src/modules/proof/index.ts';
-import { createPgDuelStore, expireLapsedDuels } from '../../api/src/modules/social/index.ts';
+import { EXPIRY_SWEEP_LIMIT, createPgDuelStore, expireLapsedDuels } from '../../api/src/modules/social/index.ts';
 import type { JudgeDeps } from './judge.ts';
 import { runJudgeLoop } from './loop.ts';
 import { createPgJobQueue } from './pg-queue.ts';
@@ -41,12 +41,19 @@ export function createWorkersModule(db: Db, env: Env = process.env, opts: Worker
   const prune = opts.prune ?? (() => pruneNonces({ store: createPgProofIntake(db).nonces, now }));
   const expire = opts.expire ?? (() => expireLapsedDuels({ store: createPgDuelStore(db), now }));
   let prunedAt = -Infinity;
+  // Housekeeping runs once a minute, so its failures are counted apart from drains: the drains between
+  // two failed minutes succeed and would otherwise reset the count before `checkReady` could see it.
+  let choreFailures = 0;
+  const housekeeping = async () => {
+    await prune();
+    // A full batch means more may have lapsed: keep going now rather than a minute late.
+    while (await expire() >= EXPIRY_SWEEP_LIMIT);
+  };
   const drain = async () => {
     await runJudgeLoop(judge);
     if (now() - prunedAt < PRUNE_EVERY_MS) return;
     prunedAt = now();
-    await prune();
-    await expire();
+    await housekeeping().then(() => { choreFailures = 0; }, (err: unknown) => { choreFailures++; throw err; });
   };
   let running: Promise<void> | undefined;
   let stopped = false;
@@ -63,6 +70,7 @@ export function createWorkersModule(db: Db, env: Env = process.env, opts: Worker
     tick,
     async checkReady() {
       if (failures >= MAX_FAILED_DRAINS) throw new Error(`workers: last ${failures} drains failed`);
+      if (choreFailures >= MAX_FAILED_DRAINS) throw new Error(`workers: last ${choreFailures} housekeeping runs failed`);
       await (opts.checkDb ?? (() => probeTcp(dbUrlOf(env))))();
     },
     async stop() { stopped = true; clearInterval(timer); await running; },
