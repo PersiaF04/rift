@@ -1,6 +1,7 @@
 import { dbUrlOf, probeTcp, type Env } from '../../runtime.ts';
 import type { Db } from '../../api/src/db/ports.ts';
 import { createPgProofIntake, pruneNonces } from '../../api/src/modules/proof/index.ts';
+import { createPgDuelStore, expireLapsedDuels } from '../../api/src/modules/social/index.ts';
 import type { JudgeDeps } from './judge.ts';
 import { runJudgeLoop } from './loop.ts';
 import { createPgJobQueue } from './pg-queue.ts';
@@ -10,12 +11,12 @@ import { createPgVerdictSink } from './verdict-sink.ts';
 
 /** Consecutive failed drains after which `checkReady` reports not ready; one success resets the count. */
 const MAX_FAILED_DRAINS = 3;
-/** How often a drain also deletes expired capture nonces (the TTL job in proof_nonces.sql). */
+/** How often a drain also deletes expired capture nonces (the TTL job in proof_nonces.sql) and expires lapsed duel challenges. */
 export const PRUNE_EVERY_MS = 60_000;
 
 /** `tick` runs one drain of the proof queue; ticks never overlap. */
 export type WorkersModule = { readonly name: 'workers'; tick(): Promise<void>; checkReady(): Promise<void>; stop(): Promise<void> };
-export type WorkersModuleOptions = { judge?: JudgeDeps; intervalMs?: number; now?: () => number; checkDb?: () => Promise<void>; onError?: (err: unknown) => void; prune?: () => Promise<number> };
+export type WorkersModuleOptions = { judge?: JudgeDeps; intervalMs?: number; now?: () => number; checkDb?: () => Promise<void>; onError?: (err: unknown) => void; prune?: () => Promise<number>; expire?: () => Promise<number> };
 
 /** Default judge wiring: Postgres job queue and verdict sink, vendors picked by RIFT_PROVIDERS behind the router. */
 export function pgJudgeDeps(db: Db, env: Env, now: () => number = Date.now): JudgeDeps {
@@ -30,19 +31,22 @@ export function pgJudgeDeps(db: Db, env: Env, now: () => number = Date.now): Jud
  * The proof workers as an in-process module beside the API (same pattern as notifier and realtime).
  * Every `intervalMs` it drains the job queue with `runJudgeLoop`; no transaction is held across a vendor call.
  * A failed drain is reported and retried next tick; the job's lease expiry redelivers anything half-done.
- * At most every PRUNE_EVERY_MS a drain also prunes expired nonces, so `POST /v1/rifts/:id/nonce` rows don't pile up.
+ * At most every PRUNE_EVERY_MS a drain also prunes expired nonces, so `POST /v1/rifts/:id/nonce` rows don't pile up,
+ * and runs the duel expiry sweep, so a challenge nobody answered stops showing as pending within a minute of its deadline.
  */
 export function createWorkersModule(db: Db, env: Env = process.env, opts: WorkersModuleOptions = {}): WorkersModule {
   const judge = opts.judge ?? pgJudgeDeps(db, env, opts.now);
   const onError = opts.onError ?? ((err) => console.error('workers: judge drain failed', err));
   const now = opts.now ?? Date.now;
   const prune = opts.prune ?? (() => pruneNonces({ store: createPgProofIntake(db).nonces, now }));
+  const expire = opts.expire ?? (() => expireLapsedDuels({ store: createPgDuelStore(db), now }));
   let prunedAt = -Infinity;
   const drain = async () => {
     await runJudgeLoop(judge);
     if (now() - prunedAt < PRUNE_EVERY_MS) return;
     prunedAt = now();
     await prune();
+    await expire();
   };
   let running: Promise<void> | undefined;
   let stopped = false;
