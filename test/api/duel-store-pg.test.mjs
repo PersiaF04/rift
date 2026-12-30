@@ -102,11 +102,11 @@ test('pg settlement scores only XP granted from the opponent\'s acceptance onwar
   assert.deepEqual([result.challengerXp, result.opponentXp, result.winnerId], [10, 40, 'p2']);
 }));
 
-test('pg migration backfills a duel settled before it with its result\'s end time and winner', { skip }, async (t) => {
+test('pg backfill migration gives a duel settled before it its result\'s end time and winner', { skip }, async (t) => {
   const { db, done } = await freshDb({ migrate: false });
   t.after(done);
   const files = await loadMigrations();
-  await runMigrations(db, files.filter((f) => f.name <= 'duels.sql'));
+  await runMigrations(db, files.filter((f) => f.name <= 'duels_lifecycle.sql'));
   for (const [id, winner] of [['d1', 'p1'], ['d2', null]]) {
     await db.query(`INSERT INTO weekly_duels (id, week_key, challenger_id, opponent_id, ends_at, status, idempotency_key)
       VALUES ($1, '2026-W51', 'p1', $3, $2, 'settled', $1)`, [id, new Date(NEXT_MON), `o-${id}`]);
