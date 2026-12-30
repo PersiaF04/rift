@@ -1,6 +1,7 @@
-import type { ApiError, ApiResult, AppealItem, AuthErrorKind, AuthResult, ClaimResult, Household, IdempotencyKey, LinkedService, PlayerProfile, ProofSubmission, Rift } from '../../api/types.ts';
+import type { ApiError, ApiResult, AppealItem, AuthErrorKind, AuthResult, ClaimResult, DuelActionReceipt, Household, IdempotencyKey, LinkedService, PlayerProfile, ProofSubmission, Rift } from '../../api/types.ts';
 import { buildAuditQueue } from '../../audit/sample.ts';
 import { firstClaim } from '../../house/rota.ts';
+import { moveDuel } from '../../social/duel-moves.ts';
 import type { RiftProvider } from '../RiftProvider.ts';
 import { recordings as defaults, type Recordings } from './recordings.ts';
 
@@ -54,6 +55,7 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
   let trial = recordings.trial;
   let profile: PlayerProfile | null = scenario === 'empty' ? null : recordings.profile;
   let social = recordings.social;
+  const challenged = new Set<string>(); // duels this player sent: only the challenger may cancel
   let keeperSettings = recordings.keeperSettings;
   let notificationSettings = recordings.notificationSettings;
   const rifts = scenario === 'empty' ? [] : [...recordings.board.rifts];
@@ -217,8 +219,20 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
         const open = social.duels.find((d) => d.opponentId === opponentId && (d.status === 'pending' || d.status === 'active'));
         if (open) return open;
         const duel = { duelId: `duel-${++sequence}`, opponentId, opponentName: friend.name, status: 'pending' as const, myXp: 0, opponentXp: 0, endsAt: social.resetsAt };
+        challenged.add(duel.duelId);
         return (social = { ...social, duels: [...social.duels, duel] }), duel;
       });
+    },
+    async respondDuel(duelId, action, key) {
+      const seen = applied.get(key);
+      if (seen) return seen as ApiResult<DuelActionReceipt>;
+      const duel = social.duels.find((d) => d.duelId === duelId);
+      const move = duel && moveDuel(social.duels, duel, action, challenged.has(duelId));
+      if (!move?.ok) {
+        const error: ApiError = move ? { kind: 'invalid', message: `This duel can't ${action} now.`, code: move.reason } : { kind: 'not_found' };
+        return reply(() => null).then((r) => (r.ok ? { ok: false as const, error } : r));
+      }
+      return once(key, () => ((social = { ...social, duels: move.duels }), move.receipt));
     },
     getKeeperSettings: () => reply(() => keeperSettings),
     saveKeeperSettings: (next, key) => once(key, () => (keeperSettings = { ...next, updatedAt: new Date().toISOString() })),

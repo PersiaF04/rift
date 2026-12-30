@@ -1,5 +1,5 @@
 import type {
-  AccountSession, ActiveRift, ApiResult, AppealItem, AppealReceipt, AuthRequest, AuthResult, ClaimResult, Duel, Echo, HouseChatLinkInput, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare, LinkedService,
+  AccountSession, ActiveRift, ApiResult, AppealItem, AppealReceipt, AuthRequest, AuthResult, ClaimResult, Duel, DuelAction, DuelActionReceipt, Echo, HouseChatLinkInput, IdempotencyKey, InboxItem, KeeperSettings, KeeperSettingsInput, Ledger, LedgerShare, LinkedService,
   NewQuest, NotificationSettings, PaywallOffer, PlayerProfile, PlayerStatus, ProblemReportReceipt, ProblemReportSubmission, ProfileInput, ProofNonce, ProofReceipt, ProofSubmission,
   QuestBoard, RankTrial, Rift, SocialBoard, Verdict, Household, HouseholdDraft,
 } from '../api/types.ts';
@@ -52,6 +52,8 @@ export interface RiftProvider {
   saveKeeperSettings(settings: KeeperSettingsInput, key: IdempotencyKey): Promise<ApiResult<KeeperSettings>>;
   getSocial(): Promise<ApiResult<SocialBoard>>;
   challengeDuel(opponentId: string, key: IdempotencyKey): Promise<ApiResult<Duel>>;
+  // Accept, decline or cancel a pending duel, or forfeit an active one; a refused move is `invalid` with the server's reason as `code`.
+  respondDuel(duelId: string, action: DuelAction, key: IdempotencyKey): Promise<ApiResult<DuelActionReceipt>>;
   getInbox(): Promise<ApiResult<InboxItem[]>>;
   getNotificationSettings(): Promise<ApiResult<NotificationSettings>>;
   saveNotificationSettings(settings: NotificationSettings, key: IdempotencyKey): Promise<ApiResult<NotificationSettings>>;
