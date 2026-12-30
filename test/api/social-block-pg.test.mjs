@@ -52,3 +52,39 @@ test('pg block takes the friendship row lock: a challenge check in flight finish
   await block;
   assert.equal(await createPgDuelOpponents(db).canChallenge('p2', 'p1'), false, 'the next challenge sees the block');
 }));
+
+const claimed = (db, ...ids) => Promise.all(ids.map((id) => db.query("INSERT INTO players (id, status, created_at) VALUES ($1, 'claimed', now())", [id])));
+const join = (db, household, ...ids) => Promise.all(ids.map((id) => db.query("INSERT INTO household_members (household_id, player_id, role) VALUES ($1, $2, 'member')", [household, id])));
+
+test('pg opponents: a claimed, unblocked housemate can be challenged without a friendship (§5)', { skip }, (t) => withDb(t, async ({ db }) => {
+  await claimed(db, 'p1', 'p2', 'p3', 'p4', 'p5');
+  await db.query("INSERT INTO players (id, status, created_at) VALUES ('anon', 'anonymous', now())");
+  await join(db, 'h1', 'p1', 'p2', 'p4', 'anon');
+  await join(db, 'h2', 'p3', 'p5');
+  await db.query("INSERT INTO player_blocks (blocker_id, blocked_id, created_at) VALUES ('p4', 'p1', now())");
+  const opponents = createPgDuelOpponents(db);
+  assert.equal(await opponents.canChallenge('p1', 'p2'), true, 'housemates');
+  assert.equal(await opponents.canChallenge('p2', 'p1'), true, 'either way round');
+  assert.equal(await opponents.canChallenge('p1', 'p3'), false, 'different households, not friends');
+  assert.equal(await opponents.canChallenge('p1', 'p4'), false, 'a block either way');
+  assert.equal(await opponents.canChallenge('p1', 'anon'), false, 'an anonymous housemate plays solo (§1)');
+}));
+
+test('pg block takes the players rows lock: a housemates\' challenge in flight finishes first, then sees the block', { skip }, (t) => withDb(t, async ({ db }) => {
+  await claimed(db, 'p1', 'p2');
+  await join(db, 'h1', 'p1', 'p2');
+  let finish, blocked = false;
+  const inFlight = new Promise((r) => { finish = r; });
+  const challenge = db.tx(async (q) => {
+    const ok = await createPgDuelOpponents(q).canChallenge('p2', 'p1');
+    await inFlight;
+    return ok;
+  }, { isolation: 'READ COMMITTED' });
+  await new Promise((r) => setTimeout(r, 100));
+  const block = pgBlockPlayer(db, 'p1', 'p2', () => NOON).then(() => { blocked = true; });
+  await new Promise((r) => setTimeout(r, 200));
+  try { assert.equal(blocked, false, 'the block waits for the challenge in flight, with no friendship row to lock'); } finally { finish(); }
+  assert.equal(await challenge, true, 'the challenge that held the lock first goes through');
+  await block;
+  assert.equal(await createPgDuelOpponents(db).canChallenge('p2', 'p1'), false, 'the next challenge sees the block');
+}));
