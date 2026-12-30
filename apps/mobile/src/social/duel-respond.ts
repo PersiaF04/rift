@@ -1,4 +1,5 @@
 import type { ApiResult, Duel, DuelAction, DuelActionReceipt } from '../api/types.ts';
+import type { ChallengeState } from './social.ts';
 
 /**
  * The §5 moves the Friends screen offers on one duel row. Either side can forfeit an active duel. A pending duel this
@@ -20,14 +21,25 @@ export function afterMove(duels: readonly Duel[], receipt: DuelActionReceipt): D
   return duels.map((d) => (d.duelId === receipt.duelId && status ? { ...d, status } : d));
 }
 
+/** The board with a challenge's duel on it, applied to the board as it is now so a move that landed first stays. */
+export const withDuel = (duels: readonly Duel[], duel: Duel): Duel[] => [...duels.filter((d) => d.duelId !== duel.duelId), duel];
+
+/** A move ends the "Challenge sent" line only for that duel; another challenge's retry and its key stay. */
+export const challengeAfterMove = (c: ChallengeState, duelId: string): ChallengeState =>
+  (c.kind === 'sent' && c.duel.duelId === duelId ? { kind: 'idle' } : c);
+
 const DONE: Record<DuelAction, string> = {
   accept: 'Duel accepted. XP counts from now.', decline: 'Duel declined.', cancel: 'Challenge cancelled.', forfeit: 'Duel forfeited.',
 };
 
-/** What the screen says after a move, so a failed one is never silent. */
+/**
+ * What the screen says after a move, so a failed one is never silent. A lost response (offline, a 5xx) may follow a
+ * commit, so its outcome is unknown; the retry reuses the move's key, so it can't apply twice.
+ */
 export function moveNote(r: ApiResult<DuelActionReceipt>, action: DuelAction, opponentName: string): string {
   if (r.ok) return `${DONE[action]} (${opponentName})`;
-  if (r.error.kind === 'offline') return `You're offline. The duel with ${opponentName} didn't change. Try again when you are back.`;
+  if (r.error.kind === 'offline') return `You're offline, so the move on the duel with ${opponentName} isn't confirmed. Try again when you are back; it won't apply twice.`;
+  if (r.error.kind === 'unavailable') return `The move on the duel with ${opponentName} isn't confirmed. Try again; it won't apply twice.`;
   if (r.error.kind === 'invalid' || r.error.kind === 'not_found') return `The duel with ${opponentName} has already changed.`;
   return `The duel with ${opponentName} didn't change. Try again.`;
 }
