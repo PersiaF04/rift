@@ -5,12 +5,15 @@ import { weekEndsAt } from './board.ts';
 import type { BoardFriend, BoardPlayer } from './board.ts';
 import type { PrivacyLevel } from './friends.ts';
 
-/** Everyone the viewer's `SocialBoard` names, read at one moment; null for a player the server doesn't know. */
-export type SocialSnapshot = { me: BoardPlayer; friends: BoardFriend[]; housemates: BoardPlayer[] };
+/** Everyone the viewer's `SocialBoard` names, read at one moment; `housemates` is null without an open household. */
+export type SocialSnapshot = { me: BoardPlayer; friends: BoardFriend[]; housemates: BoardPlayer[] | null };
 /** Port. */
 export interface SocialReader { read(playerId: string, now: number): Promise<SocialSnapshot | null> }
 
-type Row = { id: string; kind: 'me' | 'friend' | 'housemate'; privacy: PrivacyLevel | null; handle: string | null; rank: Rank; xp: number };
+type Row = {
+  id: string; kind: 'me' | 'friend' | 'housemate'; privacy: PrivacyLevel | null; handle: string | null; rank: Rank;
+  xp: number; clears: number; last_ms: number | null; housed: boolean;
+};
 
 const WEEK = 7 * 86_400_000;
 
@@ -18,7 +21,8 @@ const WEEK = 7 * 86_400_000;
  * Postgres reader in one read-only statement, so every row comes from one snapshot at READ COMMITTED and it can run
  * on a keyed route's connection. Friends are accepted friendships, not blocked either way (as `listFriends`), with the
  * privacy level they chose toward the viewer. Housemates share the viewer's newest open household (as the privacy
- * summary picks it). Weekly XP sums `xp_grants` in the ISO week holding `now`; rank is the highest passed Rank Trial.
+ * summary picks it). Weekly XP sums `xp_grants` in the ISO week holding `now`, whose grants also give the verified
+ * clears and last award that break ties (one grant per paid proof); rank is the highest passed Rank Trial.
  * The server stores no display name, so a player's name is their handle (empty before profile setup).
  */
 export function createPgSocialReader(db: Queryable): SocialReader {
@@ -39,20 +43,26 @@ export function createPgSocialReader(db: Queryable): SocialReader {
            SELECT m.player_id, 'housemate', NULL FROM members m JOIN home ON home.household_id = m.household_id
             WHERE m.player_id <> $1)
          SELECT x.id, x.kind, x.privacy, pp.handle, COALESCE(${passedRankSql('x.id')}, 'E') AS rank,
-                (SELECT COALESCE(SUM(g.xp), 0)::int FROM xp_grants g WHERE g.player_id = x.id
-                  AND g.granted_at >= to_timestamp($2::float8 / 1000) AND g.granted_at < to_timestamp($3::float8 / 1000)) AS xp
+                COALESCE(w.xp, 0) AS xp, COALESCE(w.clears, 0) AS clears, w.last_ms, EXISTS (SELECT 1 FROM home) AS housed
            FROM people x LEFT JOIN player_profiles pp ON pp.player_id = x.id
+           LEFT JOIN LATERAL (SELECT SUM(g.xp)::int AS xp, count(*)::int AS clears,
+                  round(extract(epoch from max(g.granted_at)) * 1000)::float8 AS last_ms
+                FROM xp_grants g WHERE g.player_id = x.id
+                 AND g.granted_at >= to_timestamp($2::float8 / 1000) AND g.granted_at < to_timestamp($3::float8 / 1000)) w ON true
           WHERE x.kind <> 'friend' OR NOT EXISTS (SELECT 1 FROM player_blocks b
                  WHERE (b.blocker_id = $1 AND b.blocked_id = x.id) OR (b.blocker_id = x.id AND b.blocked_id = $1))
           ORDER BY x.kind, x.id`,
         [playerId, end - WEEK, end]);
-      const player = (r: Row): BoardPlayer => ({ id: r.id, handle: r.handle ?? '', name: r.handle ?? '', rank: r.rank, weeklyXp: Number(r.xp) });
+      const player = (r: Row): BoardPlayer => ({
+        id: r.id, handle: r.handle ?? '', name: r.handle ?? '', rank: r.rank,
+        weeklyXp: Number(r.xp), clears: Number(r.clears), lastAwardAt: r.last_ms === null ? null : Number(r.last_ms),
+      });
       const me = rows.find((r) => r.kind === 'me');
       if (!me) return null;
       return {
         me: player(me),
         friends: rows.filter((r) => r.kind === 'friend').map((r) => ({ ...player(r), theirPrivacy: r.privacy ?? 'summary' })),
-        housemates: rows.filter((r) => r.kind === 'housemate').map(player),
+        housemates: me.housed ? rows.filter((r) => r.kind === 'housemate').map(player) : null,
       };
     },
   };

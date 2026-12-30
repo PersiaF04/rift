@@ -24,7 +24,7 @@ const grant = (db, proofId, player, xp, at) => db.query(
 
 test('postgres: an unknown player reads null; a lone one is just themselves, rank E and no XP', { skip }, () => withDb(async (_db, reader) => {
   assert.equal(await reader.read('ghost', NOW), null);
-  assert.deepEqual(await reader.read('jo', NOW), { me: { id: 'jo', handle: '', name: '', rank: 'E', weeklyXp: 0 }, friends: [], housemates: [] });
+  assert.deepEqual(await reader.read('jo', NOW), { me: { id: 'jo', handle: '', name: '', rank: 'E', weeklyXp: 0, clears: 0, lastAwardAt: null }, friends: [], housemates: null });
 }));
 
 test('postgres: accepted, unblocked friends with the privacy they chose toward me, and this ISO week\'s XP only', { skip }, () => withDb(async (db, reader) => {
@@ -40,10 +40,10 @@ test('postgres: accepted, unblocked friends with the privacy they chose toward m
   await db.query(`INSERT INTO rank_trials (id, player_id, from_rank, target_rank, status, start_key, started_at, expires_at, passed_at)
     VALUES ('t1', 'sam', 'E', 'D', 'passed', 't1', now(), now(), now())`);
   const snap = await reader.read('me', NOW);
-  assert.deepEqual(snap.me, { id: 'me', handle: 'me_h', name: 'me_h', rank: 'E', weeklyXp: 20 });
+  assert.deepEqual(snap.me, { id: 'me', handle: 'me_h', name: 'me_h', rank: 'E', weeklyXp: 20, clears: 1, lastAwardAt: Date.parse('2026-12-01T09:00:00Z') });
   assert.deepEqual(snap.friends, [
-    { id: 'ali', handle: 'ali_h', name: 'ali_h', rank: 'E', weeklyXp: 0, theirPrivacy: 'minimal' },
-    { id: 'sam', handle: 'sam_h', name: 'sam_h', rank: 'D', weeklyXp: 80, theirPrivacy: 'summary' },
+    { id: 'ali', handle: 'ali_h', name: 'ali_h', rank: 'E', weeklyXp: 0, clears: 0, lastAwardAt: null, theirPrivacy: 'minimal' },
+    { id: 'sam', handle: 'sam_h', name: 'sam_h', rank: 'D', weeklyXp: 80, clears: 2, lastAwardAt: Date.parse('2026-12-06T23:59:59Z'), theirPrivacy: 'summary' },
   ]);
 }));
 
@@ -54,4 +54,6 @@ test('postgres: housemates come from my newest open household, not a closed or o
   assert.deepEqual((await reader.read('me', NOW)).housemates.map((h) => h.id), ['bo', 'kit']);
   await db.query('UPDATE households SET closed_at = now() WHERE id = $1', [HOME]);
   assert.deepEqual((await reader.read('me', NOW)).housemates.map((h) => h.id), ['ali']);
+  await db.query('UPDATE households SET closed_at = now() WHERE id = $1', [OLD]);
+  assert.equal((await reader.read('me', NOW)).housemates, null, 'no open household reads as null, not an empty one');
 }));

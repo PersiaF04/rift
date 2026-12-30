@@ -11,7 +11,7 @@ const sessions = createSessionSigner('social-secret-social-secret-0000000', () =
 const PATH = '/v1/social';
 const NOW = Date.parse('2026-12-02T15:00:00.000Z');
 const auth = (player) => ({ authorization: `Bearer ${sessions.issue(player)}` });
-const me = { id: 'p1', handle: 'mira', name: 'mira', rank: 'C', weeklyXp: 40 };
+const me = { id: 'p1', handle: 'mira', name: 'mira', rank: 'C', weeklyXp: 40, clears: 1, lastAwardAt: NOW - 1000 };
 
 test('GET answers the caller’s SocialBoard, 404 for an unknown player and 401 without a token', () => {
   const asked = [];
@@ -43,5 +43,6 @@ test('postgres: createV1 mounts GET /v1/social; a fresh player sees only themsel
   const board = await res.json();
   assert.deepEqual([board.inviteHandle, board.friends, board.duels], ['', [], []]);
   assert.deepEqual(board.friendsBoard, [{ id: player.playerId, name: '', rank: 'E', xp: 0, me: true }]);
+  assert.deepEqual(board.householdBoard, [], 'no household yet: the app shows its empty state with the invite handle');
   assert.match(board.resetsAt, /^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/);
 });
