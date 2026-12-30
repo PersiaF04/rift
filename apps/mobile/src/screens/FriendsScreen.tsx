@@ -9,7 +9,7 @@ import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
-import { afterMove, duelMoves, moveNote } from '../social/duel-respond.ts';
+import { afterMove, challengeAfterMove, duelMoves, moveNote, withDuel } from '../social/duel-respond.ts';
 import { afterChallenge, boardLines, challengeable, challengeView, duelLine, type ChallengeState } from '../social/social.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
@@ -112,7 +112,8 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
     setChallenge(afterChallenge(r, opponentId, opponentName));
     if (!r.ok) return;
     setSent((s) => new Set(s).add(r.value.duelId));
-    setState({ kind: 'ready', data: { ...board, duels: [...board.duels.filter((d) => d.duelId !== r.value.duelId), r.value] } });
+    const duel = r.value;
+    setState((s) => (s.kind === 'ready' ? { kind: 'ready', data: { ...s.data, duels: withDuel(s.data.duels, duel) } } : s));
   };
   const move = async (duel: Duel, action: DuelAction) => {
     const id = `${duel.duelId}:${action}`, k = moveKeys.current.get(id) ?? newKey();
@@ -123,7 +124,7 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
     setMovedNote(moveNote(r, action, duel.opponentName));
     if (!r.ok) return;
     moveKeys.current.delete(id);
-    setChallenge({ kind: 'idle' }); // "Challenge sent" no longer holds once the duel has moved
+    setChallenge((c) => challengeAfterMove(c, duel.duelId));
     setState((s) => (s.kind === 'ready' ? { kind: 'ready', data: { ...s.data, duels: afterMove(s.data.duels, r.value) } } : s));
   };
   return (
