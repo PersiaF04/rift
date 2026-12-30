@@ -1,0 +1,59 @@
+import type { Rank } from '@rift/rules';
+import type { Queryable } from '../../db/ports.ts';
+import { passedRankSql } from '../progression/index.ts';
+import { weekEndsAt } from './board.ts';
+import type { BoardFriend, BoardPlayer } from './board.ts';
+import type { PrivacyLevel } from './friends.ts';
+
+/** Everyone the viewer's `SocialBoard` names, read at one moment; null for a player the server doesn't know. */
+export type SocialSnapshot = { me: BoardPlayer; friends: BoardFriend[]; housemates: BoardPlayer[] };
+/** Port. */
+export interface SocialReader { read(playerId: string, now: number): Promise<SocialSnapshot | null> }
+
+type Row = { id: string; kind: 'me' | 'friend' | 'housemate'; privacy: PrivacyLevel | null; handle: string | null; rank: Rank; xp: number };
+
+const WEEK = 7 * 86_400_000;
+
+/**
+ * Postgres reader in one read-only statement, so every row comes from one snapshot at READ COMMITTED and it can run
+ * on a keyed route's connection. Friends are accepted friendships, not blocked either way (as `listFriends`), with the
+ * privacy level they chose toward the viewer. Housemates share the viewer's newest open household (as the privacy
+ * summary picks it). Weekly XP sums `xp_grants` in the ISO week holding `now`; rank is the highest passed Rank Trial.
+ * The server stores no display name, so a player's name is their handle (empty before profile setup).
+ */
+export function createPgSocialReader(db: Queryable): SocialReader {
+  return {
+    async read(playerId, now) {
+      const end = weekEndsAt(now);
+      const { rows } = await db.query<Row>(
+        `WITH home AS (
+           SELECT m.household_id FROM members m JOIN households h ON h.id = m.household_id
+            WHERE m.player_id = $1 AND h.closed_at IS NULL ORDER BY m.joined_at DESC LIMIT 1),
+         people AS (
+           SELECT id, 'me' AS kind, NULL AS privacy FROM players WHERE id = $1
+           UNION ALL
+           SELECT CASE WHEN f.player_a = $1 THEN f.player_b ELSE f.player_a END, 'friend',
+                  CASE WHEN f.player_a = $1 THEN f.privacy_b_to_a ELSE f.privacy_a_to_b END
+             FROM friendships f WHERE f.status = 'accepted' AND $1 IN (f.player_a, f.player_b)
+           UNION ALL
+           SELECT m.player_id, 'housemate', NULL FROM members m JOIN home ON home.household_id = m.household_id
+            WHERE m.player_id <> $1)
+         SELECT x.id, x.kind, x.privacy, pp.handle, COALESCE(${passedRankSql('x.id')}, 'E') AS rank,
+                (SELECT COALESCE(SUM(g.xp), 0)::int FROM xp_grants g WHERE g.player_id = x.id
+                  AND g.granted_at >= to_timestamp($2::float8 / 1000) AND g.granted_at < to_timestamp($3::float8 / 1000)) AS xp
+           FROM people x LEFT JOIN player_profiles pp ON pp.player_id = x.id
+          WHERE x.kind <> 'friend' OR NOT EXISTS (SELECT 1 FROM player_blocks b
+                 WHERE (b.blocker_id = $1 AND b.blocked_id = x.id) OR (b.blocker_id = x.id AND b.blocked_id = $1))
+          ORDER BY x.kind, x.id`,
+        [playerId, end - WEEK, end]);
+      const player = (r: Row): BoardPlayer => ({ id: r.id, handle: r.handle ?? '', name: r.handle ?? '', rank: r.rank, weeklyXp: Number(r.xp) });
+      const me = rows.find((r) => r.kind === 'me');
+      if (!me) return null;
+      return {
+        me: player(me),
+        friends: rows.filter((r) => r.kind === 'friend').map((r) => ({ ...player(r), theirPrivacy: r.privacy ?? 'summary' })),
+        housemates: rows.filter((r) => r.kind === 'housemate').map(player),
+      };
+    },
+  };
+}

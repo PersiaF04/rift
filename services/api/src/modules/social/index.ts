@@ -23,3 +23,5 @@ export { createPgFriendLinkStore } from './friend-links-pg.ts';
 export { FRIEND_ISOLATION, createPgFriendStore } from './friends-pg.ts';
 export { socialBoard, weekEndsAt } from './board.ts';
 export type { AppBoardEntry, AppDuel, AppFriend, BoardFriend, BoardPlayer, SocialBoard, SocialInput } from './board.ts';
+export { createPgSocialReader } from './board-pg.ts';
+export type { SocialReader, SocialSnapshot } from './board-pg.ts';
