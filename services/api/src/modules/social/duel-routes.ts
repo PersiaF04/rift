@@ -24,10 +24,11 @@ export interface DuelOpponents { canChallenge(challengerId: string, opponentId: 
 
 /**
  * Postgres `DuelOpponents`: both players are claimed and not deleting their account (anonymous accounts play solo,
- * §1, as the social board reads them), they are accepted friends or share a household (§5), and no `player_blocks`
- * row runs either way.
+ * §1, as the social board reads them), they are accepted friends or share an open household (`members` of a
+ * `households` row with no `closed_at`, as the household service writes it and the board reads it; §5), and no
+ * `player_blocks` row runs either way.
  * Lock protocol against a block racing a challenge: this takes both `players` rows `FOR KEY SHARE` in id order, then
- * the friendship row and the pair's `household_members` rows `FOR SHARE` (so an unfriend or a leave waits too), and
+ * the friendship row and the pair's `members` rows `FOR SHARE` (so an unfriend or a leave waits too), and
  * checks in a later statement (a fresh READ COMMITTED snapshot), inside the keyed route's transaction that also
  * inserts the duel. A block writer must take both `players` rows `FOR UPDATE` before it inserts the block: housemates
  * may have no friendship row to lock.
@@ -40,8 +41,8 @@ export function createPgDuelOpponents(db: Queryable): DuelOpponents {
       const friends = await db.query(
         "SELECT 1 FROM friendships WHERE player_a = $1 AND player_b = $2 AND status = 'accepted' FOR SHARE", pair);
       const housemates = await db.query(
-        `SELECT 1 FROM household_members a JOIN household_members b ON b.household_id = a.household_id
-          WHERE a.player_id = $1 AND b.player_id = $2 FOR SHARE`, pair);
+        `SELECT 1 FROM members a JOIN members b ON b.household_id = a.household_id JOIN households h ON h.id = a.household_id
+          WHERE a.player_id = $1 AND b.player_id = $2 AND h.closed_at IS NULL FOR SHARE OF a, b`, pair);
       if (friends.rows.length === 0 && housemates.rows.length === 0) return false;
       const { rows } = await db.query(
         `SELECT 1 WHERE (SELECT count(*) FROM players p WHERE p.id IN ($1, $2) AND p.status = 'claimed'

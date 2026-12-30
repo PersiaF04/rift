@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createHousehold, createHouseholdInvite, joinHousehold } from '../../services/api/src/modules/households/index.ts';
 import { isoWeekKey } from '../../services/api/src/modules/social/index.ts';
 import { weekKey } from '../../services/realtime/src/leaderboard/leaderboard.ts';
 import { createPgProfileStore } from '../../services/api/src/profile/index.ts';
@@ -90,4 +92,21 @@ test('postgres: POST /v1/duels challenges a friend to a pending duel that shows 
   await blocker;
   assert.equal((await racing).status, 404);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM weekly_duels WHERE $1 IN (challenger_id, opponent_id)', [dee.playerId])).rows[0].n, 0);
+});
+
+test('postgres: POST /v1/duels challenges a housemate who joined by invite, with no friendship (§5)', { skip }, async (t) => {
+  const { db, done } = await freshDb();
+  t.after(done);
+  const server = createServer({ db, clock: () => new Date(0), v1: createV1(db, { SESSION_SECRET: 'duel-wiring-secret-duel-wiring-00000' }, () => AT) });
+  await new Promise((r) => server.listen(0, r));
+  t.after(() => new Promise((r) => server.close(r)));
+  const at = (p, init) => fetch(`http://127.0.0.1:${server.address().port}${p}`, init).then(async (r) => ({ status: r.status, body: await r.json() }));
+  const [lead, mate] = await Promise.all([1, 2].map(async (n) => (await at('/v1/auth/anonymous', { method: 'POST', headers: { 'idempotency-key': `mate-anon-${n}` } })).body));
+  await db.query("UPDATE players SET status = 'claimed' WHERE id = ANY($1)", [[lead.playerId, mate.playerId]]);
+  const d = { db, now: () => new Date(AT), newId: randomUUID, newToken: () => randomBytes(16).toString('base64url') };
+  const { response: { householdId } } = await createHousehold(d, { playerId: lead.playerId, name: 'Flat', key: randomUUID() });
+  const { token } = await createHouseholdInvite(d, { playerId: lead.playerId, householdId });
+  assert.equal((await joinHousehold(d, { playerId: mate.playerId, token, key: randomUUID() })).response.ok, true);
+  const res = await at('/v1/duels', { method: 'POST', body: JSON.stringify({ opponentId: mate.playerId }), headers: { authorization: `Bearer ${lead.token}`, 'idempotency-key': 'mate-duel-1' } });
+  assert.deepEqual([res.status, res.body.status, res.body.opponentId], [201, 'pending', mate.playerId]);
 });

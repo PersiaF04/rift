@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyDuelEvent, createPgDuelOpponents, createPgDuelStore, createWeeklyDuel, pgBlockPlayer } from '../../services/api/src/modules/social/index.ts';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { createHousehold, createHouseholdInvite, joinHousehold, leaveHouseholdPg } from '../../services/api/src/modules/households/index.ts';
 import { freshDb, skip } from './helper.mjs';
 
 // 2026-W51 runs from Monday 14 Dec 00:00 UTC to Monday 21 Dec 00:00 UTC.
@@ -54,13 +56,23 @@ test('pg block takes the friendship row lock: a challenge check in flight finish
 }));
 
 const claimed = (db, ...ids) => Promise.all(ids.map((id) => db.query("INSERT INTO players (id, status, created_at) VALUES ($1, 'claimed', now())", [id])));
-const join = (db, household, ...ids) => Promise.all(ids.map((id) => db.query("INSERT INTO household_members (household_id, player_id, role) VALUES ($1, $2, 'member')", [household, id])));
+// A household as the household service builds it: the first player creates it and the rest join by invite.
+async function house(db, ...ids) {
+  const d = { db, now: () => new Date(MON), newId: randomUUID, newToken: () => randomBytes(16).toString('base64url') };
+  const { response: { householdId } } = await createHousehold(d, { playerId: ids[0], name: 'Flat', key: randomUUID() });
+  for (const id of ids.slice(1)) {
+    const { token } = await createHouseholdInvite(d, { playerId: ids[0], householdId });
+    assert.equal((await joinHousehold(d, { playerId: id, token, key: randomUUID() })).response.ok, true);
+  }
+  return { householdId, leave: (playerId) => leaveHouseholdPg(d, { playerId, householdId, key: randomUUID() }) };
+}
 
 test('pg opponents: a claimed, unblocked housemate can be challenged without a friendship (§5)', { skip }, (t) => withDb(t, async ({ db }) => {
-  await claimed(db, 'p1', 'p2', 'p3', 'p4', 'p5');
+  await claimed(db, 'p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7');
   await db.query("INSERT INTO players (id, status, created_at) VALUES ('anon', 'anonymous', now())");
-  await join(db, 'h1', 'p1', 'p2', 'p4', 'anon');
-  await join(db, 'h2', 'p3', 'p5');
+  const home = await house(db, 'p1', 'p2', 'p4', 'anon', 'p6');
+  await house(db, 'p3', 'p5');
+  const closed = await house(db, 'p7', 'p1');
   await db.query("INSERT INTO player_blocks (blocker_id, blocked_id, created_at) VALUES ('p4', 'p1', now())");
   const opponents = createPgDuelOpponents(db);
   assert.equal(await opponents.canChallenge('p1', 'p2'), true, 'housemates');
@@ -68,11 +80,16 @@ test('pg opponents: a claimed, unblocked housemate can be challenged without a f
   assert.equal(await opponents.canChallenge('p1', 'p3'), false, 'different households, not friends');
   assert.equal(await opponents.canChallenge('p1', 'p4'), false, 'a block either way');
   assert.equal(await opponents.canChallenge('p1', 'anon'), false, 'an anonymous housemate plays solo (§1)');
+  assert.equal(await opponents.canChallenge('p1', 'p7'), true, 'any household the pair shares');
+  await db.query('UPDATE households SET closed_at = now() WHERE id = $1', [closed.householdId]);
+  assert.equal(await opponents.canChallenge('p1', 'p7'), false, 'a closed household, as the social board reads it');
+  await home.leave('p6');
+  assert.equal(await opponents.canChallenge('p1', 'p6'), false, 'a housemate who left');
 }));
 
 test('pg block takes the players rows lock: a housemates\' challenge in flight finishes first, then sees the block', { skip }, (t) => withDb(t, async ({ db }) => {
   await claimed(db, 'p1', 'p2');
-  await join(db, 'h1', 'p1', 'p2');
+  await house(db, 'p1', 'p2');
   let finish, blocked = false;
   const inFlight = new Promise((r) => { finish = r; });
   const challenge = db.tx(async (q) => {
