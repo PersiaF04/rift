@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DuelKeyConflictError, DuelPairTakenError, applyDuelEvent, createPgDuelStore, createWeeklyDuel, settleWeeklyDuel,
+  DuelPairTakenError, applyDuelEvent, createPgDuelStore, createWeeklyDuel, settleWeeklyDuel,
 } from '../../services/api/src/modules/social/index.ts';
 import { loadMigrations, runMigrations } from '../../services/api/src/db/migrate.ts';
 import { freshDb, skip } from './helper.mjs';
@@ -20,13 +20,14 @@ async function withStore(t, fn) {
   await fn({ db, store, grant, deps: { store, now: () => now, id: () => `duel-${++n}` }, at: (ms) => { now = ms; } });
 }
 
-test('pg create is idempotent by key, one duel per pair a week, and a key never returns another challenger\'s duel', { skip }, (t) => withStore(t, async ({ deps }) => {
+test('pg create is idempotent by key, one open duel per pair a week, and a key belongs to its challenger', { skip }, (t) => withStore(t, async ({ deps }) => {
   const first = await createWeeklyDuel(deps, input());
   assert.deepEqual(first, { ...input(), id: first.id, status: 'pending', createdAt: MON });
   const retries = await Promise.all([1, 2, 3].map(() => createWeeklyDuel(deps, input())));
   assert.ok(retries.every((d) => d.id === first.id));
   await assert.rejects(createWeeklyDuel(deps, input({ challengerId: 'p2', opponentId: 'p1', idempotencyKey: 'k2' })), DuelPairTakenError);
-  await assert.rejects(createWeeklyDuel(deps, input({ challengerId: 'p3', opponentId: 'p4' })), DuelKeyConflictError);
+  const other = await createWeeklyDuel(deps, input({ challengerId: 'p3', opponentId: 'p4' }));
+  assert.notEqual(other.id, first.id, 'the same key from another challenger is their own duel');
   // Another week is a new duel for the same pair.
   assert.notEqual((await createWeeklyDuel(deps, input({ weekKey: '2026-W52', endsAt: NEXT_MON + 7 * 86_400_000, idempotencyKey: 'k3' }))).id, first.id);
 }));
