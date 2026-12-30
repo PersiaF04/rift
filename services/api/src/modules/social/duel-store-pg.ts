@@ -44,17 +44,19 @@ function duelTx(q: Queryable): DuelTx {
           ${ms('r.decided_at')} AS decided_ms FROM duel_results r JOIN weekly_duels d ON d.id = r.duel_id WHERE r.duel_id = $1`, [duelId]);
       return rows[0] ? toResult(rows[0]) : null;
     },
-    async sumWeeklyXp(playerId, weekKey) {
+    async sumWeeklyXp(playerId, weekKey, since) {
       const { rows } = await q.query(
         `SELECT COALESCE(SUM(xp), 0)::int AS xp FROM xp_grants
-         WHERE player_id = $1 AND granted_at >= ${WEEK_START} AND granted_at < ${WEEK_START} + interval '7 days'`, [playerId, weekKey]);
+         WHERE player_id = $1 AND granted_at >= ${WEEK_START} AND granted_at < ${WEEK_START} + interval '7 days'
+           AND granted_at >= $3`, [playerId, weekKey, new Date(since)]);
       return Number(rows[0]?.xp ?? 0);
     },
     async saveResult(r) {
       await q.query(
         `INSERT INTO duel_results (duel_id, challenger_xp, opponent_xp, winner_id, decided_at, isolation_level) VALUES ($1, $2, $3, $4, $5, $6)`,
         [r.duelId, r.challengerXp, r.opponentXp, r.winnerId, new Date(r.decidedAt), r.isolation]);
-      await q.query("UPDATE weekly_duels SET status = 'settled' WHERE id = $1", [r.duelId]);
+      await q.query("UPDATE weekly_duels SET status = 'settled', ended_at = $2, winner_id = $3 WHERE id = $1",
+        [r.duelId, new Date(r.decidedAt), r.winnerId]);
     },
     async saveLifecycle(d) {
       await q.query('UPDATE weekly_duels SET status = $2, accepted_at = $3, ended_at = $4, winner_id = $5 WHERE id = $1',

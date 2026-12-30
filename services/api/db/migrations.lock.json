@@ -10,6 +10,7 @@
   "disputes.sql": "01b3cd56ddbc24ef66763cf7f511f2f42d11034dc23f2eae3921f0a2efa3ee5c",
   "duels.sql": "0df0b0218e596b70ac3c9e294389927b9651c0d6d2445760fccd73308668ec9c",
   "duels_lifecycle.sql": "6a2d8e26bdbacda9b7b0b0c91730d8cd2353b40abc6e13968035df334ffdb686",
+  "duels_lifecycle_backfill.sql": "23ced3aa78fac17f133542bf90d91d7a77f875e96df2b8cfeaf2f562abf1686f",
   "house-chat.sql": "4d7d9d02881e6c4b5e839114feb2059dc54c418af9c2634b857ce0d62e599c07",
   "households-rota.sql": "58c131029bdecfaf33c65b40b86e8dbac2010de600b51db6bf8f69ddfaea702f",
   "households.sql": "875429e028e460e484aef2497efc57e964c6dca6b0fded7afcba09a915b15a5a",

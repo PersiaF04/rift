@@ -25,7 +25,8 @@ export type DuelDeps = { store: DuelStore; now: () => number; id?: () => string 
 export interface DuelTx {
   lockDuel(duelId: string): Promise<WeeklyDuel | null>;
   getResult(duelId: string): Promise<DuelResult | null>;
-  sumWeeklyXp(playerId: string, weekKey: string): Promise<number>;
+  /** XP granted to the player in the ISO week `weekKey`, counting only grants at or after `since` (ms). */
+  sumWeeklyXp(playerId: string, weekKey: string, since: number): Promise<number>;
   saveResult(result: DuelResult): Promise<void>;
   saveLifecycle(duel: WeeklyDuel): Promise<void>;
   enqueueOutbox(event: DuelOutboxEvent): Promise<void>;
@@ -53,7 +54,7 @@ export async function createWeeklyDuel(deps: DuelDeps, input: CreateDuelInput): 
   }
   if (input.challengerId === input.opponentId) throw new Error('cannot duel self');
   if (input.endsAt <= deps.now()) throw new Error('endsAt must be in the future');
-  return deps.store.create({ ...input, id: (deps.id ?? randomUUID)(), status: 'active', createdAt: deps.now() });
+  return deps.store.create({ ...input, id: (deps.id ?? randomUUID)(), status: 'pending', createdAt: deps.now() });
 }
 
 /** Settles an ended weekly duel server-side inside a SERIALIZABLE transaction. */
@@ -70,8 +71,10 @@ export function settleWeeklyDuel(
     }
     if (duel.status !== 'active') throw new Error(`duel is ${duel.status}, not active`);
     if (deps.now() < duel.endsAt) throw new Error('duel has not ended');
-    const challengerXp = await tx.sumWeeklyXp(duel.challengerId, duel.weekKey);
-    const opponentXp = await tx.sumWeeklyXp(duel.opponentId, duel.weekKey);
+    // §5: XP counts from max(accepted_at, period_start). An active row older than accepted_at scores the whole week.
+    const since = duel.acceptedAt ?? 0;
+    const challengerXp = await tx.sumWeeklyXp(duel.challengerId, duel.weekKey, since);
+    const opponentXp = await tx.sumWeeklyXp(duel.opponentId, duel.weekKey, since);
     const { winnerId, outcome } = decideWinner(duel.challengerId, duel.opponentId, challengerXp, opponentXp);
     const result: DuelResult = {
       duelId: duel.id, weekKey: duel.weekKey, challengerId: duel.challengerId, opponentId: duel.opponentId,
