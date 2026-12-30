@@ -145,7 +145,7 @@ flowchart TB
   e_api -->|"issues short-lived session<br/>tokens for<br/><i>[HTTPS]</i>"| e_realtime_ai
   e_api -.->|"enqueues proof jobs after<br/>commit<br/><i>[Postgres queue]</i>"| e_proof_workers
   e_proof_workers -->|"judges redacted frames on<br/>doubt or appeal<br/><i>[HTTPS]</i>"| e_vision_ai
-  e_proof_workers -->|"records verdicts and settles<br/>AI cost<br/><i>[SQL]</i>"| e_db
+  e_proof_workers -->|"records verdicts, settles AI<br/>cost and expires lapsed<br/>duels<br/><i>[SQL]</i>"| e_db
   e_db -.->|"feeds leaderboards from the<br/>outbox relay<br/><i>[outbox relay]</i>"| e_cache
   e_db -.->|"streams committed events to<br/><i>[outbox relay]</i>"| e_realtime
   e_db -.->|"streams rota and verdict<br/>events to<br/><i>[outbox relay]</i>"| e_notifier

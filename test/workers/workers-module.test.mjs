@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createWorkersModule, pgJudgeDeps, PRUNE_EVERY_MS } from '../../services/workers/src/module.ts';
+import { EXPIRY_SWEEP_LIMIT } from '../../services/api/src/modules/social/index.ts';
 import { createMemoryJobQueue } from '../../services/workers/src/queue.ts';
 import { freshDb, skip } from '../api/helper.mjs';
 
-const noDb = { query: async (sql) => { if (sql.startsWith('DELETE FROM nonces')) return { rows: [], rowCount: 0 }; throw new Error('unused'); }, tx: async () => { throw new Error('unused'); } };
+// Answers only the minute's housekeeping (nonce prune, duel expiry listing) with nothing to do.
+const HOUSEKEEPING = ['DELETE FROM nonces', 'SELECT id FROM weekly_duels'];
+const noDb = { query: async (sql) => { if (HOUSEKEEPING.some((q) => sql.startsWith(q))) return { rows: [], rowCount: 0 }; throw new Error('unused'); }, tx: async () => { throw new Error('unused'); } };
 const job = (i, over = {}) => ({ id: `j${i}`, proofId: `p${i}`, taskType: 'chore', skipOnDevice: false, onDeviceScore: 0.95, ...over });
 
 function fakes() {
@@ -106,6 +109,65 @@ test('workers module: a drain prunes expired nonces at most once a minute', asyn
     await mod.tick();
     assert.equal(prunes, 2);
   } finally { await mod.stop(); }
+});
+
+test('workers module: a drain runs the duel expiry sweep with the prune, at most once a minute', async () => {
+  const f = fakes();
+  let t = 0;
+  const ran = [];
+  const mod = createWorkersModule(noDb, {}, { judge: f.judge, intervalMs: 3_600_000, checkDb: async () => {}, now: () => t,
+    prune: async () => ran.push(`prune@${t}`), expire: async () => ran.push(`expire@${t}`) });
+  try {
+    await mod.tick();
+    t = PRUNE_EVERY_MS - 1;
+    await mod.tick();
+    t = PRUNE_EVERY_MS;
+    await mod.tick();
+    assert.deepEqual(ran, ['prune@0', 'expire@0', `prune@${PRUNE_EVERY_MS}`, `expire@${PRUNE_EVERY_MS}`]);
+  } finally { await mod.stop(); }
+});
+
+test('workers module: a full expiry batch is followed at once by the next, until one comes back short', async () => {
+  const batches = [EXPIRY_SWEEP_LIMIT, EXPIRY_SWEEP_LIMIT, 3, EXPIRY_SWEEP_LIMIT];
+  const mod = createWorkersModule(noDb, {}, { judge: fakes().judge, intervalMs: 3_600_000, checkDb: async () => {}, now: () => 0,
+    prune: async () => 0, expire: async () => batches.shift() });
+  try {
+    await mod.tick();
+    assert.deepEqual(batches, [EXPIRY_SWEEP_LIMIT], 'three batches in one minute, the fourth waits for the next');
+  } finally { await mod.stop(); }
+});
+
+test('workers module: housekeeping failing three minutes running makes it unready despite good drains between', async () => {
+  let t = 0, broken = true;
+  const mod = createWorkersModule(noDb, {}, { judge: fakes().judge, intervalMs: 3_600_000, checkDb: async () => {}, now: () => t, onError: () => {},
+    prune: async () => 0, expire: async () => { if (broken) throw new Error('db down'); return 0; } });
+  try {
+    for (let minute = 0; minute < 3; minute++) {
+      t = minute * PRUNE_EVERY_MS;
+      await mod.tick();
+      t += 1;
+      await mod.tick(); // a drain inside the minute skips housekeeping and succeeds
+    }
+    await assert.rejects(mod.checkReady(), /last 3 housekeeping runs failed/);
+    broken = false;
+    t = 3 * PRUNE_EVERY_MS;
+    await mod.tick();
+    await mod.checkReady();
+  } finally { await mod.stop(); }
+});
+
+test('workers module: the default sweep expires a lapsed duel challenge on Postgres and keeps a fresh one', { skip }, async () => {
+  const { db, done } = await freshDb();
+  const DAY = 86_400_000, MON = Date.UTC(2026, 11, 14);
+  const mod = createWorkersModule(db, {}, { judge: fakes().judge, intervalMs: 3_600_000, checkDb: async () => {}, now: () => MON + DAY });
+  try {
+    await db.query(`INSERT INTO weekly_duels (id, week_key, challenger_id, opponent_id, ends_at, status, idempotency_key, created_at)
+      VALUES ('lapsed', '2026-W51', 'p1', 'p2', $1, 'pending', 'k1', $2), ('fresh', '2026-W51', 'p3', 'p4', $1, 'pending', 'k2', $3)`,
+    [new Date(MON + 7 * DAY), new Date(MON), new Date(MON + 1)]);
+    await mod.tick();
+    assert.deepEqual((await db.query('SELECT id, status FROM weekly_duels ORDER BY id')).rows,
+      [{ id: 'fresh', status: 'pending' }, { id: 'lapsed', status: 'expired' }]);
+  } finally { await mod.stop(); await done(); }
 });
 
 test('workers module: the default prune deletes expired nonces on Postgres and keeps live ones', { skip }, async () => {
