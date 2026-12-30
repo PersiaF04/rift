@@ -34,6 +34,8 @@ export interface DuelTx {
 
 export interface DuelStore {
   create(duel: WeeklyDuel): Promise<WeeklyDuel>;
+  /** Ids of up to `limit` pending duels whose accept deadline is at or before `now`, oldest first; read without locks. */
+  lapsedPending(now: number, limit: number): Promise<string[]>;
   tx<T>(isolation: Isolation, fn: (tx: DuelTx) => Promise<T>): Promise<T>;
 }
 
@@ -108,4 +110,21 @@ export function applyDuelEvent(deps: DuelDeps, duelId: string, event: DuelEvent)
     if (res.ok) await tx.saveLifecycle({ ...duel, ...res.duel });
     return res;
   });
+}
+
+/** How many lapsed challenges one sweep expires; the rest wait for the next sweep. */
+export const EXPIRY_SWEEP_LIMIT = 100;
+
+/**
+ * The §5 expiry sweep: each lapsed pending duel gets `expire` in its own transition under its row lock
+ * (`applyDuelEvent`), so an accept or cancel that commits first wins and the sweep's refusal changes nothing.
+ * Returns how many duels it expired.
+ */
+export async function expireLapsedDuels(deps: DuelDeps, limit = EXPIRY_SWEEP_LIMIT): Promise<number> {
+  let expired = 0;
+  for (const id of await deps.store.lapsedPending(deps.now(), limit)) {
+    const res = await applyDuelEvent(deps, id, { type: 'expire' });
+    if (res.ok) expired++;
+  }
+  return expired;
 }
