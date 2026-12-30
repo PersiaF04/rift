@@ -1,4 +1,5 @@
 import type { Db, Queryable, Row } from '../../db/ports.ts';
+import { DUEL_ACCEPT_WINDOW_MS } from './duel-lifecycle.ts';
 import type { DuelResult, DuelStore, DuelTx, WeeklyDuel } from './duels.ts';
 
 /** A second pending or active duel for the same pair in the same ISO week (`weekly_duels_open_pair_week_idx`). */
@@ -78,6 +79,12 @@ function duelTx(q: Queryable): DuelTx {
 export function createPgDuelStore(db: Db): DuelStore {
   return {
     async create(duel) {
+      // Lazy expiry (§5): a pending challenge past its accept deadline stops holding the pair's open slot this week.
+      await db.query(
+        `UPDATE weekly_duels SET status = 'expired', ended_at = $4
+          WHERE week_key = $1 AND LEAST(challenger_id, opponent_id) = LEAST($2, $3) AND GREATEST(challenger_id, opponent_id) = GREATEST($2, $3)
+            AND status = 'pending' AND LEAST(created_at + $5 * interval '1 millisecond', ends_at) <= $4`,
+        [duel.weekKey, duel.challengerId, duel.opponentId, new Date(duel.createdAt), DUEL_ACCEPT_WINDOW_MS]);
       const ins = await db.query(
         `INSERT INTO weekly_duels (id, week_key, challenger_id, opponent_id, ends_at, status, idempotency_key, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING ${DUEL_COLS}`,
