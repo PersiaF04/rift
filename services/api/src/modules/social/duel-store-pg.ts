@@ -4,8 +4,6 @@ import type { DuelResult, DuelStore, DuelTx, WeeklyDuel } from './duels.ts';
 
 /** A second pending or active duel for the same pair in the same ISO week (`weekly_duels_open_pair_week_idx`). */
 export class DuelPairTakenError extends Error { constructor() { super('duel_pair_taken'); } }
-/** An Idempotency-Key another challenger already used: never hand back someone else's duel. */
-export class DuelKeyConflictError extends Error { constructor() { super('idempotency_conflict'); } }
 
 const ms = (col: string) => `round(extract(epoch from ${col}) * 1000)::float8`;
 const DUEL_COLS = `id, week_key, challenger_id, opponent_id, ${ms('ends_at')} AS ends_ms, status, idempotency_key,
@@ -91,11 +89,10 @@ export function createPgDuelStore(db: Db): DuelStore {
         [duel.id, duel.weekKey, duel.challengerId, duel.opponentId, new Date(duel.endsAt), duel.status, duel.idempotencyKey,
           new Date(duel.createdAt)]);
       if (ins.rows[0]) return toDuel(ins.rows[0]);
-      const hit = await db.query(`SELECT ${DUEL_COLS} FROM weekly_duels WHERE idempotency_key = $1`, [duel.idempotencyKey]);
+      const hit = await db.query(`SELECT ${DUEL_COLS} FROM weekly_duels WHERE challenger_id = $1 AND idempotency_key = $2`,
+        [duel.challengerId, duel.idempotencyKey]);
       if (!hit.rows[0]) throw new DuelPairTakenError();
-      const existing = toDuel(hit.rows[0]);
-      if (existing.challengerId !== duel.challengerId) throw new DuelKeyConflictError();
-      return existing;
+      return toDuel(hit.rows[0]);
     },
     tx: (isolation, fn) => db.tx((q) => fn(duelTx(q)), { isolation }),
   };

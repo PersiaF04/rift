@@ -5,7 +5,7 @@ import { HttpError } from '../../http/router.ts';
 import type { Route } from '../../http/router.ts';
 import { weekEndsAt } from './board.ts';
 import type { AppDuel } from './board.ts';
-import { DuelKeyConflictError, DuelPairTakenError } from './duel-store-pg.ts';
+import { DuelPairTakenError } from './duel-store-pg.ts';
 import { createWeeklyDuel } from './duels.ts';
 import type { DuelStore } from './duels.ts';
 
@@ -56,7 +56,7 @@ export type DuelRouteDeps = {
  * `POST /v1/duels` (Idempotency-Key required, body `{ opponentId }`): challenges a friend to this ISO week's XP duel,
  * ending Monday 00:00Z. The duel is `pending` until the opponent accepts (§5), so it scores nothing yet and the answer
  * carries no XP. A stranger, a blocked pair and oneself are the same 404, so ids can't be probed; the pair's second
- * open duel this week is 409 `duel_pair_taken`. The stored key is scoped to the challenger, as the router scopes keys.
+ * open duel this week is 409 `duel_pair_taken`. A key is unique per challenger, as the router scopes keys.
  */
 export function duelRoutes(deps: DuelRouteDeps): Route[] {
   return [{
@@ -70,10 +70,9 @@ export function duelRoutes(deps: DuelRouteDeps): Route[] {
       if (typeof opponentId !== 'string' || !opponentId) throw new HttpError(400, 'invalid_opponent', 'opponentId is required');
       if (opponentId === me || !(await deps.opponents.canChallenge(me, opponentId))) throw new HttpError(404, 'not_found', 'no such friend');
       const now = deps.now();
-      const input = { weekKey: isoWeekKey(now), challengerId: me, opponentId, endsAt: weekEndsAt(now), idempotencyKey: `${me}:${String(ctx.headers['idempotency-key'])}` };
+      const input = { weekKey: isoWeekKey(now), challengerId: me, opponentId, endsAt: weekEndsAt(now), idempotencyKey: String(ctx.headers['idempotency-key']) };
       const duel = await createWeeklyDuel({ store: deps.duels, now: deps.now }, input).catch((e: unknown) => {
         if (e instanceof DuelPairTakenError) throw new HttpError(409, 'duel_pair_taken', 'you already duel this friend this week');
-        if (e instanceof DuelKeyConflictError) throw new HttpError(409, 'idempotency_conflict', 'this key was used for another duel');
         throw e;
       });
       const body: AppDuel = {
