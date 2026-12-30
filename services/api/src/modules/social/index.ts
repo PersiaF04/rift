@@ -16,7 +16,7 @@ export type {
   ReportReason, ReportTargetKind, ModerationReport, ReportInput,
   MessageGate, SafetyStore, RelationshipPort, SafetyDeps,
 } from './safety.ts';
-export { DUEL_SETTLEMENT_ISOLATION, applyDuelEvent, createWeeklyDuel, decideWinner, settleWeeklyDuel } from './duels.ts';
+export { DUEL_SETTLEMENT_ISOLATION, DUEL_TRANSITION_ISOLATION, DuelNotFoundError, applyDuelEvent, createWeeklyDuel, decideWinner, settleWeeklyDuel } from './duels.ts';
 export type { CreateDuelInput, DuelDeps, DuelOutcome, DuelResult, DuelStore, DuelTx, WeeklyDuel } from './duels.ts';
 export { DuelKeyConflictError, DuelPairTakenError, createPgDuelStore } from './duel-store-pg.ts';
 export { createPgFriendLinkStore } from './friend-links-pg.ts';
@@ -26,4 +26,6 @@ export type { AppBoardEntry, AppDuel, AppFriend, BoardFriend, BoardPlayer, Socia
 export { createPgSocialReader } from './board-pg.ts';
 export type { SocialReader, SocialSnapshot } from './board-pg.ts';
 export { socialRoutes } from './social-routes.ts';
+export { duelActionRoutes } from './duel-action-routes.ts';
+export type { DuelActionRouteDeps } from './duel-action-routes.ts';
 export type { SocialRouteDeps } from './social-routes.ts';

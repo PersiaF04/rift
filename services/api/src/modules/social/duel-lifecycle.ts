@@ -1,7 +1,7 @@
 /**
  * The duel lifecycle from `docs/prd/social-rules.md` §5, as pure transitions with no I/O. A duel starts `pending`;
  * only the opponent's acceptance before expiry makes it `active`, and scoring starts at
- * `max(acceptedAt, periodStart)`. The store applies a transition inside its SERIALIZABLE transaction.
+ * `max(acceptedAt, periodStart)`. The store applies a transition under the duel row's `FOR UPDATE` lock.
  */
 export type DuelStatus = 'pending' | 'active' | 'declined' | 'cancelled' | 'expired' | 'settled' | 'forfeited';
 

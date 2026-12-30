@@ -17,7 +17,7 @@ import { appealListRoutes, appealRoutes, createPgAppealStore, createPgProofIntak
 import { acceptRoutes, boardRoutes, createPgCustomQuestStore, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue, questRoutes } from './modules/quests-rota/index.ts';
 import type { Chore } from './modules/quests-rota/index.ts';
 import { createPgPrivacyFacts, privacySummaryRoutes } from './privacy/index.ts';
-import { createPgSocialReader, socialRoutes } from './modules/social/index.ts';
+import { createPgDuelStore, createPgSocialReader, duelActionRoutes, socialRoutes } from './modules/social/index.ts';
 import { createPgProfileStore, profileRoutes } from './profile/index.ts';
 
 /** The chore catalogue the image ships (`.dockerignore` keeps `fixtures/chores`); read once; a failed read is retried. */
@@ -63,6 +63,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...notificationSettingsRoutes({ store: createPgNotificationSettings(keyed), sessions, now }),
     ...inboxRoutes({ store: createPgInbox(keyed), sessions }),
     ...socialRoutes({ reader: createPgSocialReader(keyed), sessions, now }),
+    ...duelActionRoutes({ duels: createPgDuelStore(keyed), sessions, now }),
     ...ledgerRoutes({ store: ledgers, sessions }),
     ...shares,
     ...privacySummaryRoutes({ facts: createPgPrivacyFacts(keyed), progress, sessions }),

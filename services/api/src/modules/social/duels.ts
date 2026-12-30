@@ -89,14 +89,20 @@ export function settleWeeklyDuel(
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
+export class DuelNotFoundError extends Error { constructor(duelId: string) { super(`duel not found: ${duelId}`); } }
+
 /**
- * Applies one lifecycle event (accept, decline, cancel, expire, forfeit) under the same SERIALIZABLE lock as
- * settlement, so a race between an accept and the expiry sweep resolves once. A refusal changes nothing.
+ * Named isolation for a lifecycle transition (DDIA 8): READ COMMITTED plus `SELECT ... FOR UPDATE` on the duel row.
+ * The whole state is that one row, so the row lock serializes an accept racing the expiry sweep or a forfeit, and the
+ * transition can join a keyed route's READ COMMITTED transaction (`inIdempotentTx` refuses SERIALIZABLE there).
  */
+export const DUEL_TRANSITION_ISOLATION: Isolation = 'READ COMMITTED';
+
+/** Applies one lifecycle event (accept, decline, cancel, expire, forfeit) under the duel's row lock; a refusal changes nothing. */
 export function applyDuelEvent(deps: DuelDeps, duelId: string, event: DuelEvent): Promise<DuelTransition> {
-  return deps.store.tx(DUEL_SETTLEMENT_ISOLATION, async (tx) => {
+  return deps.store.tx(DUEL_TRANSITION_ISOLATION, async (tx) => {
     const duel = await tx.lockDuel(duelId);
-    if (!duel) throw new Error(`duel not found: ${duelId}`);
+    if (!duel) throw new DuelNotFoundError(duelId);
     // A weekly duel's period is the ISO week that ends at `endsAt`.
     const res = transitionDuel({ ...duel, periodStart: duel.endsAt - WEEK_MS, periodEnd: duel.endsAt }, event, deps.now());
     if (res.ok) await tx.saveLifecycle({ ...duel, ...res.duel });
