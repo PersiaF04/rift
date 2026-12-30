@@ -19,15 +19,20 @@ export function isoWeekKey(at: number): string {
   return `${thursday.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
 
-/** Port: who a player may challenge (social-rules §5: a friend, with no block either way). */
+/** Port: who a player may challenge (social-rules §1 account gate and §5: a friend, with no block either way). */
 export interface DuelOpponents { canChallenge(challengerId: string, opponentId: string): Promise<boolean> }
 
-/** Postgres `DuelOpponents`: an accepted friendship and no `player_blocks` row in either direction. */
+/**
+ * Postgres `DuelOpponents`: both players are claimed and not deleting their account (anonymous accounts play solo,
+ * §1, as the social board reads them), they are accepted friends, and no `player_blocks` row runs either way.
+ */
 export function createPgDuelOpponents(db: Queryable): DuelOpponents {
   return {
     async canChallenge(me, them) {
       const { rows } = await db.query(
         `SELECT 1 FROM friendships f WHERE f.status = 'accepted' AND f.player_a = LEAST($1, $2) AND f.player_b = GREATEST($1, $2)
+           AND (SELECT count(*) FROM players p WHERE p.id IN ($1, $2) AND p.status = 'claimed'
+                  AND NOT EXISTS (SELECT 1 FROM account_deletions d WHERE d.player_id = p.id)) = 2
            AND NOT EXISTS (SELECT 1 FROM player_blocks b WHERE (b.blocker_id, b.blocked_id) IN (($1, $2), ($2, $1)))`, [me, them]);
       return rows.length > 0;
     },
