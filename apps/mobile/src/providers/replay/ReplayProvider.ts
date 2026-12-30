@@ -226,13 +226,19 @@ export function createReplayProvider({ scenario = 'normal', recordings = default
     async respondDuel(duelId, action, key) {
       const seen = applied.get(key);
       if (seen) return seen as ApiResult<DuelActionReceipt>;
+      const wire = await reply(() => null);
+      if (!wire.ok) return wire;
+      // Decided after the delay on the board as it is now, so concurrent moves never undo each other.
+      const again = applied.get(key);
+      if (again) return again as ApiResult<DuelActionReceipt>;
       const duel = social.duels.find((d) => d.duelId === duelId);
       const move = duel && moveDuel(social.duels, duel, action, challenged.has(duelId));
-      if (!move?.ok) {
-        const error: ApiError = move ? { kind: 'invalid', message: `This duel can't ${action} now.`, code: move.reason } : { kind: 'not_found' };
-        return reply(() => null).then((r) => (r.ok ? { ok: false as const, error } : r));
-      }
-      return once(key, () => ((social = { ...social, duels: move.duels }), move.receipt));
+      if (!move) return { ok: false, error: { kind: 'not_found' } };
+      if (!move.ok) return { ok: false, error: { kind: 'invalid', message: `This duel can't ${action} now.`, code: move.reason } };
+      social = { ...social, duels: move.duels };
+      const result = { ok: true as const, value: move.receipt };
+      applied.set(key, result);
+      return result;
     },
     getKeeperSettings: () => reply(() => keeperSettings),
     saveKeeperSettings: (next, key) => once(key, () => (keeperSettings = { ...next, updatedAt: new Date().toISOString() })),
