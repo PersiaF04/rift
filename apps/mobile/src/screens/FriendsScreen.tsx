@@ -4,11 +4,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useAnnounce } from '../a11y/useAnnounce.ts';
 import { createKeyFactory } from '../api/idempotency.ts';
-import type { BoardScope, IdempotencyKey, SocialBoard } from '../api/types.ts';
+import type { BoardScope, Duel, DuelAction, IdempotencyKey, SocialBoard } from '../api/types.ts';
 import { t } from '../i18n/index.ts';
 import type { ParamList } from '../navigation/linking.ts';
 import { copyFor, type RouteName } from '../navigation/routes.ts';
 import { provider } from '../providers/index.ts';
+import { afterMove, duelMoves, moveNote } from '../social/duel-respond.ts';
 import { afterChallenge, boardLines, challengeable, challengeView, duelLine, type ChallengeState } from '../social/social.ts';
 import { StateView } from '../states/StateView.tsx';
 import type { ScreenState } from '../states/screenState.ts';
@@ -38,11 +39,18 @@ function BoardSection({ board, scope }: { board: SocialBoard; scope: BoardScope 
   return <View style={styles.section}>{boardLines(rows, scope, board.resetsAt).map((l) => <Text key={l}>{l}</Text>)}</View>;
 }
 
-function DuelsSection({ duels }: { duels: SocialBoard['duels'] }) {
+type DuelsProps = { duels: SocialBoard['duels']; sent: ReadonlySet<string>; busy: boolean; onMove: (d: Duel, a: DuelAction) => void };
+// Each row offers the §5 moves its state allows (duel-respond.ts); one move at a time.
+function DuelsSection({ duels, sent, busy, onMove }: DuelsProps) {
   return (
     <View style={styles.section}>
       <Text variant="label">{t('friends.weeklyDuels')}</Text>
-      {duels.length ? duels.map((d) => <Text key={d.duelId}>{duelLine(d)}</Text>) : <Text muted>{t('friends.noDuels')}</Text>}
+      {duels.length ? duels.map((d) => (
+        <View key={d.duelId} style={styles.section}>
+          <Text>{duelLine(d)}</Text>
+          {duelMoves(d, sent.has(d.duelId)).map((a) => <Button key={a} variant="secondary" label={t(`friends.duel.${a}`)} disabled={busy} onPress={() => onMove(d, a)} />)}
+        </View>
+      )) : <Text muted>{t('friends.noDuels')}</Text>}
     </View>
   );
 }
@@ -79,6 +87,9 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
   const [scope, setScope] = useState<BoardScope>('friends');
   const [challenge, setChallenge] = useState<ChallengeState>({ kind: 'idle' });
   const key = useRef<IdempotencyKey | null>(null);
+  const [sent, setSent] = useState<ReadonlySet<string>>(new Set());
+  const [moving, setMoving] = useState(false), [movedNote, setMovedNote] = useState<string>();
+  const moveKeys = useRef(new Map<string, IdempotencyKey>()); // one key per duel and move, reused on a retry
   const load = useCallback(async () => {
     if (preview) return setState(preview);
     setState({ kind: 'loading' });
@@ -90,22 +101,38 @@ export function FriendsScreen({ route: nav }: NativeStackScreenProps<ParamList, 
   }, [preview]);
   useEffect(() => { load(); }, [load]);
   const view = challengeView(challenge);
-  useAnnounce(view.note);
+  useAnnounce(movedNote ?? view.note);
   if (state.kind !== 'ready') return <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}><SystemPanel kicker={t('friends.kicker')}><StateView state={state} copy={copyFor('Friends')} onAction={load} />{state.kind === 'empty' && inviteHandle ? <Text variant="label">{t('friends.yourHandle', { handle: inviteHandle })}</Text> : null}</SystemPanel></ScrollView>;
   const board = state.data, available = challengeable(board.friends, board.duels);
   const send = async (opponentId: string, opponentName: string) => {
     key.current ??= newKey(); // made on first tap; retries of this challenge reuse it
+    setMovedNote(undefined); // the challenge's own note speaks now
     setChallenge({ kind: 'sending', opponentName });
     const r = await provider.challengeDuel(opponentId, key.current);
     setChallenge(afterChallenge(r, opponentId, opponentName));
-    if (r.ok) setState({ kind: 'ready', data: { ...board, duels: [...board.duels.filter((d) => d.duelId !== r.value.duelId), r.value] } });
+    if (!r.ok) return;
+    setSent((s) => new Set(s).add(r.value.duelId));
+    setState({ kind: 'ready', data: { ...board, duels: [...board.duels.filter((d) => d.duelId !== r.value.duelId), r.value] } });
+  };
+  const move = async (duel: Duel, action: DuelAction) => {
+    const id = `${duel.duelId}:${action}`, k = moveKeys.current.get(id) ?? newKey();
+    moveKeys.current.set(id, k);
+    setMoving(true);
+    const r = await provider.respondDuel(duel.duelId, action, k);
+    setMoving(false);
+    setMovedNote(moveNote(r, action, duel.opponentName));
+    if (!r.ok) return;
+    moveKeys.current.delete(id);
+    setChallenge({ kind: 'idle' }); // "Challenge sent" no longer holds once the duel has moved
+    setState((s) => (s.kind === 'ready' ? { kind: 'ready', data: { ...s.data, duels: afterMove(s.data.duels, r.value) } } : s));
   };
   return (
     <ScrollView style={{ backgroundColor: color.ground }} contentContainerStyle={styles.content}>
       <SystemPanel kicker={t('friends.kicker')} title={t('friends.boardsTitle')} accent>
       <ScopeToggle scope={scope} onScope={setScope} />
       <BoardSection board={board} scope={scope} />
-      <DuelsSection duels={board.duels} />
+      <DuelsSection duels={board.duels} sent={sent} busy={moving} onMove={move} />
+      {movedNote ? <Text variant="caption" muted accessibilityLiveRegion="polite">{movedNote}</Text> : null}
       {view.title ? <Text variant="label">{view.title}</Text> : null}
       {view.note ? <Text variant="caption" muted accessibilityLiveRegion="polite">{view.note}</Text> : null}
       <ChallengeControls challenge={challenge} view={view} available={available} onSend={(f) => send(f.id, f.name)}
