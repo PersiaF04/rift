@@ -140,6 +140,7 @@ relationships:
   - { from: mobile, to: rules, verb: previews rewards with, technology: TypeScript import }
   - { from: api, to: cache, verb: checks rate limits and reads leaderboards, technology: RESP }
   - { from: limits, to: cache, verb: consumes token buckets, technology: RESP }
+  - { from: api, to: identity, verb: fetches the Apple and Google keys that verify sign-in tokens, technology: JWKS over HTTPS }
   - { from: api, to: payments, verb: starts checkouts and verifies purchases, technology: HTTPS }
   - { from: payments, to: api, verb: sends subscription webhooks, technology: HTTPS, async: true }
   - { from: api, to: realtime-ai, verb: issues short-lived session tokens for, technology: HTTPS }

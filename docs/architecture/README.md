@@ -139,6 +139,7 @@ flowchart TB
   e_web -->|"reads the Domain and Ledger<br/><i>[HTTPS JSON]</i>"| e_api
   e_api -->|"reads and writes state and<br/>the outbox<br/><i>[SQL]</i>"| e_db
   e_api -->|"checks rate limits and reads<br/>leaderboards<br/><i>[RESP]</i>"| e_cache
+  e_api -->|"fetches the Apple and Google<br/>keys that verify sign-in<br/>tokens<br/><i>[JWKS over HTTPS]</i>"| e_identity
   e_api -->|"starts checkouts and<br/>verifies purchases<br/><i>[HTTPS]</i>"| e_payments
   e_payments -.->|"sends subscription webhooks<br/><i>[HTTPS]</i>"| e_api
   e_api -->|"issues short-lived session<br/>tokens for<br/><i>[HTTPS]</i>"| e_realtime_ai
