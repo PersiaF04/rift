@@ -7,14 +7,20 @@ export class DuelPairTakenError extends Error { constructor() { super('duel_pair
 export class DuelKeyConflictError extends Error { constructor() { super('idempotency_conflict'); } }
 
 const ms = (col: string) => `round(extract(epoch from ${col}) * 1000)::float8`;
-const DUEL_COLS = `id, week_key, challenger_id, opponent_id, ${ms('ends_at')} AS ends_ms, status, idempotency_key`;
+const DUEL_COLS = `id, week_key, challenger_id, opponent_id, ${ms('ends_at')} AS ends_ms, status, idempotency_key,
+  ${ms('created_at')} AS created_ms, ${ms('accepted_at')} AS accepted_ms, ${ms('ended_at')} AS ended_ms, winner_id`;
 // ISO week ids (`2026-W51`) start on Monday 00:00 UTC; the Friends board and duels share that 168-hour window.
 const WEEK_START = `(to_date($2, 'IYYY-"W"IW')::timestamp AT TIME ZONE 'UTC')`;
 
 const toDuel = (r: Row): WeeklyDuel => ({
   id: String(r.id), weekKey: String(r.week_key), challengerId: String(r.challenger_id), opponentId: String(r.opponent_id),
   endsAt: Number(r.ends_ms), status: r.status as WeeklyDuel['status'], idempotencyKey: String(r.idempotency_key),
+  createdAt: Number(r.created_ms),
+  ...(r.accepted_ms === null ? {} : { acceptedAt: Number(r.accepted_ms) }),
+  ...(r.ended_ms === null ? {} : { endedAt: Number(r.ended_ms) }),
+  ...(r.winner_id === null ? {} : { winnerId: String(r.winner_id) }),
 });
+const at = (ms: number | undefined) => (ms === undefined ? null : new Date(ms));
 
 const toResult = (r: Row): DuelResult => {
   const winnerId = (r.winner_id as string | null) ?? null;
@@ -50,6 +56,10 @@ function duelTx(q: Queryable): DuelTx {
         [r.duelId, r.challengerXp, r.opponentXp, r.winnerId, new Date(r.decidedAt), r.isolation]);
       await q.query("UPDATE weekly_duels SET status = 'settled' WHERE id = $1", [r.duelId]);
     },
+    async saveLifecycle(d) {
+      await q.query('UPDATE weekly_duels SET status = $2, accepted_at = $3, ended_at = $4, winner_id = $5 WHERE id = $1',
+        [d.id, d.status, at(d.acceptedAt), at(d.endedAt), d.winnerId ?? null]);
+    },
     async enqueueOutbox(event) {
       await q.query('INSERT INTO outbox (topic, payload, created_at) VALUES ($1, $2, $3)',
         [event.type, JSON.stringify(event.payload), new Date(event.payload.decidedAt)]);
@@ -67,9 +77,10 @@ export function createPgDuelStore(db: Db): DuelStore {
   return {
     async create(duel) {
       const ins = await db.query(
-        `INSERT INTO weekly_duels (id, week_key, challenger_id, opponent_id, ends_at, status, idempotency_key)
-         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT DO NOTHING RETURNING ${DUEL_COLS}`,
-        [duel.id, duel.weekKey, duel.challengerId, duel.opponentId, new Date(duel.endsAt), duel.status, duel.idempotencyKey]);
+        `INSERT INTO weekly_duels (id, week_key, challenger_id, opponent_id, ends_at, status, idempotency_key, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING RETURNING ${DUEL_COLS}`,
+        [duel.id, duel.weekKey, duel.challengerId, duel.opponentId, new Date(duel.endsAt), duel.status, duel.idempotencyKey,
+          new Date(duel.createdAt)]);
       if (ins.rows[0]) return toDuel(ins.rows[0]);
       const hit = await db.query(`SELECT ${DUEL_COLS} FROM weekly_duels WHERE idempotency_key = $1`, [duel.idempotencyKey]);
       if (!hit.rows[0]) throw new DuelPairTakenError();

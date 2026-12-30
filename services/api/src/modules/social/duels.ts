@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Isolation } from '../../db/ports.ts';
+import { transitionDuel, type DuelEvent, type DuelStatus, type DuelTransition } from './duel-lifecycle.ts';
 
 /** Named isolation level for the duel settlement read-then-write race (DDIA 8, E10.R4). */
 export const DUEL_SETTLEMENT_ISOLATION: Isolation = 'SERIALIZABLE';
@@ -7,7 +8,8 @@ export const DUEL_SETTLEMENT_ISOLATION: Isolation = 'SERIALIZABLE';
 export type DuelOutcome = 'challenger' | 'opponent' | 'tie';
 export type WeeklyDuel = {
   id: string; weekKey: string; challengerId: string; opponentId: string;
-  endsAt: number; status: 'active' | 'settled'; idempotencyKey: string;
+  endsAt: number; status: DuelStatus; idempotencyKey: string; createdAt: number;
+  acceptedAt?: number; endedAt?: number; winnerId?: string;
 };
 export type DuelResult = {
   duelId: string; weekKey: string; challengerId: string; opponentId: string;
@@ -25,6 +27,7 @@ export interface DuelTx {
   getResult(duelId: string): Promise<DuelResult | null>;
   sumWeeklyXp(playerId: string, weekKey: string): Promise<number>;
   saveResult(result: DuelResult): Promise<void>;
+  saveLifecycle(duel: WeeklyDuel): Promise<void>;
   enqueueOutbox(event: DuelOutboxEvent): Promise<void>;
 }
 
@@ -50,7 +53,7 @@ export async function createWeeklyDuel(deps: DuelDeps, input: CreateDuelInput): 
   }
   if (input.challengerId === input.opponentId) throw new Error('cannot duel self');
   if (input.endsAt <= deps.now()) throw new Error('endsAt must be in the future');
-  return deps.store.create({ ...input, id: (deps.id ?? randomUUID)(), status: 'active' });
+  return deps.store.create({ ...input, id: (deps.id ?? randomUUID)(), status: 'active', createdAt: deps.now() });
 }
 
 /** Settles an ended weekly duel server-side inside a SERIALIZABLE transaction. */
@@ -65,6 +68,7 @@ export function settleWeeklyDuel(
       if (!existing) throw new Error(`missing result for settled duel: ${duelId}`);
       return { result: existing, decided: false };
     }
+    if (duel.status !== 'active') throw new Error(`duel is ${duel.status}, not active`);
     if (deps.now() < duel.endsAt) throw new Error('duel has not ended');
     const challengerXp = await tx.sumWeeklyXp(duel.challengerId, duel.weekKey);
     const opponentXp = await tx.sumWeeklyXp(duel.opponentId, duel.weekKey);
@@ -77,5 +81,22 @@ export function settleWeeklyDuel(
     await tx.saveResult(result);
     await tx.enqueueOutbox({ type: 'duel.decided', payload: result });
     return { result, decided: true };
+  });
+}
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Applies one lifecycle event (accept, decline, cancel, expire, forfeit) under the same SERIALIZABLE lock as
+ * settlement, so a race between an accept and the expiry sweep resolves once. A refusal changes nothing.
+ */
+export function applyDuelEvent(deps: DuelDeps, duelId: string, event: DuelEvent): Promise<DuelTransition> {
+  return deps.store.tx(DUEL_SETTLEMENT_ISOLATION, async (tx) => {
+    const duel = await tx.lockDuel(duelId);
+    if (!duel) throw new Error(`duel not found: ${duelId}`);
+    // A weekly duel's period is the ISO week that ends at `endsAt`.
+    const res = transitionDuel({ ...duel, periodStart: duel.endsAt - WEEK_MS, periodEnd: duel.endsAt }, event, deps.now());
+    if (res.ok) await tx.saveLifecycle({ ...duel, ...res.duel });
+    return res;
   });
 }

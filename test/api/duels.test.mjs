@@ -36,6 +36,7 @@ function createMemoryDuelStore() {
           results.set(result.duelId, { ...result });
           duels.get(result.duelId).status = 'settled';
         },
+        async saveLifecycle(d) { duels.set(d.id, { ...d }); },
         async enqueueOutbox(event) { outbox.push(event); },
       }));
       tail = run.then(() => {}, () => {});
