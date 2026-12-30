@@ -8,3 +8,6 @@ ALTER TABLE weekly_duels
   ADD COLUMN IF NOT EXISTS accepted_at timestamptz,
   ADD COLUMN IF NOT EXISTS ended_at    timestamptz,
   ADD COLUMN IF NOT EXISTS winner_id   text;
+-- Duels settled before this migration take their end time and winner from duel_results (a tie keeps no winner).
+UPDATE weekly_duels d SET ended_at = r.decided_at, winner_id = r.winner_id
+  FROM duel_results r WHERE r.duel_id = d.id AND d.ended_at IS NULL;

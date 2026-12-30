@@ -55,7 +55,8 @@ function duelTx(q: Queryable): DuelTx {
       await q.query(
         `INSERT INTO duel_results (duel_id, challenger_xp, opponent_xp, winner_id, decided_at, isolation_level) VALUES ($1, $2, $3, $4, $5, $6)`,
         [r.duelId, r.challengerXp, r.opponentXp, r.winnerId, new Date(r.decidedAt), r.isolation]);
-      await q.query("UPDATE weekly_duels SET status = 'settled' WHERE id = $1", [r.duelId]);
+      await q.query("UPDATE weekly_duels SET status = 'settled', ended_at = $2, winner_id = $3 WHERE id = $1",
+        [r.duelId, new Date(r.decidedAt), r.winnerId]);
     },
     async saveLifecycle(d) {
       await q.query('UPDATE weekly_duels SET status = $2, accepted_at = $3, ended_at = $4, winner_id = $5 WHERE id = $1',

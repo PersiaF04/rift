@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   DuelKeyConflictError, DuelPairTakenError, applyDuelEvent, createPgDuelStore, createWeeklyDuel, settleWeeklyDuel,
 } from '../../services/api/src/modules/social/index.ts';
+import { loadMigrations, runMigrations } from '../../services/api/src/db/migrate.ts';
 import { freshDb, skip } from './helper.mjs';
 
 // 2026-W51 runs from Monday 14 Dec 00:00 UTC to Monday 21 Dec 00:00 UTC.
@@ -49,7 +50,8 @@ test('pg settlement counts only XP granted inside the ISO week and decides once 
   assert.deepEqual((await settleWeeklyDuel(deps, duel.id)), { result: expected, decided: false });
   const outbox = await db.query("SELECT topic, payload FROM outbox WHERE topic = 'duel.decided'");
   assert.deepEqual(outbox.rows.map((r) => [r.topic, r.payload]), [['duel.decided', expected]]);
-  assert.equal((await db.query('SELECT status FROM weekly_duels WHERE id = $1', [duel.id])).rows[0].status, 'settled');
+  const settled = await deps.store.tx('SERIALIZABLE', (tx) => tx.lockDuel(duel.id));
+  assert.deepEqual(settled, { ...duel, status: 'settled', acceptedAt: MON, endedAt: NEXT_MON, winnerId: 'p1' });
 }));
 
 test('pg settlement of equal weekly XP is a tie with no winner', { skip }, (t) => withStore(t, async ({ deps, at }) => {
@@ -58,6 +60,7 @@ test('pg settlement of equal weekly XP is a tie with no winner', { skip }, (t) =
   at(NEXT_MON);
   const { result } = await settleWeeklyDuel(deps, duel.id);
   assert.deepEqual([result.challengerXp, result.opponentXp, result.winnerId, result.outcome], [0, 0, null, 'tie']);
+  assert.deepEqual(await deps.store.tx('SERIALIZABLE', (tx) => tx.lockDuel(duel.id)), { ...duel, status: 'settled', acceptedAt: MON, endedAt: NEXT_MON });
   assert.deepEqual((await settleWeeklyDuel(deps, duel.id)).result, result);
 }));
 
@@ -98,3 +101,20 @@ test('pg settlement scores only XP granted from the opponent\'s acceptance onwar
   const { result } = await settleWeeklyDuel(deps, duel.id);
   assert.deepEqual([result.challengerXp, result.opponentXp, result.winnerId], [10, 40, 'p2']);
 }));
+
+test('pg migration backfills a duel settled before it with its result\'s end time and winner', { skip }, async (t) => {
+  const { db, done } = await freshDb({ migrate: false });
+  t.after(done);
+  const files = await loadMigrations();
+  await runMigrations(db, files.filter((f) => f.name <= 'duels.sql'));
+  for (const [id, winner] of [['d1', 'p1'], ['d2', null]]) {
+    await db.query(`INSERT INTO weekly_duels (id, week_key, challenger_id, opponent_id, ends_at, status, idempotency_key)
+      VALUES ($1, '2026-W51', 'p1', $3, $2, 'settled', $1)`, [id, new Date(NEXT_MON), `o-${id}`]);
+    await db.query('INSERT INTO duel_results (duel_id, challenger_xp, opponent_xp, winner_id, decided_at) VALUES ($1, 1, 0, $2, $3)',
+      [id, winner, new Date(NEXT_MON)]);
+  }
+  await runMigrations(db, files);
+  const { rows } = await db.query(`SELECT id, winner_id, round(extract(epoch from ended_at) * 1000)::float8 AS ended_ms
+    FROM weekly_duels ORDER BY id`);
+  assert.deepEqual(rows, [{ id: 'd1', winner_id: 'p1', ended_ms: NEXT_MON }, { id: 'd2', winner_id: null, ended_ms: NEXT_MON }]);
+});
