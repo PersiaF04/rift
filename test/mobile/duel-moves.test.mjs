@@ -50,6 +50,11 @@ test("replay decides concurrent moves on the current board, so neither undoes th
   const b = (await p.challengeDuel("m-sam", randomUUID())).value;
   const twice = await Promise.all([p.respondDuel(b.duelId, "cancel", randomUUID()), p.respondDuel(b.duelId, "cancel", randomUUID())]);
   assert.deepEqual(twice.map((r) => r.ok), [true, false], "the second cancel finds the duel gone");
+  const c = (await p.challengeDuel("m-sam", randomUUID())).value, key = randomUUID();
+  const retried = await Promise.all([p.respondDuel(c.duelId, "cancel", key), p.respondDuel(c.duelId, "cancel", key)]);
+  assert.deepEqual(retried, [{ ok: true, value: { duelId: c.duelId, status: "cancelled" } }, { ok: true, value: { duelId: c.duelId, status: "cancelled" } }],
+    "two concurrent retries of one tap both get the first answer");
+  assert.equal((await p.getSocial()).value.duels.some((d) => d.duelId === c.duelId), false);
 });
 
 test("http respondDuel posts the action to /v1/duels/:id/:action with the tap's key and keeps a 409's reason", async () => {
