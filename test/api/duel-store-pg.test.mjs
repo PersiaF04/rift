@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DuelPairTakenError, applyDuelEvent, createPgDuelStore, createWeeklyDuel, settleWeeklyDuel,
+  DuelPairTakenError, applyDuelEvent, createPgDuelStore, createWeeklyDuel, expireLapsedDuels, settleWeeklyDuel,
 } from '../../services/api/src/modules/social/index.ts';
 import { loadMigrations, runMigrations } from '../../services/api/src/db/migrate.ts';
 import { freshDb, skip } from './helper.mjs';
@@ -130,4 +130,44 @@ test('pg create expires the pair\'s lapsed pending challenge, and only once its 
   const { rows } = await db.query(`SELECT id, status, round(extract(epoch from ended_at) * 1000)::float8 AS ended_ms FROM weekly_duels ORDER BY ended_ms NULLS LAST`);
   assert.deepEqual(rows, [{ id: first.id, status: 'expired', ended_ms: MON + 86_400_000 }, { id: second.id, status: 'pending', ended_ms: null }]);
   assert.deepEqual(await applyDuelEvent(deps, first.id, { type: 'accept', by: 'p2' }), { ok: false, reason: 'not_pending' });
+}));
+
+test('pg sweep expires every lapsed pending duel once, oldest first and in batches, and leaves accepted or fresh ones', { skip }, (t) => withStore(t, async ({ db, store, deps, at }) => {
+  const DAY = 86_400_000;
+  const old = await createWeeklyDuel(deps, input());
+  at(MON + 1000);
+  const older2 = await createWeeklyDuel(deps, input({ challengerId: 'p3', opponentId: 'p4', idempotencyKey: 'k2' }));
+  const taken = await createWeeklyDuel(deps, input({ challengerId: 'p5', opponentId: 'p6', idempotencyKey: 'k3' }));
+  assert.equal((await applyDuelEvent(deps, taken.id, { type: 'accept', by: 'p6' })).ok, true);
+  at(MON + 2 * DAY);
+  const fresh = await createWeeklyDuel(deps, input({ challengerId: 'p7', opponentId: 'p8', idempotencyKey: 'k4' }));
+  // Near the week's end the deadline is `ends_at`, not 24 h after creation.
+  at(NEXT_MON - 1000);
+  const late = await createWeeklyDuel(deps, input({ challengerId: 'p9', opponentId: 'p10', idempotencyKey: 'k5' }));
+  at(MON + DAY);
+  assert.deepEqual(await store.lapsedPending(MON + DAY, 10), [old.id], 'exactly 24 h after creation the challenge has lapsed');
+  at(MON + 3 * DAY + 1000);
+  assert.deepEqual(await store.lapsedPending(MON + 3 * DAY + 1000, 10), [old.id, older2.id, fresh.id]);
+  assert.equal(await expireLapsedDuels(deps, 2), 2, 'one sweep expires at most its limit');
+  assert.equal(await expireLapsedDuels(deps), 1);
+  assert.equal(await expireLapsedDuels(deps), 0, 'a second sweep finds nothing');
+  at(NEXT_MON);
+  assert.equal(await expireLapsedDuels(deps), 1, 'a challenge sent in the week\'s last day lapses at the week\'s end');
+  const { rows } = await db.query(`SELECT id, status, round(extract(epoch from ended_at) * 1000)::float8 AS ended_ms FROM weekly_duels ORDER BY id`);
+  assert.deepEqual(Object.fromEntries(rows.map((r) => [r.id, [r.status, r.ended_ms]])), {
+    [old.id]: ['expired', MON + 3 * DAY + 1000], [older2.id]: ['expired', MON + 3 * DAY + 1000], [taken.id]: ['active', null],
+    [fresh.id]: ['expired', MON + 3 * DAY + 1000], [late.id]: ['expired', NEXT_MON],
+  });
+}));
+
+test('pg sweep racing a last-moment accept: whichever takes the row lock first wins, and the other changes nothing', { skip }, (t) => withStore(t, async ({ db, store, deps }) => {
+  // Each accept is sent a millisecond before its duel's deadline and the sweep runs at it, so either may commit first.
+  const accepter = { store, now: () => MON + 86_400_000 - 1 }, sweeper = { store, now: () => MON + 86_400_000 };
+  for (const n of [1, 2, 3, 4, 5]) {
+    const duel = await createWeeklyDuel(deps, input({ challengerId: `a${n}`, opponentId: `b${n}`, idempotencyKey: `race-${n}` }));
+    const [expired, accept] = await Promise.all([expireLapsedDuels(sweeper), applyDuelEvent(accepter, duel.id, { type: 'accept', by: `b${n}` })]);
+    const { rows: [{ status }] } = await db.query('SELECT status FROM weekly_duels WHERE id = $1', [duel.id]);
+    assert.equal(expired + (accept.ok ? 1 : 0), 1, 'exactly one of them changes the duel');
+    assert.equal(status, accept.ok ? 'active' : 'expired');
+  }
 }));

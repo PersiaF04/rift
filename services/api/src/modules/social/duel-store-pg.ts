@@ -94,6 +94,12 @@ export function createPgDuelStore(db: Db): DuelStore {
       if (!hit.rows[0]) throw new DuelPairTakenError();
       return toDuel(hit.rows[0]);
     },
+    async lapsedPending(now, limit) {
+      const { rows } = await db.query(
+        `SELECT id FROM weekly_duels WHERE status = 'pending' AND LEAST(created_at + $2 * interval '1 millisecond', ends_at) <= $1
+          ORDER BY created_at, id LIMIT $3`, [new Date(now), DUEL_ACCEPT_WINDOW_MS, limit]);
+      return rows.map((r) => String(r.id));
+    },
     tx: (isolation, fn) => db.tx((q) => fn(duelTx(q)), { isolation }),
   };
 }
