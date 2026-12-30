@@ -28,4 +28,6 @@ export type { SocialReader, SocialSnapshot } from './board-pg.ts';
 export { socialRoutes } from './social-routes.ts';
 export { duelActionRoutes } from './duel-action-routes.ts';
 export type { DuelActionRouteDeps } from './duel-action-routes.ts';
+export { createPgDuelOpponents, duelRoutes, isoWeekKey } from './duel-routes.ts';
+export type { DuelOpponents, DuelRouteDeps } from './duel-routes.ts';
 export type { SocialRouteDeps } from './social-routes.ts';

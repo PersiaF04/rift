@@ -1,7 +1,7 @@
 import type { Db, Queryable, Row } from '../../db/ports.ts';
 import type { DuelResult, DuelStore, DuelTx, WeeklyDuel } from './duels.ts';
 
-/** A second duel for the same pair in the same ISO week (`weekly_duels_pair_week_idx`). */
+/** A second pending or active duel for the same pair in the same ISO week (`weekly_duels_open_pair_week_idx`). */
 export class DuelPairTakenError extends Error { constructor() { super('duel_pair_taken'); } }
 /** An Idempotency-Key another challenger already used: never hand back someone else's duel. */
 export class DuelKeyConflictError extends Error { constructor() { super('idempotency_conflict'); } }
