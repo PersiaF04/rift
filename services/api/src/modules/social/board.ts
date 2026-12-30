@@ -23,6 +23,8 @@ export function weekEndsAt(at: number): number {
   return midnight + (8 - isoDay) * DAY;
 }
 
+/** `@handle`, or empty for a player who has not set one up yet (no one can find them by handle). */
+const at = (handle: string) => (handle ? `@${handle}` : '');
 const entry = (p: BoardPlayer, me = false): AppBoardEntry => ({ id: p.id, name: p.name, rank: p.rank, xp: p.weeklyXp, ...(me ? { me: true } : {}) });
 /** Most XP first; a tie goes by name, then id, so the order never depends on the store's. */
 const ranked = (entries: AppBoardEntry[]): AppBoardEntry[] =>
@@ -39,8 +41,8 @@ export function socialBoard(input: SocialInput): SocialBoard {
   const others = input.friends.filter((f) => f.id !== me.id);
   const visible = others.filter((f) => canSeeField(f.theirPrivacy, 'xp'));
   return {
-    inviteHandle: `@${me.handle}`,
-    friends: others.map((f) => ({ id: f.id, handle: `@${f.handle}`, name: f.name, rank: f.rank, weeklyXp: canSeeField(f.theirPrivacy, 'xp') ? f.weeklyXp : 0 })),
+    inviteHandle: at(me.handle),
+    friends: others.map((f) => ({ id: f.id, handle: at(f.handle), name: f.name, rank: f.rank, weeklyXp: canSeeField(f.theirPrivacy, 'xp') ? f.weeklyXp : 0 })),
     householdBoard: ranked([entry(me, true), ...input.housemates.filter((h) => h.id !== me.id).map((h) => entry(h))]),
     friendsBoard: ranked([entry(me, true), ...visible.map((f) => entry(f))]),
     duels: [...input.duels].sort((a, b) => a.endsAt.localeCompare(b.endsAt) || a.duelId.localeCompare(b.duelId)),

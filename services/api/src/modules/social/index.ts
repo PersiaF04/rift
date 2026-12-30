@@ -25,3 +25,5 @@ export { socialBoard, weekEndsAt } from './board.ts';
 export type { AppBoardEntry, AppDuel, AppFriend, BoardFriend, BoardPlayer, SocialBoard, SocialInput } from './board.ts';
 export { createPgSocialReader } from './board-pg.ts';
 export type { SocialReader, SocialSnapshot } from './board-pg.ts';
+export { socialRoutes } from './social-routes.ts';
+export type { SocialRouteDeps } from './social-routes.ts';
