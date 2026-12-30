@@ -17,7 +17,7 @@ import { appealListRoutes, appealRoutes, createPgAppealStore, createPgProofIntak
 import { acceptRoutes, boardRoutes, createPgCustomQuestStore, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue, questRoutes } from './modules/quests-rota/index.ts';
 import type { Chore } from './modules/quests-rota/index.ts';
 import { createPgPrivacyFacts, privacySummaryRoutes } from './privacy/index.ts';
-import { createPgDuelStore, createPgSocialReader, duelActionRoutes, socialRoutes } from './modules/social/index.ts';
+import { createPgDuelOpponents, createPgDuelStore, createPgSocialReader, duelActionRoutes, duelRoutes, socialRoutes } from './modules/social/index.ts';
 import { createPgProfileStore, profileRoutes } from './profile/index.ts';
 
 /** The chore catalogue the image ships (`.dockerignore` keeps `fixtures/chores`); read once; a failed read is retried. */
@@ -49,6 +49,8 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
   const origin = env.WEB_ORIGIN?.trim();
   const shares = origin ? ledgerShareRoutes({ links: { ledgers, links: createPgShareLinkStore(keyed), now }, sessions, origin: webOrigin(origin) }) : [];
   const appeals = createPgAppealStore(keyed);
+  const profiles = createPgProfileStore(keyed);
+  const duels = createPgDuelStore(keyed);
   const riftNames = async () => new Map((await catalogue()).map((c) => [c.id, c.name]));
   return createRouter([
     ...accountRoutes({ accounts: { store: createPgAccountStore(keyed), now }, sessions }),
@@ -58,12 +60,16 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...boardRoutes({ catalogue, gate, sessions, now }),
     ...acceptRoutes({ onBoard, starts, sessions, now }),
     ...questRoutes({ store: createPgCustomQuestStore(keyed), gate, sessions, now }),
-    ...profileRoutes({ store: createPgProfileStore(keyed), progress, sessions, now }),
+    ...profileRoutes({ store: profiles, progress, sessions, now }),
     ...keeperSettingsRoutes({ store: createPgKeeperSettings(keyed), sessions, now }),
     ...notificationSettingsRoutes({ store: createPgNotificationSettings(keyed), sessions, now }),
     ...inboxRoutes({ store: createPgInbox(keyed), sessions }),
     ...socialRoutes({ reader: createPgSocialReader(keyed), sessions, now }),
-    ...duelActionRoutes({ duels: createPgDuelStore(keyed), sessions, now }),
+    ...duelRoutes({
+      duels, opponents: createPgDuelOpponents(keyed),
+      handle: async (id) => (await profiles.get(id))?.handle, sessions, now,
+    }),
+    ...duelActionRoutes({ duels, sessions, now }),
     ...ledgerRoutes({ store: ledgers, sessions }),
     ...shares,
     ...privacySummaryRoutes({ facts: createPgPrivacyFacts(keyed), progress, sessions }),

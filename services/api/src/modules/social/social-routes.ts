@@ -8,8 +8,8 @@ import { socialBoard } from './board.ts';
 export type SocialRouteDeps = { reader: SocialReader; sessions: SessionSigner; now: () => number };
 
 /**
- * `GET /v1/social`: the caller's `SocialBoard`; 404 for a player the server doesn't know. Duels stay empty while
- * `POST /v1/duels` is unmounted (#762): no duel can be created until duels wait for the opponent.
+ * `GET /v1/social`: the caller's `SocialBoard`; 404 for a player the server doesn't know. Duels stay empty until the
+ * reader reads `weekly_duels` with the opponent's privacy applied to their XP (#762's second finding, open on #517).
  */
 export function socialRoutes(deps: SocialRouteDeps): Route[] {
   return [{
