@@ -19,6 +19,8 @@ export type {
 export { DUEL_SETTLEMENT_ISOLATION, DUEL_TRANSITION_ISOLATION, DuelNotFoundError, EXPIRY_SWEEP_LIMIT, applyDuelEvent, createWeeklyDuel, expireLapsedDuels, decideWinner, settleWeeklyDuel } from './duels.ts';
 export type { CreateDuelInput, DuelDeps, DuelOutcome, DuelResult, DuelStore, DuelTx, WeeklyDuel } from './duels.ts';
 export { DuelPairTakenError, createPgDuelStore } from './duel-store-pg.ts';
+export { BLOCK_ISOLATION, pgBlockPlayer } from './block-pg.ts';
+export type { BlockResult } from './block-pg.ts';
 export { createPgFriendLinkStore } from './friend-links-pg.ts';
 export { FRIEND_ISOLATION, createPgFriendStore } from './friends-pg.ts';
 export { socialBoard, weekEndsAt } from './board.ts';
