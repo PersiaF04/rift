@@ -25,15 +25,21 @@ export interface DuelOpponents { canChallenge(challengerId: string, opponentId: 
 /**
  * Postgres `DuelOpponents`: both players are claimed and not deleting their account (anonymous accounts play solo,
  * §1, as the social board reads them), they are accepted friends, and no `player_blocks` row runs either way.
+ * Lock protocol against a block racing a challenge: this takes the pair's `friendships` row `FOR SHARE` first and
+ * checks in a second statement (a fresh READ COMMITTED snapshot), inside the keyed route's transaction that also
+ * inserts the duel. A block writer must take that row `FOR UPDATE` before it inserts the block.
  */
 export function createPgDuelOpponents(db: Queryable): DuelOpponents {
   return {
     async canChallenge(me, them) {
+      const pair = [me, them].sort();
+      const lock = await db.query(
+        "SELECT 1 FROM friendships WHERE player_a = $1 AND player_b = $2 AND status = 'accepted' FOR SHARE", pair);
+      if (lock.rows.length === 0) return false;
       const { rows } = await db.query(
-        `SELECT 1 FROM friendships f WHERE f.status = 'accepted' AND f.player_a = LEAST($1, $2) AND f.player_b = GREATEST($1, $2)
-           AND (SELECT count(*) FROM players p WHERE p.id IN ($1, $2) AND p.status = 'claimed'
+        `SELECT 1 WHERE (SELECT count(*) FROM players p WHERE p.id IN ($1, $2) AND p.status = 'claimed'
                   AND NOT EXISTS (SELECT 1 FROM account_deletions d WHERE d.player_id = p.id)) = 2
-           AND NOT EXISTS (SELECT 1 FROM player_blocks b WHERE (b.blocker_id, b.blocked_id) IN (($1, $2), ($2, $1)))`, [me, them]);
+           AND NOT EXISTS (SELECT 1 FROM player_blocks b WHERE (b.blocker_id, b.blocked_id) IN (($1, $2), ($2, $1)))`, pair);
       return rows.length > 0;
     },
   };
@@ -50,7 +56,7 @@ export type DuelRouteDeps = {
  * `POST /v1/duels` (Idempotency-Key required, body `{ opponentId }`): challenges a friend to this ISO week's XP duel,
  * ending Monday 00:00Z. The duel is `pending` until the opponent accepts (§5), so it scores nothing yet and the answer
  * carries no XP. A stranger, a blocked pair and oneself are the same 404, so ids can't be probed; the pair's second
- * duel this week is 409 `duel_pair_taken`.
+ * open duel this week is 409 `duel_pair_taken`. The stored key is scoped to the challenger, as the router scopes keys.
  */
 export function duelRoutes(deps: DuelRouteDeps): Route[] {
   return [{
@@ -64,7 +70,7 @@ export function duelRoutes(deps: DuelRouteDeps): Route[] {
       if (typeof opponentId !== 'string' || !opponentId) throw new HttpError(400, 'invalid_opponent', 'opponentId is required');
       if (opponentId === me || !(await deps.opponents.canChallenge(me, opponentId))) throw new HttpError(404, 'not_found', 'no such friend');
       const now = deps.now();
-      const input = { weekKey: isoWeekKey(now), challengerId: me, opponentId, endsAt: weekEndsAt(now), idempotencyKey: String(ctx.headers['idempotency-key']) };
+      const input = { weekKey: isoWeekKey(now), challengerId: me, opponentId, endsAt: weekEndsAt(now), idempotencyKey: `${me}:${String(ctx.headers['idempotency-key'])}` };
       const duel = await createWeeklyDuel({ store: deps.duels, now: deps.now }, input).catch((e: unknown) => {
         if (e instanceof DuelPairTakenError) throw new HttpError(409, 'duel_pair_taken', 'you already duel this friend this week');
         if (e instanceof DuelKeyConflictError) throw new HttpError(409, 'idempotency_conflict', 'this key was used for another duel');
