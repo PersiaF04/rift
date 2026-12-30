@@ -9,7 +9,8 @@ const HOME = '00000000-0000-4000-8000-000000000001', OLD = '00000000-0000-4000-8
 async function withDb(fn) {
   const { db, done } = await freshDb();
   try {
-    for (const id of ['me', 'ali', 'sam', 'kit', 'bo', 'jo']) await db.query("INSERT INTO players (id, status, created_at) VALUES ($1, 'anonymous', now())", [id]);
+    // Everyone but jo has claimed their account: only claimed players sit on another player's board.
+    for (const id of ['me', 'ali', 'sam', 'kit', 'bo', 'jo']) await db.query('INSERT INTO players (id, status, created_at) VALUES ($1, $2, now())', [id, id === 'jo' ? 'anonymous' : 'claimed']);
     for (const id of ['me', 'ali', 'sam', 'kit', 'bo']) {
       await db.query("INSERT INTO player_profiles (player_id, handle, timezone, energy_pattern, updated_at) VALUES ($1, $2, 'UTC', 'evening', now())", [id, `${id}_h`]);
     }
@@ -56,4 +57,18 @@ test('postgres: housemates come from my newest open household, not a closed or o
   assert.deepEqual((await reader.read('me', NOW)).housemates.map((h) => h.id), ['ali']);
   await db.query('UPDATE households SET closed_at = now() WHERE id = $1', [OLD]);
   assert.equal((await reader.read('me', NOW)).housemates, null, 'no open household reads as null, not an empty one');
+}));
+
+test('postgres: anonymous, merged and deleting accounts stay off my boards; an anonymous viewer plays solo', { skip }, () => withDb(async (db, reader) => {
+  await db.query("INSERT INTO households (id, name) VALUES ($1, 'Flat')", [HOME]);
+  await db.query("INSERT INTO members (household_id, player_id) VALUES ($1, 'me'), ($1, 'jo'), ($1, 'kit'), ($1, 'bo')", [HOME]);
+  for (const id of ['jo', 'ali', 'sam']) await friend(db, id < 'me' ? id : 'me', id < 'me' ? 'me' : id, 'accepted', 'full', 'full');
+  await db.query("UPDATE players SET status = 'merged', merged_into = 'me' WHERE id = 'sam'");
+  await db.query(`INSERT INTO account_deletions (player_id, idempotency_key, status, requested_at, hard_delete_at)
+    VALUES ('kit', 'del-kit', 'pending', now(), now() + interval '30 days')`);
+  const snap = await reader.read('me', NOW);
+  assert.deepEqual(snap.friends.map((f) => f.id), ['ali'], 'jo is anonymous, sam merged');
+  assert.deepEqual(snap.housemates.map((h) => h.id), ['bo'], 'jo is anonymous, kit is deleting');
+  const anon = await reader.read('jo', NOW);
+  assert.deepEqual([anon.me.id, anon.friends, anon.housemates], ['jo', [], null], 'an anonymous viewer plays solo until claim');
 }));
