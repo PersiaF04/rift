@@ -14,6 +14,7 @@
   "households-rota.sql": "58c131029bdecfaf33c65b40b86e8dbac2010de600b51db6bf8f69ddfaea702f",
   "households.sql": "875429e028e460e484aef2497efc57e964c6dca6b0fded7afcba09a915b15a5a",
   "identity-challenges.sql": "841bce5896f0f189bc52c4464b199e0b0b98a86f3174df1c97914f08aafc50fa",
+  "identity-credentials.sql": "15e903c6363934271934ab364ca799c95d319a97f253b56af3cfd2b44688d099",
   "keeper-settings.sql": "6d3baee249055598b1dd98845fe3d824ddab5acc2bd921d2b9dd42cdb66bb58c",
   "ledger.sql": "11d5df5f0fab1bb77ec6859255937d8081731e3fe299eefdfdc8dde9fab763fd",
   "limits.sql": "9591b137de626a7c665830775cb98ec71ef42e2fa5916435fb760145d6e76691",
