@@ -103,3 +103,21 @@ test('encryption, symmetric and malformed keys are skipped; a failed fetch is pr
   const res = await verifier.verifyOAuthToken({ provider: 'google', idToken: idToken(good, { sub: 's' }), nonce: 'n' });
   assert.deepEqual(res, { ok: false, code: 'provider_unavailable' });
 });
+
+test('a fetch that never answers is aborted, and the next lookup fetches again', async () => {
+  const key = rsa('late');
+  let hang = true;
+  const calls = [];
+  const fetch = (url, { signal }) => {
+    calls.push(url);
+    if (!hang) return Promise.resolve({ ok: true, headers: { get: () => null }, json: async () => ({ keys: [key.jwk] }) });
+    return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason)));
+  };
+  const resolve = createJwksKeyResolver({ fetch, now: () => 0, fetchTimeoutMs: 20 });
+  const awake = setTimeout(() => {}, 5_000); // AbortSignal.timeout's timer is unref'd; keep the test's loop running
+  await assert.rejects(resolve('apple', 'late'));
+  clearTimeout(awake);
+  hang = false;
+  assert.ok(await resolve('apple', 'late'));
+  assert.equal(calls.length, 2);
+});
