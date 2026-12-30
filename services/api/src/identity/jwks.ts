@@ -10,7 +10,7 @@ export const JWKS_URLS: Record<OAuthProvider, string> = {
 };
 
 /** The part of `fetch` the resolver uses, so tests pass a fake and the server passes `globalThis.fetch`. */
-export type JwksFetch = (url: string) => Promise<{ ok: boolean; headers: { get(name: string): string | null }; json(): Promise<unknown> }>;
+export type JwksFetch = (url: string, init: { signal: AbortSignal }) => Promise<{ ok: boolean; headers: { get(name: string): string | null }; json(): Promise<unknown> }>;
 
 export interface JwksResolverOptions {
   fetch: JwksFetch;
@@ -20,14 +20,13 @@ export interface JwksResolverOptions {
   defaultTtlMs?: number;
   /** An unknown `kid` refetches a fresh set at most this often, so made-up kids can't flood the provider. */
   minRefetchMs?: number;
+  /** A fetch still open after this is aborted, so a hung provider can't hold the shared fetch open for later lookups. */
+  fetchTimeoutMs?: number;
 }
 
 type KeySet = { keys: Map<string, KeyObject>; fetchedAt: number; expiresAt: number };
 
-const maxAgeMs = (cacheControl: string | null): number | null => {
-  const m = /(?:^|[,\s])max-age=(\d+)/i.exec(cacheControl ?? '');
-  return m ? Number(m[1]) * 1000 : null;
-};
+const maxAgeMs = (cacheControl: string | null) => { const m = /(?:^|[,\s])max-age=(\d+)/i.exec(cacheControl ?? ''); return m ? Number(m[1]) * 1000 : null; };
 
 type Jwk = JsonWebKeyInput['key'] & { kid: string };
 
@@ -58,6 +57,7 @@ export function createJwksKeyResolver(opts: JwksResolverOptions): KeyResolver {
   const urls = opts.urls ?? JWKS_URLS;
   const defaultTtl = opts.defaultTtlMs ?? 60 * 60_000;
   const minRefetch = opts.minRefetchMs ?? 60_000;
+  const fetchTimeout = opts.fetchTimeoutMs ?? 5_000;
   const sets = new Map<OAuthProvider, KeySet>();
   const inFlight = new Map<OAuthProvider, Promise<KeySet>>();
 
@@ -65,7 +65,7 @@ export function createJwksKeyResolver(opts: JwksResolverOptions): KeyResolver {
     const pending = inFlight.get(provider);
     if (pending) return pending;
     const p = (async () => {
-      const res = await opts.fetch(urls[provider]);
+      const res = await opts.fetch(urls[provider], { signal: AbortSignal.timeout(fetchTimeout) });
       if (!res.ok) throw new Error(`JWKS fetch for ${provider} failed`);
       const keys = importKeys(await res.json());
       const at = opts.now();
