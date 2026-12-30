@@ -62,10 +62,6 @@ function duelTx(q: Queryable): DuelTx {
       await q.query('UPDATE weekly_duels SET status = $2, accepted_at = $3, ended_at = $4, winner_id = $5 WHERE id = $1',
         [d.id, d.status, at(d.acceptedAt), at(d.endedAt), d.winnerId ?? null]);
     },
-    async saveLifecycle(d) {
-      await q.query('UPDATE weekly_duels SET status = $2, accepted_at = $3, ended_at = $4, winner_id = $5 WHERE id = $1',
-        [d.id, d.status, at(d.acceptedAt), at(d.endedAt), d.winnerId ?? null]);
-    },
     async enqueueOutbox(event) {
       await q.query('INSERT INTO outbox (topic, payload, created_at) VALUES ($1, $2, $3)',
         [event.type, JSON.stringify(event.payload), new Date(event.payload.decidedAt)]);

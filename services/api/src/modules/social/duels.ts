@@ -71,7 +71,7 @@ export function settleWeeklyDuel(
     }
     if (duel.status !== 'active') throw new Error(`duel is ${duel.status}, not active`);
     if (deps.now() < duel.endsAt) throw new Error('duel has not ended');
-    // §5: an active duel scores XP from max(accepted_at, period_start); rows from before acceptance existed score the week.
+    // §5: XP counts from max(accepted_at, period_start). An active row older than accepted_at scores the whole week.
     const since = duel.acceptedAt ?? 0;
     const challengerXp = await tx.sumWeeklyXp(duel.challengerId, duel.weekKey, since);
     const opponentXp = await tx.sumWeeklyXp(duel.opponentId, duel.weekKey, since);
