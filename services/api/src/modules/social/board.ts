@@ -27,6 +27,8 @@ export function weekEndsAt(at: number): number {
   return midnight + (8 - isoDay) * DAY;
 }
 
+/** `@handle`, or empty for a player who has not set one up yet (no one can find them by handle). */
+const at = (handle: string) => (handle ? `@${handle}` : '');
 const entry = (p: BoardPlayer, me = false): AppBoardEntry => ({ id: p.id, name: p.name, rank: p.rank, xp: p.weeklyXp, ...(me ? { me: true } : {}) });
 const firstAward = (p: BoardPlayer) => p.lastAwardAt ?? Number.POSITIVE_INFINITY;
 const byId = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -47,8 +49,8 @@ export function socialBoard(input: SocialInput): SocialBoard {
   const others = input.friends.filter((f) => f.id !== me.id);
   const visible = others.filter((f) => canSeeField(f.theirPrivacy, 'xp'));
   return {
-    inviteHandle: `@${me.handle}`,
-    friends: others.map((f) => ({ id: f.id, handle: `@${f.handle}`, name: f.name, rank: f.rank, weeklyXp: canSeeField(f.theirPrivacy, 'xp') ? f.weeklyXp : 0 })),
+    inviteHandle: at(me.handle),
+    friends: others.map((f) => ({ id: f.id, handle: at(f.handle), name: f.name, rank: f.rank, weeklyXp: canSeeField(f.theirPrivacy, 'xp') ? f.weeklyXp : 0 })),
     householdBoard: input.housemates ? ranked([me, ...input.housemates.filter((h) => h.id !== me.id)], me.id) : [],
     friendsBoard: ranked([me, ...visible], me.id),
     duels: [...input.duels].sort((a, b) => Date.parse(a.endsAt) - Date.parse(b.endsAt) || byId(a.duelId, b.duelId)),
