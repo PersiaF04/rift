@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DuelKeyConflictError, DuelPairTakenError, createPgDuelStore, createWeeklyDuel, settleWeeklyDuel,
+  DuelKeyConflictError, DuelPairTakenError, applyDuelEvent, createPgDuelStore, createWeeklyDuel, settleWeeklyDuel,
 } from '../../services/api/src/modules/social/index.ts';
 import { freshDb, skip } from './helper.mjs';
 
@@ -21,7 +21,7 @@ async function withStore(t, fn) {
 
 test('pg create is idempotent by key, one duel per pair a week, and a key never returns another challenger\'s duel', { skip }, (t) => withStore(t, async ({ deps }) => {
   const first = await createWeeklyDuel(deps, input());
-  assert.deepEqual(first, { ...input(), id: first.id, status: 'active' });
+  assert.deepEqual(first, { ...input(), id: first.id, status: 'active', createdAt: MON });
   const retries = await Promise.all([1, 2, 3].map(() => createWeeklyDuel(deps, input())));
   assert.ok(retries.every((d) => d.id === first.id));
   await assert.rejects(createWeeklyDuel(deps, input({ challengerId: 'p2', opponentId: 'p1', idempotencyKey: 'k2' })), DuelPairTakenError);
@@ -56,4 +56,29 @@ test('pg settlement of equal weekly XP is a tie with no winner', { skip }, (t) =
   const { result } = await settleWeeklyDuel(deps, duel.id);
   assert.deepEqual([result.challengerXp, result.opponentXp, result.winnerId, result.outcome], [0, 0, null, 'tie']);
   assert.deepEqual((await settleWeeklyDuel(deps, duel.id)).result, result);
+}));
+
+test('pg lifecycle: a forfeit stores the winner and end time, a refusal changes nothing, and a forfeited duel never settles', { skip }, (t) => withStore(t, async ({ db, deps, at }) => {
+  const duel = await createWeeklyDuel(deps, input());
+  at(MON + 3_600_000);
+  assert.deepEqual(await applyDuelEvent(deps, duel.id, { type: 'accept', by: 'p2' }), { ok: false, reason: 'not_pending' });
+  assert.deepEqual(await applyDuelEvent(deps, duel.id, { type: 'forfeit', by: 'p3' }), { ok: false, reason: 'not_participant' });
+  const res = await applyDuelEvent(deps, duel.id, { type: 'forfeit', by: 'p1' });
+  assert.deepEqual([res.ok, res.duel.status, res.duel.winnerId], [true, 'forfeited', 'p2']);
+  const { rows } = await db.query(`SELECT status, winner_id, round(extract(epoch from ended_at) * 1000)::float8 AS ended_ms,
+    accepted_at FROM weekly_duels WHERE id = $1`, [duel.id]);
+  assert.deepEqual(rows[0], { status: 'forfeited', winner_id: 'p2', ended_ms: MON + 3_600_000, accepted_at: null });
+  assert.deepEqual(await applyDuelEvent(deps, duel.id, { type: 'forfeit', by: 'p2' }), { ok: false, reason: 'not_active' });
+  at(NEXT_MON);
+  await assert.rejects(settleWeeklyDuel(deps, duel.id), /forfeited, not active/);
+}));
+
+test('pg lifecycle: a pending duel accepted by the opponent becomes active with its acceptance time', { skip }, (t) => withStore(t, async ({ db, deps, at }) => {
+  const duel = await createWeeklyDuel(deps, input());
+  await db.query("UPDATE weekly_duels SET status = 'pending' WHERE id = $1", [duel.id]);
+  at(MON + 7_200_000);
+  const results = await Promise.all([1, 2, 3].map(() => applyDuelEvent(deps, duel.id, { type: 'accept', by: 'p2' })));
+  assert.deepEqual(results.map((r) => r.ok), [true, false, false], 'one accept wins the row lock; the rest see an active duel');
+  const stored = (await deps.store.tx('SERIALIZABLE', (tx) => tx.lockDuel(duel.id)));
+  assert.deepEqual(stored, { ...duel, status: 'active', acceptedAt: MON + 7_200_000 });
 }));
