@@ -115,6 +115,10 @@ export type BoardScope = 'household' | 'friends';
 export type Friend = { id: string; handle: string; name: string; rank: Rank; weeklyXp: number };
 export type BoardEntry = { id: string; name: string; rank: Rank; xp: number; me?: boolean };
 export type Duel = { duelId: string; opponentId: string; opponentName: string; status: 'pending' | 'active' | 'won' | 'lost' | 'draw'; myXp: number; opponentXp: number; endsAt: string };
+// A participant's move on a duel (`POST /v1/duels/:id/:action`); expiry is the server's sweep, never a client call.
+export type DuelAction = 'accept' | 'decline' | 'cancel' | 'forfeit';
+// The server's §5 lifecycle state after the move (services/api social `DuelStatus`), not the board's `Duel.status`.
+export type DuelActionReceipt = { duelId: string; status: 'pending' | 'active' | 'declined' | 'cancelled' | 'expired' | 'settled' | 'forfeited' };
 export type SocialBoard = { inviteHandle: string; friends: Friend[]; householdBoard: BoardEntry[]; friendsBoard: BoardEntry[]; duels: Duel[]; resetsAt: string };
 // E11.R1–R4: push mirror inbox, 8 notification kinds, quiet hours, per-kind toggles and weekly cap.
 export type NotificationKind =
