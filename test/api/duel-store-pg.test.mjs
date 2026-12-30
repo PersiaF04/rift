@@ -118,3 +118,15 @@ test('pg backfill migration gives a duel settled before it its result\'s end tim
     FROM weekly_duels ORDER BY id`);
   assert.deepEqual(rows, [{ id: 'd1', winner_id: 'p1', ended_ms: NEXT_MON }, { id: 'd2', winner_id: null, ended_ms: NEXT_MON }]);
 });
+
+test('pg create expires the pair\'s lapsed pending challenge, and only once its accept deadline has passed', { skip }, (t) => withStore(t, async ({ db, deps, at }) => {
+  const first = await createWeeklyDuel(deps, input());
+  at(MON + 86_400_000 - 1);
+  await assert.rejects(createWeeklyDuel(deps, input({ challengerId: 'p2', opponentId: 'p1', idempotencyKey: 'k2' })), DuelPairTakenError);
+  at(MON + 86_400_000);
+  const second = await createWeeklyDuel(deps, input({ challengerId: 'p2', opponentId: 'p1', idempotencyKey: 'k3' }));
+  assert.equal(second.status, 'pending');
+  const { rows } = await db.query(`SELECT id, status, round(extract(epoch from ended_at) * 1000)::float8 AS ended_ms FROM weekly_duels ORDER BY ended_ms NULLS LAST`);
+  assert.deepEqual(rows, [{ id: first.id, status: 'expired', ended_ms: MON + 86_400_000 }, { id: second.id, status: 'pending', ended_ms: null }]);
+  assert.deepEqual(await applyDuelEvent(deps, first.id, { type: 'accept', by: 'p2' }), { ok: false, reason: 'not_pending' });
+}));
