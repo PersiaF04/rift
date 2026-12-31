@@ -19,7 +19,7 @@ import {
 } from './modules/proof/index.ts';
 import { acceptRoutes, boardRoutes, createPgCustomQuestStore, createPgRiftStarts, createVerificationGate, dailyBoard, loadCatalogue, questRoutes } from './modules/quests-rota/index.ts';
 import type { Chore } from './modules/quests-rota/index.ts';
-import { createPgPrivacyFacts, privacySummaryRoutes } from './privacy/index.ts';
+import { createPgExportRequests, createPgPrivacyFacts, exportRequestRoutes, privacySummaryRoutes } from './privacy/index.ts';
 import { createPgDuelOpponents, createPgDuelStore, createPgSocialReader, duelActionRoutes, duelRoutes, socialRoutes } from './modules/social/index.ts';
 import { createPgProfileStore, profileRoutes } from './profile/index.ts';
 
@@ -76,6 +76,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...ledgerRoutes({ store: ledgers, sessions }),
     ...shares,
     ...privacySummaryRoutes({ facts: createPgPrivacyFacts(keyed), progress, sessions }),
+    ...exportRequestRoutes({ store: createPgExportRequests(keyed), sessions, newId: randomUUID, now }),
     ...feedbackRoutes({ reports: createPgProblemReports(keyed, randomUUID), sessions, now }),
     ...appealListRoutes({ store: appeals, titles: proofRiftTitles(createPgProofRifts(keyed), riftNames), sessions }),
     ...appealRoutes({ appeals: { store: appeals, now }, sessions, proofs: createPgProofLookup(keyed) }),
