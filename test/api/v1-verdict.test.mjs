@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createSessionSigner } from '../../services/api/src/accounts/session.ts';
+import { NO_REASON, createPgAppealStore, decideAppeal, raiseAppeal, toAppVerdict, verdictRoutes } from '../../services/api/src/modules/proof/index.ts';
+import { createServer } from '../../services/api/src/server.ts';
+import { createV1 } from '../../services/api/src/v1.ts';
+import { createPgVerdictSink } from '../../services/workers/src/verdict-sink.ts';
+import { withV1 } from './support/v1.mjs';
+import { freshDb, skip } from './helper.mjs';
+
+const sessions = createSessionSigner('verdict-secret-verdict-secret-verdi', () => 0);
+const auth = (player) => ({ authorization: `Bearer ${sessions.issue(player)}` });
+const row = (over = {}) => ({ proofId: 'pf-1', playerId: 'p1', status: 'pending_verification', reason: null, xpAwarded: 0, appeal: null, ...over });
+
+test('a proof still being judged or awaiting a housemate reads as pending verification', () => {
+  for (const status of ['pending_verification', 'awaiting_confirmation']) {
+    assert.deepEqual(toAppVerdict(row({ status })), { proofId: 'pf-1', status: 'pending_verification' });
+  }
+});
+
+test('an approval carries the XP its verdict paid', () => {
+  assert.deepEqual(toAppVerdict(row({ status: 'approved', xpAwarded: 40 })), { proofId: 'pf-1', status: 'approved', xpAwarded: 40 });
+});
+
+test("a rejection shows the judge's reason, or a fallback, and is always appealable", () => {
+  assert.deepEqual(toAppVerdict(row({ status: 'rejected', reason: 'The sink is still full.' })),
+    { proofId: 'pf-1', status: 'rejected', reason: 'The sink is still full.', appealable: true });
+  assert.deepEqual(toAppVerdict(row({ status: 'rejected' })), { proofId: 'pf-1', status: 'rejected', reason: NO_REASON, appealable: true });
+});
+
+test('an open or upheld appeal keeps the rejection and names the appeal; an overturned one reads as approved', () => {
+  const appealed = (status, xpAwarded = 0) => row({ status: 'rejected', reason: 'Wrong desk.', appeal: { appealId: 'ap-1', status, xpAwarded } });
+  for (const status of ['open', 'upheld']) {
+    assert.deepEqual(toAppVerdict(appealed(status)), { proofId: 'pf-1', status: 'rejected', reason: 'Wrong desk.', appealable: true, appealId: 'ap-1' });
+  }
+  assert.deepEqual(toAppVerdict(appealed('overturned', 25)), { proofId: 'pf-1', status: 'approved', xpAwarded: 25 });
+});
+
+test("GET /v1/proofs/:proofId/verdict answers only the proof's owner", async () => {
+  const asked = [];
+  const verdicts = { async find(id) { asked.push(id); return id === 'pf-1' ? row({ status: 'approved', xpAwarded: 40 }) : null; } };
+  return withV1(verdictRoutes({ verdicts, sessions }), async (call) => {
+    const get = (id, headers) => call(`/v1/proofs/${id}/verdict`, { method: 'GET', headers });
+    assert.deepEqual(await get('pf-1', auth('p1')), { status: 200, body: { proofId: 'pf-1', status: 'approved', xpAwarded: 40 } });
+    // Another player's proof looks exactly like one that does not exist.
+    const notFound = { status: 404, body: { error: { code: 'proof_not_found', message: 'proof_not_found' } } };
+    assert.deepEqual(await get('pf-1', auth('p2')), notFound);
+    assert.deepEqual(await get('pf-none', auth('p1')), notFound);
+    assert.equal((await get('pf-1', {})).status, 401);
+    assert.deepEqual(asked, ['pf-1', 'pf-1', 'pf-none']);
+  });
+});
+
+test('postgres: createV1 serves the verdict the sink wrote, then the appeal that overturned it', { skip }, async (t) => {
+  const { db, done } = await freshDb();
+  const server = createServer({ db, clock: () => new Date(0), v1: createV1(db, { SESSION_SECRET: 'verdict-wiring-secret-verdict-wirin' }) });
+  await new Promise((r) => server.listen(0, r));
+  t.after(async () => { await new Promise((r) => server.close(r)); await done(); });
+  const url = (p) => `http://127.0.0.1:${server.address().port}${p}`;
+  const { playerId, token } = await fetch(url('/v1/auth/anonymous'), { method: 'POST', headers: { 'idempotency-key': 'verdict-anon-1' } }).then((r) => r.json());
+  const get = (id) => fetch(url(`/v1/proofs/${id}/verdict`), { headers: { authorization: `Bearer ${token}` } }).then(async (r) => ({ status: r.status, body: await r.json() }));
+  const seed = (id) => db.query("INSERT INTO proofs (id, player_id, rift_id, task_type, effort, idempotency_key) VALUES ($1, $2, 'r', 'chore', 2, $1)", [id, playerId]);
+  await seed('pf-ok'); await seed('pf-no');
+  assert.deepEqual(await get('pf-ok'), { status: 200, body: { proofId: 'pf-ok', status: 'pending_verification' } });
+
+  const sink = createPgVerdictSink(db, () => 1_700_000_000_000);
+  const verdict = (proofId, approved, reason) => sink.deliver({ messageId: `m-${proofId}`, proofId, approved, confidence: 0.9, vendorId: 'v1', reason });
+  await verdict('pf-ok', true); await verdict('pf-no', false, 'The after photo shows a different desk.');
+  const { rows: [paid] } = await db.query("SELECT xp FROM xp_grants WHERE proof_id = 'pf-ok'");
+  assert.deepEqual(await get('pf-ok'), { status: 200, body: { proofId: 'pf-ok', status: 'approved', xpAwarded: paid.xp } });
+  assert.deepEqual((await get('pf-no')).body, { proofId: 'pf-no', status: 'rejected', reason: 'The after photo shows a different desk.', appealable: true });
+
+  const deps = { store: createPgAppealStore(db), now: () => 1_700_000_100_000, id: () => 'ap-pg' };
+  const proof = { proofId: 'pf-no', playerId, status: 'rejected', taskType: 'chore', effort: 2 };
+  await raiseAppeal(deps, { proof, playerId, idempotencyKey: `${playerId}:k-ap`, route: 'council' });
+  assert.equal((await get('pf-no')).body.appealId, 'ap-pg');
+  await decideAppeal(deps, { appealId: 'ap-pg', outcome: 'overturned', deciderId: 'c1', deciderKind: 'council', reason: 'Same desk, now clear.' });
+  const { xpAwarded } = await deps.store.get('ap-pg');
+  assert.ok(xpAwarded > 0);
+  assert.deepEqual(await get('pf-no'), { status: 200, body: { proofId: 'pf-no', status: 'approved', xpAwarded } });
+});

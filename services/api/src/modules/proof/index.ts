@@ -31,3 +31,6 @@ export type { AppAppealItem, AppealListRouteDeps, ProofRiftTitles } from './appe
 export { createPgProofRifts, proofRiftTitles } from './proof-rifts-pg.ts';
 export { createPgProofLookup } from './proof-lookup-pg.ts';
 export type { ProofLookup, AppealRouteDeps } from './appeal-routes.ts';
+export { NO_REASON, toAppVerdict, verdictRoutes } from './verdict-routes.ts';
+export type { AppVerdict, ProofVerdictRow, VerdictReader, VerdictRouteDeps } from './verdict-routes.ts';
+export { createPgVerdictReader } from './verdict-reader-pg.ts';
