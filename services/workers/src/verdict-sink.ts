@@ -3,8 +3,17 @@ import type { Db } from '../../api/src/db/ports.ts';
 import { grantOnce } from '../../api/src/modules/progression/ledger.ts';
 import type { VerdictMessage, VerdictSink } from './judge.ts';
 
-/** Postgres verdict consumer, run after the model call. One SERIALIZABLE tx moves the proof out of `pending_verification`,
- *  pays XP once via `xp_grants` when approved and appends a `proof.verdict` outbox row for future consumers
+/** The contract's cap on a verdict reason (`VerdictSchema.reason`, packages/contracts verdict.ts). */
+export const MAX_VERDICT_REASON = 280;
+
+/** What a rejection keeps of the vendor's reason: trimmed and capped, or null when there is none to show. */
+export function storedReason(msg: Pick<VerdictMessage, 'approved' | 'reason'>): string | null {
+  const reason = msg.approved ? '' : (msg.reason ?? '').trim();
+  return reason ? Array.from(reason).slice(0, MAX_VERDICT_REASON).join('') : null;
+}
+
+/** Postgres verdict consumer, run after the model call. One SERIALIZABLE tx moves the proof out of `pending_verification`
+ *  (keeping a rejection's reason for `GET /v1/proofs/:proofId/verdict`), pays XP once via `xp_grants` when approved and appends a `proof.verdict` outbox row for future consumers
  *  (no consumer reads it in this repo yet; the outbox is append-only, so the row is harmless).
  *  The conditional UPDATE dedupes redelivery: a proof that already left pending is a no-op, so the job still acks. */
 export function createPgVerdictSink(db: Db, now: () => number = Date.now): VerdictSink {
@@ -13,8 +22,9 @@ export function createPgVerdictSink(db: Db, now: () => number = Date.now): Verdi
       await db.tx(async (tx) => {
         const status = msg.approved ? 'approved' : 'rejected';
         const { rows } = await tx.query(
-          `UPDATE proofs SET status = $2 WHERE id = $1 AND status = 'pending_verification' RETURNING player_id, task_type, effort`,
-          [msg.proofId, status]);
+          `UPDATE proofs SET status = $2, verdict_reason = $3 WHERE id = $1 AND status = 'pending_verification'
+           RETURNING player_id, task_type, effort`,
+          [msg.proofId, status, storedReason(msg)]);
         const p = rows[0];
         if (!p) return;
         const at = now();
