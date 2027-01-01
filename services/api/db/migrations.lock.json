@@ -39,5 +39,6 @@
   "spot-checks.sql": "fea7c6b1aa99c27d8571706e87ba04bd68ab74bab9d1d82ea93ef9b8e0bb4ace",
   "xp.sql": "dce15483d7eca6685b61fefbc16985c35c3409dac5f907b4ced78443bb6de4eb",
   "problem-reports.sql": "68160a230e2078d1600afc289290390ee1e41aab4897d5e7e6dea2fecfeae49d",
-  "data-exports.sql": "5142e9ea1976fbc4a597be26f31fa6445ec6fb3d7047592ddf9f2c8c2947c4bf"
+  "data-exports.sql": "5142e9ea1976fbc4a597be26f31fa6445ec6fb3d7047592ddf9f2c8c2947c4bf",
+  "linked-services.sql": "012400d3c6ad7359e03e6808b8ea1836b5a9a7b8a7b9e05f6099bc630fff8bed"
 }
