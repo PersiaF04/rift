@@ -10,6 +10,7 @@ import { createRouter } from './http/router.ts';
 import type { Router } from './http/router.ts';
 import { dbIdempotency, inIdempotentTx } from './idempotency.ts';
 import { createPgKeeperSettings, keeperSettingsRoutes } from './keeper/index.ts';
+import { createPgLinkedServices, linkedServiceRoutes } from './linked/index.ts';
 import { createPgLedgerStore, createPgShareLinkStore, ledgerRoutes, ledgerShareRoutes, webOrigin } from './ledger/index.ts';
 import { createPgInbox, createPgNotificationSettings, inboxRoutes, notificationSettingsRoutes } from './notifications/index.ts';
 import { createPgPlayHistory, createPgProgressReader, createPgTrialStore, echoRoutes, statusRoutes, trialRoutes } from './modules/progression/index.ts';
@@ -67,6 +68,7 @@ export function createV1(db: Db, env: V1Env, now: () => number = Date.now): Rout
     ...keeperSettingsRoutes({ store: createPgKeeperSettings(keyed), sessions, now }),
     ...notificationSettingsRoutes({ store: createPgNotificationSettings(keyed), sessions, now }),
     ...inboxRoutes({ store: createPgInbox(keyed), sessions }),
+    ...linkedServiceRoutes({ store: createPgLinkedServices(keyed), sessions }),
     ...socialRoutes({ reader: createPgSocialReader(keyed), sessions, now }),
     ...duelRoutes({
       duels, opponents: createPgDuelOpponents(keyed),
