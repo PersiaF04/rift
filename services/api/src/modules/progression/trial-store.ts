@@ -20,8 +20,11 @@ export interface TrialStore {
   findOpen(playerId: string): Promise<TrialRecord | null>;
   findById(trialId: string): Promise<TrialRecord | null>;
   saveTrial(trial: TrialRecord): Promise<void>;
-  /** Atomically persists the passed trial, promoted player state, and outbox event in one transaction. */
-  commitPass(trial: TrialRecord, nextState: PlayerState, event: RankPromotedEvent): Promise<void>;
+  /**
+   * Atomically persists the passed trial, promoted player state, and outbox event in one transaction, naming the
+   * proof whose approval passed it (the verdict's `rankUp` reads it).
+   */
+  commitPass(trial: TrialRecord, nextState: PlayerState, event: RankPromotedEvent, passingProofId: string): Promise<void>;
 }
 
 const clone = <T>(v: T): T => structuredClone(v);
