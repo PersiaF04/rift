@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { HERO_CUES, renderHero } from './cues-v2.mjs';
+import { UI_CUES, renderUi } from './cues-v2-ui.mjs';
 import { SR as SR_V2 } from './dsp.mjs';
 import { encodeWav as encodeStereoWav } from './space.mjs';
 
@@ -130,11 +131,12 @@ export const CUES = {
   ], noises: [[0, 0.02, 0.3, 3600, true, [0.001, 0.006, 0.15, 0.01], 73]] },
 };
 
-// SFX v2 (#470): hero cues render 48 kHz interleaved stereo; the rest stay v1 mono until stage 2.
-export const isV2 = (name) => name in HERO_CUES;
+// SFX v2 (#470): every cue renders 48 kHz interleaved stereo (hero cues stage 1, UI cues stage 2).
+export const isV2 = (name) => name in HERO_CUES || name in UI_CUES;
 
 export function synthesiseCue(name) {
-  if (isV2(name)) return renderHero(name);
+  if (name in HERO_CUES) return renderHero(name);
+  if (name in UI_CUES) return renderUi(name);
   const spec = CUES[name];
   const buf = new Float32Array(Math.round(spec.dur * SAMPLE_RATE));
   for (const t of spec.tones) addTone(buf, t);

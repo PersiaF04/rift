@@ -2,17 +2,17 @@
 import { len, glide, adEnv, riseEnv, sine, sawStack, fm, noise, biquad, shape, drive, mixInto } from './dsp.mjs';
 import { impulse, reverb, delay, master } from './space.mjs';
 
-const stereoShape = ([L, R], env, gain = 1) => [shape(L, env, gain), shape(R, env, gain)];
-const stereoFilter = ([L, R], type, hz, q) => [biquad(L, type, hz, q), biquad(R, type, hz, q)];
+export const stereoShape = ([L, R], env, gain = 1) => [shape(L, env, gain), shape(R, env, gain)];
+export const stereoFilter = ([L, R], type, hz, q) => [biquad(L, type, hz, q), biquad(R, type, hz, q)];
 // Wide filtered-noise layer: independent seeds per side.
-const wideNoise = (dur, seed, type, hz, q) => [biquad(noise(dur, seed), type, hz, q), biquad(noise(dur, seed + 1), type, hz, q)];
+export const wideNoise = (dur, seed, type, hz, q) => [biquad(noise(dur, seed), type, hz, q), biquad(noise(dur, seed + 1), type, hz, q)];
 // FM bell/glass: the modulation index decays faster than the amplitude, so the strike is bright and the tail pure.
 // Every decaying layer runs 7 time constants (-60 dB) so nothing is cut off mid-tail (no clicks).
-const ring = (tau) => 7 * tau;
-const bell = (hz, ratio = 3.5, tau = 0.35, index = 2.4) =>
+export const ring = (tau) => 7 * tau;
+export const bell = (hz, ratio = 3.5, tau = 0.35, index = 2.4) =>
   shape(fm(ring(tau), hz, ratio, (t) => index * Math.exp(-t / (tau * 0.4))), adEnv(0.002, tau));
 // Sub drop: a sine sweeping down over `sweep` seconds.
-const subDrop = (from, to, tau, sweep) => shape(sine(ring(tau), (t) => glide(from, to, t / sweep)), adEnv(0.004, tau));
+export const subDrop = (from, to, tau, sweep) => shape(sine(ring(tau), (t) => glide(from, to, t / sweep)), adEnv(0.004, tau));
 
 function systemOpen(bus) {
   mixInto(bus, stereoShape(wideNoise(0.56, 11, 'bp', (t) => glide(1800, 9500, t / 0.56), 1.4), riseEnv(0.55, 2.2)), 0, 0.5);
@@ -55,7 +55,7 @@ function rankUp(bus) {
   [1174.7, 1480, 1760, 2349.3, 2960].forEach((hz, k) => mixInto(bus, bell(hz, 3.5, 0.4, 1.8), B + 0.28 + k * 0.08, 0.2, k % 2 ? 0.6 : -0.6));
 }
 
-const space = (seconds, wet, echo, seed) => ({ ir: impulse(seconds, { seed }), wet, echo });
+export const space = (seconds, wet, echo, seed) => ({ ir: impulse(seconds, { seed }), wet, echo });
 export const HERO_CUES = {
   'system-open': { dur: 1.6, build: systemOpen, space: () => space(1.8, 0.35, 0.12, 41) },
   'rift-open': { dur: 3.4, build: riftOpen, space: () => space(2.4, 0.4, 0.1, 43) },
@@ -63,10 +63,11 @@ export const HERO_CUES = {
 };
 
 // Dry bus → convolution reverb + stereo delay → master. Returns interleaved stereo at 48 kHz.
-export function renderHero(name) {
-  const cue = HERO_CUES[name], bus = [new Float32Array(len(cue.dur)), new Float32Array(len(cue.dur))];
+export function renderSpatial(cue) {
+  const bus = [new Float32Array(len(cue.dur)), new Float32Array(len(cue.dur))];
   cue.build(bus);
   const { ir, wet, echo } = cue.space(), [rl, rr] = reverb(bus, ir), [dl, dr] = delay(bus);
   const out = bus.map((ch, c) => ch.map((v, i) => v + wet * (c ? rr : rl)[i] + echo * (c ? dr : dl)[i]));
-  return master(out, { rms: 0.12, fadeOut: 0.25 });
+  return master(out, { rms: 0.12, fadeOut: cue.fadeOut ?? 0.25 });
 }
+export const renderHero = (name) => renderSpatial(HERO_CUES[name]);
