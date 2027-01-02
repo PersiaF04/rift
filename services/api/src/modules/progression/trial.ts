@@ -94,6 +94,6 @@ async function approveTask(
   await deps.store.commitPass(updated, promoted, {
     kind: 'progression.rank_promoted', playerId, trialId: trial.id,
     fromRank: trial.fromRank, toRank: promoted.rank, at: now,
-  });
+  }, proofId);
   return { ok: true, trial: updated, promoted: true };
 }

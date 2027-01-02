@@ -9,14 +9,8 @@ type Row = {
   appeal_id: string | null; appeal_status: AppealStatus | null; appeal_xp: number | null; rank_up: Rank | null;
 };
 
-/**
- * The rank a proof reached: the target of a passed trial whose last approved task it is. Each `recordTrialProof`
- * approves one task in its own transaction, and a pass happens in the one that approves the final task, so the
- * latest `approved_at` (a `clock_timestamp()` after the player lock) names the proof that moved the rank. Earlier tasks of the same trial read without it.
- */
-const RANK_UP_SQL = `(SELECT t.target_rank FROM rank_trial_tasks tt JOIN rank_trials t ON t.id = tt.trial_id
-   WHERE tt.proof_id = p.id AND t.status = 'passed'
-     AND tt.approved_at = (SELECT max(approved_at) FROM rank_trial_tasks WHERE trial_id = t.id) LIMIT 1)`;
+/** The rank a proof reached: the target of the passed trial that stored it as `passing_proof_id` when it passed. */
+const RANK_UP_SQL = `(SELECT t.target_rank FROM rank_trials t WHERE t.passing_proof_id = p.id AND t.status = 'passed' LIMIT 1)`;
 
 /**
  * A proof's verdict from `proofs`, its `xp_grants` row, its one appeal (`appeals.proof_id` is unique) and any rank its

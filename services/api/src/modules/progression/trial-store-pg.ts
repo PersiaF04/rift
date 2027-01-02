@@ -18,7 +18,8 @@ const COLS = `id, player_id, from_rank, target_rank, status, start_key,
  * Idempotency-Key reply. Rank is derived from the highest passed trial (`passedRankSql`, shared with the progress reader), so a pass
  * stores the trial and its `progression.rank_promoted` outbox row in the same transaction; no player column moves.
  * `approved_at` is `clock_timestamp()`, taken after the player lock, so tasks stamp in the order they were approved:
- * `now()` is the transaction's start and a later-locking transaction can start first. The verdict's `rankUp` relies on it.
+ * `now()` is the transaction's start and a later-locking transaction can start first. A pass also stores its
+ * `passing_proof_id`, which the verdict's `rankUp` reads, so no reader infers the passing proof from timestamps.
  */
 export function createPgTrialStore(db: Db): TrialStore {
   const current = new AsyncLocalStorage<Queryable>();
@@ -68,8 +69,9 @@ export function createPgTrialStore(db: Db): TrialStore {
     findOpen: (playerId) => load("player_id = $1 AND status = 'open'", [playerId]),
     findById: (trialId) => load('id = $1', [trialId]),
     saveTrial: save,
-    async commitPass(trial, _nextState, event) {
+    async commitPass(trial, _nextState, event, passingProofId) {
       await save(trial);
+      await q().query('UPDATE rank_trials SET passing_proof_id = $2 WHERE id = $1', [trial.id, passingProofId]);
       await q().query('INSERT INTO outbox (topic, payload, created_at) VALUES ($1, $2, $3)',
         [event.kind, JSON.stringify(event), new Date(event.at)]);
     },
