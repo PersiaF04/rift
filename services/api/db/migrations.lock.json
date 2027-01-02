@@ -41,5 +41,6 @@
   "problem-reports.sql": "68160a230e2078d1600afc289290390ee1e41aab4897d5e7e6dea2fecfeae49d",
   "data-exports.sql": "5142e9ea1976fbc4a597be26f31fa6445ec6fb3d7047592ddf9f2c8c2947c4bf",
   "linked-services.sql": "012400d3c6ad7359e03e6808b8ea1836b5a9a7b8a7b9e05f6099bc630fff8bed",
-  "rank_trials_passing_proof.sql": "b45e53b970e06cf3b8552d7aee9325a68ea7d337eeba2437c3ca47116286c087"
+  "rank_trials_passing_proof.sql": "b45e53b970e06cf3b8552d7aee9325a68ea7d337eeba2437c3ca47116286c087",
+  "rank_trials_passing_proof_index.sql": "354578c6857dca264b72b48b183f167891d3be1ca03afeb566591372c5f0010b"
 }

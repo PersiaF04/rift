@@ -9,8 +9,18 @@ type Row = {
   appeal_id: string | null; appeal_status: AppealStatus | null; appeal_xp: number | null; rank_up: Rank | null;
 };
 
-/** The rank a proof reached: the target of the passed trial that stored it as `passing_proof_id` when it passed. */
-const RANK_UP_SQL = `(SELECT t.target_rank FROM rank_trials t WHERE t.passing_proof_id = p.id AND t.status = 'passed' LIMIT 1)`;
+/**
+ * The rank a proof reached: the target of the passed trial that stored it as `passing_proof_id` when it passed. A trial
+ * passed by an API instance older than that column (during a rollout, after its backfill ran) has none, so it falls back
+ * to the backfill's rule: the trial's single latest approved task; a tie names no proof.
+ */
+const RANK_UP_SQL = `COALESCE(
+  (SELECT t.target_rank FROM rank_trials t WHERE t.passing_proof_id = p.id AND t.status = 'passed' LIMIT 1),
+  (SELECT t.target_rank FROM rank_trial_tasks tt JOIN rank_trials t ON t.id = tt.trial_id
+    WHERE tt.proof_id = p.id AND tt.approved_at IS NOT NULL AND t.status = 'passed' AND t.passing_proof_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM rank_trial_tasks o
+                       WHERE o.trial_id = tt.trial_id AND o.task_id <> tt.task_id AND o.approved_at >= tt.approved_at)
+    LIMIT 1))`;
 
 /**
  * A proof's verdict from `proofs`, its `xp_grants` row, its one appeal (`appeals.proof_id` is unique) and any rank its
