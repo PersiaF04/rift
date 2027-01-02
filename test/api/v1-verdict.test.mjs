@@ -113,3 +113,29 @@ test('postgres: only the proof that passed its Rank Trial reads as a rank up', {
   assert.equal(await rankUp('pf-a'), null, 'an earlier task of the passed trial did not move the rank');
   assert.equal(await rankUp('pf-plain'), null);
 });
+
+test('postgres: the passing proof reads as the rank up even when its transaction began before the earlier task', { skip }, async (t) => {
+  const { db, done } = await freshDb();
+  t.after(done);
+  await db.query("INSERT INTO players (id, status, created_at) VALUES ('p1', 'claimed', now())");
+  for (const id of ['pf-a', 'pf-b']) {
+    await db.query("INSERT INTO proofs (id, player_id, rift_id, task_type, effort, idempotency_key, status) VALUES ($1, 'p1', 'r', 'chore', 2, $1, 'approved')", [id]);
+  }
+  const store = createPgTrialStore(db);
+  await store.tx('p1', () => store.saveTrial({
+    id: 'tr-1', playerId: 'p1', fromRank: 'E', targetRank: 'D', status: 'open', startKey: 'k-tr', startedAt: Date.now(),
+    expiresAt: Date.now() + 60_000, passedAt: null,
+    tasks: [{ id: 't1', taskType: 'chore', effort: 2, status: 'pending', proofId: null }, { id: 't2', taskType: 'study', effort: 2, status: 'pending', proofId: null }],
+  }));
+  // The final task's transaction begins (fixing its now()) and then waits while the first task is approved.
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const held = { ...db, tx: (fn, o) => db.tx(async (tx) => { await tx.query('SELECT 1'); await gate; return fn(tx); }, o) };
+  const last = recordTrialProof({ store: createPgTrialStore(held), now: () => Date.now() }, 'p1', 'tr-1', 't2', 'pf-b');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal((await recordTrialProof({ store, now: () => Date.now() }, 'p1', 'tr-1', 't1', 'pf-a')).promoted, false);
+  release();
+  assert.equal((await last).promoted, true);
+  const reader = createPgVerdictReader(db);
+  assert.deepEqual([(await reader.find('pf-a')).rankUp, (await reader.find('pf-b')).rankUp], [null, 'D']);
+});

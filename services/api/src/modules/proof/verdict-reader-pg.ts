@@ -12,7 +12,7 @@ type Row = {
 /**
  * The rank a proof reached: the target of a passed trial whose last approved task it is. Each `recordTrialProof`
  * approves one task in its own transaction, and a pass happens in the one that approves the final task, so the
- * latest `approved_at` names the proof that moved the rank. Earlier tasks of the same trial read without it.
+ * latest `approved_at` (a `clock_timestamp()` after the player lock) names the proof that moved the rank. Earlier tasks of the same trial read without it.
  */
 const RANK_UP_SQL = `(SELECT t.target_rank FROM rank_trial_tasks tt JOIN rank_trials t ON t.id = tt.trial_id
    WHERE tt.proof_id = p.id AND t.status = 'passed'
