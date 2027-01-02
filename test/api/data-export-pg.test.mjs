@@ -11,6 +11,8 @@ const seed = async (db, id) => {
     VALUES ($1 || '-q', $1, 'k', 'Water the plants', 'chore', 1, 'housemate', '2026-12-03T00:00:00Z')`, [id]);
   await db.query(`INSERT INTO data_exports (id, player_id, status, requested_at, expires_at)
     VALUES ($1 || '-ex', $1, 'pending', '2026-12-04T00:00:00Z', '2026-12-11T00:00:00Z')`, [id]);
+  await db.query(`INSERT INTO linked_services (player_id, service_id, status, handle, updated_at)
+    VALUES ($1, 'reading', 'connected', $1 || '-reads', '2026-12-05T00:00:00Z'), ($1, 'github', 'connecting', NULL, '2026-12-06T00:00:00Z')`, [id]);
 };
 
 test('postgres: a player the server does not know reads as null, and the export answers not_found', { skip }, async (t) => {
@@ -36,6 +38,10 @@ test('postgres: every export section holds only the player\'s own rows, without 
   assert.deepEqual(records.account.player, { id: 'p1', status: 'anonymous', created_at: '2026-12-01T00:00:00+00:00', claimed_at: null });
   assert.equal(records.account.profile.handle, 'kestrel');
   assert.deepEqual(records.account.data_exports.map((e) => [e.id, e.status]), [['p1-ex', 'pending']]);
+  assert.deepEqual(records.account.linked_services, [
+    { service_id: 'github', status: 'connecting', handle: null, note: null, updated_at: '2026-12-06T00:00:00+00:00' },
+    { service_id: 'reading', status: 'connected', handle: 'p1-reads', note: null, updated_at: '2026-12-05T00:00:00+00:00' },
+  ]);
   assert.deepEqual(records.households.map((h) => [h.name, h.role, h.closed_at]), [['Flat 4', 'lead', null]]);
   assert.deepEqual(records.quests.map((q) => q.title), ['Water the plants']);
   assert.deepEqual(records.proofs.map((p) => p.id), ['p1-pr']);
@@ -54,6 +60,7 @@ test('postgres: a player with no profile, household or quests still gets every s
   const records = await createPgPlayerData(db).read('p3');
   assert.equal(records.account.profile, null);
   assert.deepEqual(records.account.data_exports, []);
+  assert.deepEqual(records.account.linked_services, []);
   for (const section of ['households', 'quests', 'proofs', 'subscriptions']) assert.deepEqual(records[section], [], section);
   assert.deepEqual(records.progression, { xp: 0, xp_grants: [], rank_trials: [] });
 });

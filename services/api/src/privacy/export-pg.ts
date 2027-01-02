@@ -20,7 +20,8 @@ export function createPgPlayerData(db: Db): PlayerDataReader {
            'account', jsonb_build_object(
              'player', jsonb_build_object('id', p.id, 'status', p.status, 'created_at', p.created_at, 'claimed_at', p.claimed_at),
              'profile', (SELECT to_jsonb(t) - 'player_id' FROM player_profiles t WHERE t.player_id = $1),
-             'data_exports', ${rows('data_exports', 'requested_at')}),
+             'data_exports', ${rows('data_exports', 'requested_at')},
+             'linked_services', ${rows('linked_services', 'service_id')}),
            'households', (SELECT coalesce(jsonb_agg(jsonb_build_object('household_id', h.id, 'name', h.name, 'role', m.role,
                'joined_at', m.joined_at, 'closed_at', h.closed_at) ORDER BY m.joined_at), '[]')
              FROM members m JOIN households h ON h.id = m.household_id WHERE m.player_id = $1),
