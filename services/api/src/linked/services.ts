@@ -26,18 +26,33 @@ export function listLinkedServices(rows: readonly LinkRow[]): LinkedService[] {
   });
 }
 
+/** Pure. The service RIFT offers under `id` as the app shows it once unlinked, or undefined for an id it doesn't offer. */
+export function disconnectedService(id: string): LinkedService | undefined {
+  const s = LINKED_SERVICES.find((x) => x.id === id);
+  return s && { id: s.id, name: s.name, status: 'disconnected' };
+}
+
 export interface LinkedServiceStore {
   /** The player's linked services, every offered one included. */
   list(playerId: string): Promise<LinkedService[]>;
+  /** Removes the player's row for an offered service; no row is already disconnected, so it is not an error. */
+  disconnect(playerId: string, serviceId: string): Promise<void>;
 }
 
-/** Postgres store on `linked_services`: one read by primary key prefix, so READ COMMITTED is enough. */
+/**
+ * Postgres store on `linked_services`. The list is one read by primary key prefix and disconnect one DELETE by primary
+ * key, so READ COMMITTED is enough: a racing connect and disconnect each run as one statement on the row's key, and
+ * the keyed route's idempotency row decides a retried disconnect.
+ */
 export function createPgLinkedServices(db: Db): LinkedServiceStore {
   return {
     async list(playerId) {
       const r = await db.query<{ service_id: string; status: LinkRow['status']; handle: string | null; note: string | null }>(
         'SELECT service_id, status, handle, note FROM linked_services WHERE player_id = $1', [playerId]);
       return listLinkedServices(r.rows.map((x) => ({ serviceId: x.service_id, status: x.status, handle: x.handle, note: x.note })));
+    },
+    async disconnect(playerId, serviceId) {
+      await db.query('DELETE FROM linked_services WHERE player_id = $1 AND service_id = $2', [playerId, serviceId]);
     },
   };
 }
