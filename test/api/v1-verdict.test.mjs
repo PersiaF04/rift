@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSessionSigner } from '../../services/api/src/accounts/session.ts';
-import { NO_REASON, createPgAppealStore, decideAppeal, raiseAppeal, toAppVerdict, verdictRoutes } from '../../services/api/src/modules/proof/index.ts';
+import { NO_REASON, createPgAppealStore, createPgVerdictReader, decideAppeal, raiseAppeal, toAppVerdict, verdictRoutes } from '../../services/api/src/modules/proof/index.ts';
+import { createPgTrialStore, recordTrialProof } from '../../services/api/src/modules/progression/index.ts';
 import { createServer } from '../../services/api/src/server.ts';
 import { createV1 } from '../../services/api/src/v1.ts';
 import { createPgVerdictSink } from '../../services/workers/src/verdict-sink.ts';
@@ -20,6 +21,15 @@ test('a proof still being judged or awaiting a housemate reads as pending verifi
 
 test('an approval carries the XP its verdict paid', () => {
   assert.deepEqual(toAppVerdict(row({ status: 'approved', xpAwarded: 40 })), { proofId: 'pf-1', status: 'approved', xpAwarded: 40 });
+});
+
+test('the proof that passed a Rank Trial names the rank it reached, also when an appeal paid it', () => {
+  assert.deepEqual(toAppVerdict(row({ status: 'approved', xpAwarded: 40, rankUp: 'D' })), { proofId: 'pf-1', status: 'approved', xpAwarded: 40, rankUp: 'D' });
+  const overturned = row({ status: 'rejected', rankUp: 'C', appeal: { appealId: 'ap-1', status: 'overturned', xpAwarded: 25 } });
+  assert.deepEqual(toAppVerdict(overturned), { proofId: 'pf-1', status: 'approved', xpAwarded: 25, rankUp: 'C' });
+  // A rank is never announced on a verdict the player didn't get.
+  assert.deepEqual(toAppVerdict(row({ status: 'pending_verification', rankUp: 'D' })), { proofId: 'pf-1', status: 'pending_verification' });
+  assert.equal('rankUp' in toAppVerdict(row({ status: 'approved', rankUp: null })), false);
 });
 
 test("a rejection shows the judge's reason, or a fallback, and is always appealable", () => {
@@ -78,4 +88,54 @@ test('postgres: createV1 serves the verdict the sink wrote, then the appeal that
   const { xpAwarded } = await deps.store.get('ap-pg');
   assert.ok(xpAwarded > 0);
   assert.deepEqual(await get('pf-no'), { status: 200, body: { proofId: 'pf-no', status: 'approved', xpAwarded } });
+});
+
+test('postgres: only the proof that passed its Rank Trial reads as a rank up', { skip }, async (t) => {
+  const { db, done } = await freshDb();
+  t.after(done);
+  await db.query("INSERT INTO players (id, status, created_at) VALUES ('p1', 'claimed', now())");
+  for (const id of ['pf-a', 'pf-b', 'pf-plain']) {
+    await db.query("INSERT INTO proofs (id, player_id, rift_id, task_type, effort, idempotency_key, status) VALUES ($1, 'p1', 'r', 'chore', 2, $1, 'approved')", [id]);
+  }
+  const trials = { store: createPgTrialStore(db), now: () => Date.now() };
+  const trial = {
+    id: 'tr-1', playerId: 'p1', fromRank: 'E', targetRank: 'D', status: 'open', startKey: 'k-tr', startedAt: Date.now(),
+    expiresAt: Date.now() + 60_000, passedAt: null,
+    tasks: [{ id: 't1', taskType: 'chore', effort: 2, status: 'pending', proofId: null }, { id: 't2', taskType: 'study', effort: 2, status: 'pending', proofId: null }],
+  };
+  await trials.store.tx('p1', () => trials.store.saveTrial(trial));
+  const reader = createPgVerdictReader(db);
+  const rankUp = async (id) => (await reader.find(id)).rankUp;
+  assert.equal((await recordTrialProof(trials, 'p1', 'tr-1', 't1', 'pf-a')).promoted, false);
+  assert.equal(await rankUp('pf-a'), null, 'an open trial moves no rank');
+  assert.equal((await recordTrialProof(trials, 'p1', 'tr-1', 't2', 'pf-b')).promoted, true);
+  assert.equal(await rankUp('pf-b'), 'D');
+  assert.equal(await rankUp('pf-a'), null, 'an earlier task of the passed trial did not move the rank');
+  assert.equal(await rankUp('pf-plain'), null);
+});
+
+test('postgres: the passing proof reads as the rank up even when its transaction began before the earlier task', { skip }, async (t) => {
+  const { db, done } = await freshDb();
+  t.after(done);
+  await db.query("INSERT INTO players (id, status, created_at) VALUES ('p1', 'claimed', now())");
+  for (const id of ['pf-a', 'pf-b']) {
+    await db.query("INSERT INTO proofs (id, player_id, rift_id, task_type, effort, idempotency_key, status) VALUES ($1, 'p1', 'r', 'chore', 2, $1, 'approved')", [id]);
+  }
+  const store = createPgTrialStore(db);
+  await store.tx('p1', () => store.saveTrial({
+    id: 'tr-1', playerId: 'p1', fromRank: 'E', targetRank: 'D', status: 'open', startKey: 'k-tr', startedAt: Date.now(),
+    expiresAt: Date.now() + 60_000, passedAt: null,
+    tasks: [{ id: 't1', taskType: 'chore', effort: 2, status: 'pending', proofId: null }, { id: 't2', taskType: 'study', effort: 2, status: 'pending', proofId: null }],
+  }));
+  // The final task's transaction begins (fixing its now()) and then waits while the first task is approved.
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const held = { ...db, tx: (fn, o) => db.tx(async (tx) => { await tx.query('SELECT 1'); await gate; return fn(tx); }, o) };
+  const last = recordTrialProof({ store: createPgTrialStore(held), now: () => Date.now() }, 'p1', 'tr-1', 't2', 'pf-b');
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal((await recordTrialProof({ store, now: () => Date.now() }, 'p1', 'tr-1', 't1', 'pf-a')).promoted, false);
+  release();
+  assert.equal((await last).promoted, true);
+  const reader = createPgVerdictReader(db);
+  assert.deepEqual([(await reader.find('pf-a')).rankUp, (await reader.find('pf-b')).rankUp], [null, 'D']);
 });

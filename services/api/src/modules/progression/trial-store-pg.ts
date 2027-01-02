@@ -17,6 +17,8 @@ const COLS = `id, player_id, from_rank, target_rank, status, start_key,
  * `rank_trials_one_open_per_player` constraints back that up. Pass `inIdempotentTx(db)` so a start commits with its
  * Idempotency-Key reply. Rank is derived from the highest passed trial (`passedRankSql`, shared with the progress reader), so a pass
  * stores the trial and its `progression.rank_promoted` outbox row in the same transaction; no player column moves.
+ * `approved_at` is `clock_timestamp()`, taken after the player lock, so tasks stamp in the order they were approved:
+ * `now()` is the transaction's start and a later-locking transaction can start first. The verdict's `rankUp` relies on it.
  */
 export function createPgTrialStore(db: Db): TrialStore {
   const current = new AsyncLocalStorage<Queryable>();
@@ -42,9 +44,9 @@ export function createPgTrialStore(db: Db): TrialStore {
     for (const t of trial.tasks) {
       await q().query(
         `INSERT INTO rank_trial_tasks (trial_id, task_id, task_type, effort, proof_id, approved_at)
-         VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN now() END)
+         VALUES ($1, $2, $3, $4, $5, CASE WHEN $6 THEN clock_timestamp() END)
          ON CONFLICT (trial_id, task_id) DO UPDATE SET proof_id = EXCLUDED.proof_id,
-           approved_at = CASE WHEN $6 THEN COALESCE(rank_trial_tasks.approved_at, now()) END`,
+           approved_at = CASE WHEN $6 THEN COALESCE(rank_trial_tasks.approved_at, clock_timestamp()) END`,
         [trial.id, t.id, t.taskType, t.effort, t.proofId, t.status === 'approved']);
     }
   }
