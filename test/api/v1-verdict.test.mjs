@@ -162,8 +162,8 @@ test('postgres: trials passed before the column take their single latest task, a
   const { db, done } = await freshDb({ migrate: false });
   t.after(done);
   const files = await loadMigrations();
-  const at = files.findIndex((f) => f.name === 'rank_trials_passing_proof.sql');
-  await runMigrations(db, files.filter((_, i) => i !== at));
+  // Everything up to the column's migration (and its index, which needs the column) is already applied.
+  await runMigrations(db, files.filter((f) => !f.name.startsWith('rank_trials_passing_proof')));
   const legacy = async (trial, times) => {
     await db.query(`INSERT INTO rank_trials (id, player_id, from_rank, target_rank, status, start_key, started_at, expires_at, passed_at)
       VALUES ($1, 'p1', 'E', 'D', 'passed', $1, now(), now(), now())`, [trial]);
@@ -177,4 +177,22 @@ test('postgres: trials passed before the column take their single latest task, a
   await runMigrations(db, files);
   const { rows } = await db.query('SELECT id, passing_proof_id FROM rank_trials ORDER BY id');
   assert.deepEqual(rows.map((r) => [r.id, r.passing_proof_id]), [['tr-old', 'tr-old-pf2'], ['tr-tie', null]]);
+});
+
+test('postgres: a trial an older API passed without passing_proof_id still names its single latest task', { skip }, async (t) => {
+  const { db, done } = await freshDb();
+  t.after(done);
+  await seedTrial(db);
+  const deps = { store: createPgTrialStore(db), now: () => Date.now() };
+  await recordTrialProof(deps, 'p1', 'tr-1', 't1', 'pf-a');
+  await recordTrialProof(deps, 'p1', 'tr-1', 't2', 'pf-b');
+  // What an instance without the column's writer leaves behind once the backfill has already run.
+  await db.query("UPDATE rank_trials SET passing_proof_id = NULL WHERE id = 'tr-1'");
+  const reader = createPgVerdictReader(db);
+  const ranks = async () => [(await reader.find('pf-a')).rankUp, (await reader.find('pf-b')).rankUp];
+  assert.deepEqual(await ranks(), [null, 'D']);
+  await db.query("UPDATE rank_trial_tasks SET approved_at = '2027-01-01T00:00:00Z' WHERE trial_id = 'tr-1'");
+  assert.deepEqual(await ranks(), [null, null], 'a tie names no proof rather than two');
+  await db.query("UPDATE rank_trials SET passing_proof_id = 'pf-a' WHERE id = 'tr-1'");
+  assert.deepEqual(await ranks(), ['D', null], 'a stored passing proof wins over the fallback');
 });
